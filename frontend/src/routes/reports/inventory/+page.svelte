@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { getInventoryReport } from '$lib/api/reports';
+	import { getInventoryReport, downloadExcel } from '$lib/api/reports';
 	import { t, locale } from '$lib/i18n';
 
 	let data: any = null;
 	let loading = true;
+	let exportError = '';
 
 	onMount(async () => {
 		try {
@@ -16,8 +17,13 @@
 		}
 	});
 
-	function exportExcel() {
-		window.open('/reports/inventory/excel', '_blank');
+	async function exportExcel() {
+		exportError = '';
+		try {
+			await downloadExcel('/reports/inventory/excel', 'inventory-report.xlsx');
+		} catch (e) {
+			exportError = e instanceof Error ? e.message : 'Export failed';
+		}
 	}
 </script>
 
@@ -63,6 +69,9 @@
 
 		<div class="mt-4">
 			<button class="btn btn-primary" on:click={exportExcel}>Export Excel</button>
+			{#if exportError}
+				<p class="mt-2 text-sm text-error-700 dark:text-error-300">{exportError}</p>
+			{/if}
 		</div>
 	{/if}
 </div>

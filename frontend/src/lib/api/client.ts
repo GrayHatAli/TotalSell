@@ -1,4 +1,7 @@
-const API_BASE = import.meta.env.PUBLIC_API_BASE_URL || 'http://localhost:8000/api/v1';
+// Exposed to Vite through `envPrefix: ['VITE_', 'PUBLIC_']` in vite.config.ts.
+// The value is inlined at build time, so changing it requires a rebuild/redeploy.
+const configuredBase = import.meta.env.PUBLIC_API_BASE_URL as string | undefined;
+export const API_BASE = (configuredBase || 'http://localhost:8000/api/v1').replace(/\/+$/, '');
 
 export interface ErrorInfo {
 	code: string;
@@ -89,11 +92,39 @@ export function normalizeList<T>(body: ApiResponse<T[]>): ListResponse<T> {
 	};
 }
 
+async function fetchWithAuth(endpoint: string, options: RequestInit = {}): Promise<Response> {
+	const headers: Record<string, string> = {
+		...((options.headers as Record<string, string>) || {})
+	};
+	const token = getAccessToken();
+	if (token) {
+		headers['Authorization'] = `Bearer ${token}`;
+	}
+
+	let res = await fetch(`${API_BASE}${endpoint}`, {
+		...options,
+		headers
+	});
+
+	// If 401, try refreshing the token and replay the request once.
+	if (res.status === 401 && getRefreshToken()) {
+		const newToken = await refreshAccessToken();
+		if (newToken) {
+			headers['Authorization'] = `Bearer ${newToken}`;
+			res = await fetch(`${API_BASE}${endpoint}`, {
+				...options,
+				headers
+			});
+		}
+	}
+
+	return res;
+}
+
 export async function apiRequest<T>(
 	endpoint: string,
 	options: RequestInit = {}
 ): Promise<ApiResponse<T>> {
-	const token = getAccessToken();
 	const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
 	const headers: Record<string, string> = {
 		...((options.headers as Record<string, string>) || {})
@@ -105,26 +136,7 @@ export async function apiRequest<T>(
 		headers['Content-Type'] = 'application/json';
 	}
 
-	if (token) {
-		headers['Authorization'] = `Bearer ${token}`;
-	}
-
-	let res = await fetch(`${API_BASE}${endpoint}`, {
-		...options,
-		headers
-	});
-
-	// If 401, try refreshing the token
-	if (res.status === 401 && getRefreshToken()) {
-		const newToken = await refreshAccessToken();
-		if (newToken) {
-			headers['Authorization'] = `Bearer ${newToken}`;
-			res = await fetch(`${API_BASE}${endpoint}`, {
-				...options,
-				headers
-			});
-		}
-	}
+	const res = await fetchWithAuth(endpoint, { ...options, headers });
 
 	const body: ApiResponse<T> = await res.json();
 
@@ -137,6 +149,40 @@ export async function apiRequest<T>(
 	}
 
 	return body;
+}
+
+/**
+ * Download a protected endpoint as a file.
+ *
+ * Plain `window.open`/anchor downloads cannot send the Authorization header,
+ * so authenticated PDF/Excel endpoints must be fetched as a blob first.
+ */
+export async function apiDownload(endpoint: string, filename: string): Promise<void> {
+	const res = await fetchWithAuth(endpoint);
+
+	if (!res.ok) {
+		let message = `Download failed with status ${res.status}`;
+		try {
+			const body: ApiResponse<unknown> = await res.json();
+			if (body.error?.message) {
+				message = body.error.message;
+			}
+		} catch {
+			// Non-JSON error body (proxy page, empty response): keep the status message.
+		}
+		throw new Error(message);
+	}
+
+	const blob = await res.blob();
+	const objectUrl = URL.createObjectURL(blob);
+	const anchor = document.createElement('a');
+	anchor.href = objectUrl;
+	anchor.download = filename;
+	document.body.appendChild(anchor);
+	anchor.click();
+	anchor.remove();
+	// Revoke on the next tick so Firefox has time to start the download.
+	setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
 }
 
 export async function apiLogin(accessToken: string, refreshToken: string): Promise<void> {

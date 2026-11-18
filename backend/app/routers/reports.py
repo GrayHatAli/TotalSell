@@ -82,7 +82,12 @@ def invoice_pdf(invoice_id: int, db: Session = Depends(get_db), _user=Depends(ge
     <p>Total: {invoice.total}</p></body></html>
     """
     pdf = HTML(string=html).write_pdf()
-    return Response(content=pdf, media_type="application/pdf")
+    filename = f"{'purchase' if type == 'purchase' else 'sale'}-invoice-{invoice.number}.pdf"
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("/{report_type}/excel")
@@ -123,4 +128,8 @@ def report_excel(report_type: str, db: Session = Depends(get_db), _user=Depends(
     buf = BytesIO()
     wb.save(buf)
     buf.seek(0)
-    return Response(content=buf.read(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    return Response(
+        content=buf.read(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{report_type}-report.xlsx"'},
+    )

@@ -1,4 +1,4 @@
-import { apiRequest } from './client';
+import { apiDownload, apiRequest } from './client';
 
 export interface TrialBalanceRow {
 	account_id: number;
@@ -98,16 +98,21 @@ export async function getInventoryReport(): Promise<InventoryReport> {
 	return body.data;
 }
 
-export function downloadPdf(url: string): void {
-	const a = document.createElement('a');
-	a.href = url;
-	a.download = url.split('/').pop() || 'report.pdf';
-	a.click();
+export async function downloadPdf(endpoint: string, filename = 'document.pdf'): Promise<void> {
+	await apiDownload(endpoint, filename);
 }
 
-export function downloadExcel(url: string): void {
-	const a = document.createElement('a');
-	a.href = url;
-	a.download = url.split('/').pop() || 'report.xlsx';
-	a.click();
+export async function downloadExcel(endpoint: string, filename = 'report.xlsx'): Promise<void> {
+	await apiDownload(endpoint, filename);
+}
+
+export async function downloadInvoicePdf(
+	invoiceId: number,
+	type: 'sale' | 'purchase',
+	filename?: string
+): Promise<void> {
+	await apiDownload(
+		`/reports/invoices/${invoiceId}/pdf?type=${type}`,
+		filename || `${type}-invoice-${invoiceId}.pdf`
+	);
 }

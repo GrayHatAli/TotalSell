@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { listPurchaseInvoices, createPurchaseInvoice } from '$lib/api/purchaseInvoices';
+	import { downloadInvoicePdf } from '$lib/api/reports';
 	import { listSuppliers } from '$lib/api/suppliers';
 	import { listProducts } from '$lib/api/products';
 	import { barcodeLookup } from '$lib/api/barcode';
@@ -87,6 +88,14 @@
 		}
 	}
 
+	async function exportPdf(inv: { id: number; number: string }) {
+		try {
+			await downloadInvoicePdf(inv.id, 'purchase', `${inv.number}.pdf`);
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'PDF export failed';
+		}
+	}
+
 	function closeScannerFromKeyboard(event: KeyboardEvent) {
 		if (event.target === event.currentTarget && ['Escape', 'Enter', ' '].includes(event.key)) {
 			scannerOpen = false;
@@ -120,6 +129,7 @@
 						<th>Total</th>
 						<th>Status</th>
 						<th>Method</th>
+						<th>PDF</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -135,6 +145,9 @@
 								</span>
 							</td>
 							<td>{inv.payment_method || '—'}</td>
+							<td>
+								<button class="btn btn-sm variant-soft" on:click={() => exportPdf(inv)}>PDF</button>
+							</td>
 						</tr>
 					{/each}
 				</tbody>

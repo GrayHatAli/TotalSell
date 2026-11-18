@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { getPurchaseReport } from '$lib/api/reports';
+	import { getPurchaseReport, downloadExcel } from '$lib/api/reports';
 	import { t, locale } from '$lib/i18n';
 
 	let fromDate = '';
 	let toDate = '';
 	let data: any = null;
 	let loading = true;
+	let exportError = '';
 
 	onMount(async () => {
 		const today = new Date().toISOString().slice(0, 10);
@@ -26,9 +27,14 @@
 		}
 	}
 
-	function exportExcel() {
-		const url = `/reports/purchases/excel?from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
-		window.open(url, '_blank');
+	async function exportExcel() {
+		exportError = '';
+		try {
+			const endpoint = `/reports/purchases/excel?from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
+			await downloadExcel(endpoint, 'purchase-report.xlsx');
+		} catch (e) {
+			exportError = e instanceof Error ? e.message : 'Export failed';
+		}
 	}
 </script>
 
@@ -47,6 +53,10 @@
 		<button class="btn btn-primary mt-5" on:click={load}>Run</button>
 		<button class="btn btn-primary mt-5" on:click={exportExcel}>Export Excel</button>
 	</div>
+
+	{#if exportError}
+		<p class="text-sm text-error-700 dark:text-error-300">{exportError}</p>
+	{/if}
 
 	{#if loading}
 		<p>{t('common.loading')}</p>

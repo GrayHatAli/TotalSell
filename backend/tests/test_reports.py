@@ -79,6 +79,7 @@ def test_invoice_pdf(client):
     resp = client.get(f"/api/v1/reports/invoices/{sale_id}/pdf?type=sale", headers=headers)
     assert resp.status_code == 200
     assert resp.headers["content-type"] == "application/pdf"
+    assert "attachment" in resp.headers["content-disposition"]
 
 
 def test_report_excel(client):
@@ -87,3 +88,4 @@ def test_report_excel(client):
     resp = client.get("/api/v1/reports/sales/excel?from_date=2026-01-01&to_date=2026-12-31", headers=headers)
     assert resp.status_code == 200
     assert "spreadsheetml" in resp.headers["content-type"]
+    assert "attachment" in resp.headers["content-disposition"]
