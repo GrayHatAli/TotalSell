@@ -187,6 +187,36 @@ def _compute_line(
     return line_total, line_tax, net
 
 
+def _post_balanced_journal(
+    db: Session,
+    entry: JournalEntry,
+    lines: list[tuple[Account, Decimal, Decimal]],
+    document: str,
+) -> None:
+    """Attach journal lines only if total debits equal total credits.
+
+    Every invoice posting goes through this guard so an unbalanced entry can
+    never be committed. Raising here aborts the surrounding transaction, which
+    keeps the invoice, inventory and journal writes atomic.
+    """
+    total_debit = sum((debit for _, debit, _ in lines), Decimal("0"))
+    total_credit = sum((credit for _, _, credit in lines), Decimal("0"))
+    if total_debit != total_credit:
+        raise InvoiceError(
+            f"{document} journal entry is unbalanced: "
+            f"debits {_round(total_debit)} != credits {_round(total_credit)}"
+        )
+    for account, debit, credit in lines:
+        db.add(
+            JournalLine(
+                entry_id=entry.id,
+                account_id=account.id,
+                debit=_round(debit),
+                credit=_round(credit),
+            )
+        )
+
+
 def _line_data(item: Any, rate_field: str) -> dict:
     """Normalize a typed line item (Pydantic model) into a plain dict."""
     return {
@@ -248,11 +278,14 @@ def _sale_invoice_data(db: Session, invoice: SaleInvoice, items: list[dict], use
             )
         )
 
-    discount_amount = _round(subtotal * _d(invoice.discount_pct) / Decimal("100"))
+    # Round the subtotal before deriving the discount and total so every
+    # value that reaches the journal reconciles exactly.
     invoice.subtotal = _round(subtotal)
+    discount_amount = _round(invoice.subtotal * _d(invoice.discount_pct) / Decimal("100"))
     invoice.discount_amount = discount_amount
-    invoice.tax_amount = tax_total
-    invoice.total = _round(subtotal - discount_amount + tax_total)
+    invoice.tax_amount = _round(tax_total)
+    net_revenue = invoice.subtotal - discount_amount
+    invoice.total = _round(net_revenue + invoice.tax_amount)
 
     je = JournalEntry(
         date=invoice.date,
@@ -269,27 +302,20 @@ def _sale_invoice_data(db: Session, invoice: SaleInvoice, items: list[dict], use
         acc_recv = _get_account(db, "1110")
     else:
         acc_recv = _get_account(db, "1130")
-    db.add(JournalLine(entry_id=je.id, account_id=acc_recv.id, debit=invoice.total, credit=Decimal("0")))
 
-    acc_revenue = _get_account(db, "4100")
-    db.add(
-        JournalLine(
-            entry_id=je.id,
-            account_id=acc_revenue.id,
-            debit=Decimal("0"),
-            credit=_round(subtotal - discount_amount),
-        )
-    )
-    if tax_total > 0:
-        acc_tax = _get_account(db, "2120")
-        db.add(JournalLine(entry_id=je.id, account_id=acc_tax.id, debit=Decimal("0"), credit=tax_total))
+    lines: list[tuple[Account, Decimal, Decimal]] = [
+        (acc_recv, invoice.total, Decimal("0")),
+        (_get_account(db, "4100"), Decimal("0"), net_revenue),
+    ]
+    if invoice.tax_amount > 0:
+        lines.append((_get_account(db, "2120"), Decimal("0"), invoice.tax_amount))
 
     cogs = _round(total_cost)
     if cogs > 0:
-        acc_cogs = _get_account(db, "5100")
-        acc_inv = _get_account(db, "1140")
-        db.add(JournalLine(entry_id=je.id, account_id=acc_cogs.id, debit=cogs, credit=Decimal("0")))
-        db.add(JournalLine(entry_id=je.id, account_id=acc_inv.id, debit=Decimal("0"), credit=cogs))
+        lines.append((_get_account(db, "5100"), cogs, Decimal("0")))
+        lines.append((_get_account(db, "1140"), Decimal("0"), cogs))
+
+    _post_balanced_journal(db, je, lines, f"Sale invoice {invoice.number}")
 
     invoice.journal_entry_id = je.id
 
@@ -342,12 +368,12 @@ def _purchase_invoice_data(db: Session, invoice: PurchaseInvoice, items: list[di
                 )
             )
 
-    discount_amount = _round(subtotal * _d(invoice.discount_pct) / Decimal("100"))
-    shipping = _d(invoice.shipping)
     invoice.subtotal = _round(subtotal)
+    discount_amount = _round(invoice.subtotal * _d(invoice.discount_pct) / Decimal("100"))
+    shipping = _round(_d(invoice.shipping))
     invoice.discount_amount = discount_amount
-    invoice.tax_amount = tax_total
-    invoice.total = _round(subtotal - discount_amount + tax_total + shipping)
+    invoice.tax_amount = _round(tax_total)
+    invoice.total = _round(invoice.subtotal - discount_amount + invoice.tax_amount + shipping)
 
     je = JournalEntry(
         date=invoice.date,
@@ -358,23 +384,37 @@ def _purchase_invoice_data(db: Session, invoice: PurchaseInvoice, items: list[di
     )
     db.add(je)
     db.flush()
-    for item in items:
-        qty = _d(item["quantity"])
-        cost = _d(item["rate"])
-        acc = _get_account(db, "1140")
-        db.add(JournalLine(entry_id=je.id, account_id=acc.id, debit=qty * cost, credit=Decimal("0")))
-        line_tax = _round(qty * cost * _d(item["tax_pct"]) / Decimal("100"))
-        if line_tax > 0:
-            acc_tax = _get_account(db, "1150")
-            db.add(JournalLine(entry_id=je.id, account_id=acc_tax.id, debit=line_tax, credit=Decimal("0")))
+
+    # Goods enter inventory at gross line cost so the GL inventory balance
+    # matches the FIFO lots created above. Discounts taken (line-level and
+    # invoice-level) are credited to a contra-expense account and shipping is
+    # expensed separately, so debits and credits reconcile to the cent.
+    gross_goods = _round(sum((_d(i["quantity"]) * _d(i["rate"]) for i in items), Decimal("0")))
+    discounts_taken = _round(gross_goods + invoice.tax_amount + shipping - invoice.total)
+    if discounts_taken < 0:
+        raise InvoiceError(
+            f"Purchase invoice {invoice.number} discount total is negative: {discounts_taken}"
+        )
 
     if invoice.payment_method == "bank":
-        acc = _get_account(db, "1120")
+        settlement = _get_account(db, "1120")
     elif invoice.payment_method == "cash":
-        acc = _get_account(db, "1110")
+        settlement = _get_account(db, "1110")
     else:
-        acc = _get_account(db, "2110")
-    db.add(JournalLine(entry_id=je.id, account_id=acc.id, debit=Decimal("0"), credit=invoice.total))
+        settlement = _get_account(db, "2110")
+
+    lines: list[tuple[Account, Decimal, Decimal]] = [
+        (_get_account(db, "1140"), gross_goods, Decimal("0")),
+    ]
+    if invoice.tax_amount > 0:
+        lines.append((_get_account(db, "1150"), invoice.tax_amount, Decimal("0")))
+    if shipping > 0:
+        lines.append((_get_account(db, "5230"), shipping, Decimal("0")))
+    if discounts_taken > 0:
+        lines.append((_get_account(db, "5300"), Decimal("0"), discounts_taken))
+    lines.append((settlement, Decimal("0"), invoice.total))
+
+    _post_balanced_journal(db, je, lines, f"Purchase invoice {invoice.number}")
 
     invoice.journal_entry_id = je.id
 

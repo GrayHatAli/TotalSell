@@ -123,10 +123,13 @@ def get_trial_balance(db: Session, as_of_date: datetime | None = None) -> list[d
 
 
 def get_profit_loss(db: Session, from_date: datetime, to_date: datetime) -> dict:
-    revenue_query = db.query(func.coalesce(func.sum(JournalLine.credit), 0)).join(JournalEntry, JournalEntry.id == JournalLine.entry_id).join(Account, Account.id == JournalLine.account_id).filter(Account.account_type == "REVENUE").filter(JournalEntry.date >= from_date).filter(JournalEntry.date <= to_date)
+    # Net both sides: revenue is credits minus debits (so sale returns and
+    # discounts reduce revenue) and expenses are debits minus credits (so
+    # contra-expense entries such as purchase discounts reduce expenses).
+    revenue_query = db.query(func.coalesce(func.sum(JournalLine.credit - JournalLine.debit), 0)).join(JournalEntry, JournalEntry.id == JournalLine.entry_id).join(Account, Account.id == JournalLine.account_id).filter(Account.account_type == "REVENUE").filter(JournalEntry.date >= from_date).filter(JournalEntry.date <= to_date)
     total_revenue = float(revenue_query.scalar() or 0)
 
-    expense_query = db.query(func.coalesce(func.sum(JournalLine.debit), 0)).join(JournalEntry, JournalEntry.id == JournalLine.entry_id).join(Account, Account.id == JournalLine.account_id).filter(Account.account_type == "EXPENSE").filter(JournalEntry.date >= from_date).filter(JournalEntry.date <= to_date)
+    expense_query = db.query(func.coalesce(func.sum(JournalLine.debit - JournalLine.credit), 0)).join(JournalEntry, JournalEntry.id == JournalLine.entry_id).join(Account, Account.id == JournalLine.account_id).filter(Account.account_type == "EXPENSE").filter(JournalEntry.date >= from_date).filter(JournalEntry.date <= to_date)
     total_expenses = float(expense_query.scalar() or 0)
 
     net_profit = total_revenue - total_expenses

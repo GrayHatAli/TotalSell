@@ -21,6 +21,8 @@ DEFAULT_ACCOUNTS = [
     ("4100", "Sales Revenue", "REVENUE"),
     ("5100", "Cost of Goods Sold", "EXPENSE"),
     ("5200", "Operating Expenses", "EXPENSE"),
+    ("5230", "Shipping Expense", "EXPENSE"),
+    ("5300", "Purchase Discounts", "EXPENSE"),
 ]
 
 

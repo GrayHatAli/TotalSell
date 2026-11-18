@@ -296,6 +296,148 @@ def test_invoice_journal_entries_balance(client):
         db.close()
 
 
+def _journal_totals_by_code(entry_id: int) -> dict[str, tuple[Decimal, Decimal]]:
+    """Journal debit/credit totals grouped by account code for one entry."""
+    from app.models.account import Account
+
+    db = SessionLocal()
+    try:
+        rows = (
+            db.query(Account.code, JournalLine.debit, JournalLine.credit)
+            .join(JournalLine, JournalLine.account_id == Account.id)
+            .filter(JournalLine.entry_id == entry_id)
+            .all()
+        )
+        totals: dict[str, tuple[Decimal, Decimal]] = {}
+        for code, debit, credit in rows:
+            current_debit, current_credit = totals.get(code, (Decimal("0"), Decimal("0")))
+            totals[code] = (
+                current_debit + Decimal(str(debit)),
+                current_credit + Decimal(str(credit)),
+            )
+        return totals
+    finally:
+        db.close()
+
+
+def test_purchase_journal_splits_discounts_and_shipping(client):
+    headers = login(client)
+    prod, sup, _ = _seed(client, headers)
+    payload = {
+        "supplier_id": sup,
+        "date": "2026-07-01",
+        "discount_pct": 10,
+        "shipping": 50000,
+        "items": [
+            {
+                "product_id": prod,
+                "quantity": 10,
+                "unit_cost": 100000,
+                "discount_pct": 5,
+                "tax_pct": 9,
+            }
+        ],
+        "payment_method": "credit",
+        "payment_status": "unpaid",
+    }
+    resp = client.post("/api/v1/purchase-invoices", json=payload, headers=headers)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()["data"]
+
+    # 1,000,000 gross - 50,000 line discount = 950,000; tax 9% = 85,500;
+    # invoice discount 10% of 950,000 = 95,000; shipping 50,000.
+    assert Decimal(str(body["subtotal"])) == Decimal("950000.00")
+    assert Decimal(str(body["discount_amount"])) == Decimal("95000.00")
+    assert Decimal(str(body["tax_amount"])) == Decimal("85500.00")
+    assert Decimal(str(body["total"])) == Decimal("990500.00")
+
+    totals = _journal_totals_by_code(body["journal_entry_id"])
+    debits = sum(debit for debit, _ in totals.values())
+    credits = sum(credit for _, credit in totals.values())
+    assert debits == credits
+
+    # Inventory is debited at gross cost (matching the FIFO lot), discounts
+    # are credited to a contra-expense account, and shipping is its own line.
+    assert totals["1140"] == (Decimal("1000000.00"), Decimal("0"))
+    assert totals["1150"] == (Decimal("85500.00"), Decimal("0"))
+    assert totals["5230"] == (Decimal("50000.00"), Decimal("0"))
+    assert totals["5300"] == (Decimal("0"), Decimal("145000.00"))
+    assert totals["2110"] == (Decimal("0"), Decimal("990500.00"))
+
+
+def test_sale_journal_splits_discounts(client):
+    headers = login(client)
+    prod, sup, cust = _seed(client, headers)
+    client.post(
+        "/api/v1/purchase-invoices",
+        json=_purchase_payload(prod, sup, quantity=4, unit_cost=50000),
+        headers=headers,
+    )
+    payload = {
+        "customer_id": cust,
+        "date": "2026-07-02",
+        "discount_pct": 10,
+        "items": [
+            {
+                "product_id": prod,
+                "quantity": 2,
+                "unit_price": 100000,
+                "discount_pct": 5,
+                "tax_pct": 9,
+            }
+        ],
+        "payment_method": "credit",
+        "payment_status": "unpaid",
+    }
+    resp = client.post("/api/v1/sale-invoices", json=payload, headers=headers)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()["data"]
+
+    # 200,000 - 10,000 line discount = 190,000; invoice discount 19,000;
+    # tax 9% of 190,000 = 17,100.
+    assert Decimal(str(body["total"])) == Decimal("188100.00")
+
+    totals = _journal_totals_by_code(body["journal_entry_id"])
+    debits = sum(debit for debit, _ in totals.values())
+    credits = sum(credit for _, credit in totals.values())
+    assert debits == credits == Decimal("288100.00")
+
+    assert totals["1130"] == (Decimal("188100.00"), Decimal("0"))
+    assert totals["4100"] == (Decimal("0"), Decimal("171000.00"))
+    assert totals["2120"] == (Decimal("0"), Decimal("17100.00"))
+    assert totals["5100"] == (Decimal("100000.00"), Decimal("0"))
+    assert totals["1140"] == (Decimal("0"), Decimal("100000.00"))
+
+
+def test_profit_loss_is_net_of_sale_returns(client):
+    headers = login(client)
+    prod, sup, cust = _seed(client, headers)
+    client.post(
+        "/api/v1/purchase-invoices",
+        json=_purchase_payload(prod, sup, quantity=3, unit_cost=50000),
+        headers=headers,
+    )
+    sale = client.post(
+        "/api/v1/sale-invoices",
+        json=_sale_payload(prod, cust, quantity=2, unit_price=100000),
+        headers=headers,
+    )
+    inv_id = sale.json()["meta"]["id"]
+    assert client.post(
+        f"/api/v1/sale-invoices/{inv_id}/returns",
+        json={"items": [{"product_id": prod, "quantity": 1}], "reason": "Defective unit"},
+        headers=headers,
+    ).status_code == 200
+
+    resp = client.get(
+        "/api/v1/accounting/profit-loss?from_date=2026-01-01&to_date=2026-12-31",
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    # 200,000 sold minus 100,000 credited back to the customer.
+    assert resp.json()["data"]["total_revenue"] == 100000.0
+
+
 def _cogs_debit(invoice_id: int) -> Decimal:
     """Total COGS debited for a sale invoice's journal entry."""
     from app.models.account import Account
