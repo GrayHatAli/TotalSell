@@ -47,7 +47,15 @@ def refresh_token_pair(db: Session, refresh_token: str) -> TokenResponse | None:
     token_hash = hash_token(refresh_token)
     token_record = db.query(RefreshToken).filter(RefreshToken.token_hash == token_hash).one_or_none()
     now = datetime.now(UTC)
-    if token_record is None or token_record.revoked_at is not None or token_record.expires_at < now:
+    if token_record is None or token_record.revoked_at is not None:
+        return None
+
+    # SQLite returns naive datetimes even for timezone-aware columns, so normalize
+    # before comparing against the aware `now`.
+    expires_at = token_record.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
+    if expires_at < now:
         return None
 
     user = db.get(User, token_record.user_id)
