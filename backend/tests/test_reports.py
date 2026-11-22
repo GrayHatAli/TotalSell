@@ -80,6 +80,7 @@ def test_invoice_pdf(client):
     assert resp.status_code == 200
     assert resp.headers["content-type"] == "application/pdf"
     assert "attachment" in resp.headers["content-disposition"]
+    assert resp.content.startswith(b"%PDF-")
 
 
 def test_report_excel(client):
@@ -89,3 +90,4 @@ def test_report_excel(client):
     assert resp.status_code == 200
     assert "spreadsheetml" in resp.headers["content-type"]
     assert "attachment" in resp.headers["content-disposition"]
+    assert resp.content.startswith(b"PK")  # xlsx is a zip archive
