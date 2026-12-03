@@ -3,21 +3,22 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import desc, func
+from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.inventory import InventoryLot, InventoryMovement, LotAllocation
+from app.models.inventory import InventoryMovement
+from app.models.journal import JournalEntry, JournalLine
 from app.models.product import Product
 from app.models.user import AuditLog
 from app.schemas.common import ok
 from app.services.auth import get_current_user
+from app.services.invoice import InvoiceError, _consume_lots_fifo, _get_account, _round
 
 
 class InventoryAdjustmentCreate(BaseModel):
     product_id: int = Field(..., ge=1)
     quantity: float = Field(..., gt=0)
-    unit_cost: float = Field(ge=0)
     reason: str = Field(..., min_length=3, max_length=500)
 
 
@@ -75,55 +76,39 @@ def create_inventory_adjustment(
     if product.deleted_at is not None or not product.active:
         raise HTTPException(status_code=422, detail="Product is not active")
 
-    available = (
-        db.query(func.coalesce(func.sum(InventoryLot.remaining_quantity), 0))
-        .filter(InventoryLot.product_id == product.id)
-        .scalar()
-    )
-    available = Decimal(str(available))
     adjustment = Decimal(str(payload.quantity))
-    if adjustment > available:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Adjustment exceeds available stock: requested {adjustment}, available {available}",
-        )
-
-    # Consume the adjustment FIFO from cost layers so lots stay authoritative.
-    remaining = adjustment
-    for lot in (
-        db.query(InventoryLot)
-        .filter(InventoryLot.product_id == product.id, InventoryLot.remaining_quantity > 0)
-        .order_by(InventoryLot.id)
-        .all()
-    ):
-        if remaining <= 0:
-            break
-        lot_qty = Decimal(str(lot.remaining_quantity))
-        take = min(lot_qty, remaining)
-        lot.remaining_quantity = lot_qty - take
-        db.add(
-            LotAllocation(
-                lot_id=lot.id,
-                product_id=product.id,
-                quantity=take,
-                unit_cost=lot.unit_cost,
-                reference_type="ADJUSTMENT",
-                reference_id=None,
-            )
-        )
-        remaining -= take
+    # Consume the adjustment FIFO from cost layers so lots stay authoritative;
+    # the movement and journal carry the actual FIFO cost, not a typed guess.
+    try:
+        total_cost = _consume_lots_fifo(db, product.id, adjustment, "ADJUSTMENT", None)
+    except InvoiceError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     movement = InventoryMovement(
         product_id=payload.product_id,
         movement_type="ADJ",
         quantity=adjustment,
-        unit_cost=Decimal(str(payload.unit_cost)),
+        unit_cost=_round(total_cost / adjustment),
         reference_type="ADJUSTMENT",
         reference_id=None,
         note=payload.reason,
     )
     db.add(movement)
     db.flush()
+    if total_cost > 0:
+        # Shrinkage is an expense; without this leg GL inventory drifts away
+        # from the physical stock.
+        entry = JournalEntry(
+            date=datetime.now(UTC),
+            description=f"Inventory adjustment: {payload.reason}",
+            reference_type="INVENTORY_ADJUSTMENT",
+            reference_id=movement.id,
+            created_by=getattr(_user, "id", None),
+        )
+        db.add(entry)
+        db.flush()
+        db.add(JournalLine(entry_id=entry.id, account_id=_get_account(db, "5200").id, debit=total_cost, credit=Decimal("0")))
+        db.add(JournalLine(entry_id=entry.id, account_id=_get_account(db, "1140").id, debit=Decimal("0"), credit=total_cost))
     db.add(
         AuditLog(
             actor_user_id=getattr(_user, "id", None),

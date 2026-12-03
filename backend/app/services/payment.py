@@ -79,8 +79,15 @@ def create_payment(db: Session, payload: PaymentCreate, user_id: int | None = No
     if amount <= 0:
         raise PaymentError("Payment amount must be positive")
 
+    # Cash/bank invoices settle themselves when posted; a payment on top of
+    # one would post the same money twice.
+    if (invoice.payment_method or "").lower() in ("cash", "bank"):
+        raise PaymentError("Invoice was settled when it was posted; payments apply to credit invoices")
+
     paid = _settled_amount(db, reference_type, payload.reference_id)
     remaining = Decimal(str(invoice.total)) - paid
+    if remaining <= 0:
+        raise PaymentError("Invoice is already fully paid")
     if amount > remaining:
         raise PaymentError(
             f"Payment exceeds remaining invoice balance: amount {amount}, remaining {remaining.quantize(Q)}"

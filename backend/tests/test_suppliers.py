@@ -31,6 +31,43 @@ def test_supplier_crud(client):
     assert get_after.status_code == 404
 
 
+def test_supplier_statement_includes_invoice_payments(client):
+    headers = login(client)
+    supplier_id = client.post("/api/v1/suppliers", json={"name": "Sup"}, headers=headers).json()["meta"]["id"]
+    cat_id = client.post("/api/v1/categories", json={"name": "Cat"}, headers=headers).json()["meta"]["id"]
+    product_id = client.post(
+        "/api/v1/products",
+        json={"name": "P1", "category_id": cat_id, "sale_price": 100, "cost_price": 60},
+        headers=headers,
+    ).json()["meta"]["id"]
+
+    purchase = client.post(
+        "/api/v1/purchase-invoices",
+        json={
+            "supplier_id": supplier_id,
+            "date": "2026-06-30T00:00:00",
+            "items": [{"product_id": product_id, "quantity": 1, "unit_cost": 1000}],
+            "payment_method": "credit",
+        },
+        headers=headers,
+    )
+    assert purchase.status_code == 200
+    invoice_id = purchase.json()["meta"]["id"]
+
+    pay = client.post(
+        "/api/v1/payments",
+        json={"reference_type": "PURCHASE", "reference_id": invoice_id, "amount": 400, "method": "cash", "date": "2026-07-01T00:00:00"},
+        headers=headers,
+    )
+    assert pay.status_code == 200
+
+    statement = client.get(f"/api/v1/suppliers/{supplier_id}/statement", headers=headers).json()["data"]
+    assert statement["total_billed"] == 1000.0
+    assert statement["total_paid"] == 400.0
+    assert statement["payment_count"] == 1
+    assert statement["outstanding_balance"] == 600.0
+
+
 def test_supplier_list_search(client):
     headers = login(client)
     client.post("/api/v1/suppliers", json={"name": "Tehran Electronics", "phone": "02112345678"}, headers=headers)

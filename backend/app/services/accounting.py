@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from sqlalchemy import func, text
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.account import Account
@@ -159,12 +159,17 @@ def get_balance_sheet(db: Session, as_of_date: datetime | None = None) -> dict:
                     .filter(Account.account_type == "EQUITY")
                     .filter(base_filter))
     total_equity = float(equity_query.scalar() or 0)
+    # No closing entry posts profit to retained earnings yet, so include it
+    # here or the sheet stops balancing after the first trade.
+    net_profit = get_profit_loss(db, datetime(1970, 1, 1, tzinfo=UTC), as_of_date or datetime.now(UTC))["net_profit"]
+    total_equity += net_profit
 
     return {
         "total_assets": total_assets,
         "total_liabilities": total_liabilities,
         "total_equity": total_equity,
         "liabilities_plus_equity": total_liabilities + total_equity,
+        "net_profit": net_profit,
         "is_balanced": abs(total_assets - (total_liabilities + total_equity)) < 0.01,
         "as_of_date": (as_of_date or datetime.now(UTC)).isoformat(),
     }

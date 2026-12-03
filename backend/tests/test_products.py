@@ -60,3 +60,11 @@ def test_product_list_filtering(client):
     resp = client.get(f"/api/v1/products?category_id={cat_id}&product_type=service", headers=headers)
     assert resp.status_code == 200
     assert resp.json()["meta"]["total"] == 1
+
+
+def test_list_sort_ignores_non_column_names(client):
+    headers = login(client)
+    for path in ("products", "customers", "suppliers", "categories"):
+        # "metadata" is a real class attribute but not a column; it used to 500.
+        assert client.get(f"/api/v1/{path}?sort_by=metadata", headers=headers).status_code == 200, path
+        assert client.get(f"/api/v1/{path}?sort_by=created_at&sort_dir=desc", headers=headers).status_code == 200, path

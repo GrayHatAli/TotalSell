@@ -37,6 +37,54 @@ def test_customer_crud(client):
     assert get_after.status_code == 404
 
 
+def test_customer_statement_includes_invoice_payments(client):
+    headers = login(client)
+    customer_id = client.post("/api/v1/customers", json={"name": "Cust"}, headers=headers).json()["meta"]["id"]
+    supplier_id = client.post("/api/v1/suppliers", json={"name": "Sup"}, headers=headers).json()["meta"]["id"]
+    cat_id = client.post("/api/v1/categories", json={"name": "Cat"}, headers=headers).json()["meta"]["id"]
+    product_id = client.post(
+        "/api/v1/products",
+        json={"name": "P1", "category_id": cat_id, "sale_price": 100, "cost_price": 60},
+        headers=headers,
+    ).json()["meta"]["id"]
+    client.post(
+        "/api/v1/purchase-invoices",
+        json={
+            "supplier_id": supplier_id,
+            "date": "2026-06-29T00:00:00",
+            "items": [{"product_id": product_id, "quantity": 5, "unit_cost": 10}],
+            "payment_method": "credit",
+        },
+        headers=headers,
+    )
+
+    sale = client.post(
+        "/api/v1/sale-invoices",
+        json={
+            "customer_id": customer_id,
+            "date": "2026-06-30T00:00:00",
+            "items": [{"product_id": product_id, "quantity": 1, "unit_price": 1000}],
+            "payment_method": "credit",
+        },
+        headers=headers,
+    )
+    assert sale.status_code == 200
+    invoice_id = sale.json()["meta"]["id"]
+
+    pay = client.post(
+        "/api/v1/payments",
+        json={"reference_type": "SALE", "reference_id": invoice_id, "amount": 400, "method": "cash", "date": "2026-07-01T00:00:00"},
+        headers=headers,
+    )
+    assert pay.status_code == 200
+
+    statement = client.get(f"/api/v1/customers/{customer_id}/statement", headers=headers).json()["data"]
+    assert statement["total_billed"] == 1000.0
+    assert statement["total_paid"] == 400.0
+    assert statement["payment_count"] == 1
+    assert statement["outstanding_balance"] == 600.0
+
+
 def test_customer_list_pagination(client):
     headers = login(client)
     for i in range(5):

@@ -1,13 +1,12 @@
 from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.database import get_db
 from app.models.category import Category
-from app.models.inventory import InventoryMovement
+from app.models.inventory import InventoryLot, InventoryMovement
 from app.models.product import Product
-from app.models.product_tag import ProductTag
 from app.models.tag import Tag
 from app.services.reports import _d
 from app.schemas.common import ok
@@ -92,7 +91,7 @@ def list_products(
     sort_by: str | None = Query(default="name"),
     sort_dir: str | None = Query(default="asc"),
 ):
-    query = db.query(Product).options(joinedload(Product.category)).filter(Product.deleted_at.is_(None))
+    query = db.query(Product).options(joinedload(Product.category), selectinload(Product.tags)).filter(Product.deleted_at.is_(None))
     if search:
         like = f"%{search}%"
         query = query.filter(or_(Product.name.ilike(like), Product.sku.ilike(like), Product.barcode.ilike(like)))
@@ -102,7 +101,7 @@ def list_products(
         query = query.filter(Product.product_type == product_type)
     if active is not None:
         query = query.filter(Product.active.is_(active))
-    sort_col = getattr(Product, sort_by or "name", Product.name)
+    sort_col = Product.__table__.columns.get(sort_by or "name", Product.__table__.columns["name"])
     query = query.order_by(sort_col.desc() if sort_dir == "desc" else sort_col.asc())
     total = query.count()
     items = query.offset((page - 1) * page_size).limit(page_size).all()
@@ -161,16 +160,12 @@ def get_product_inventory(product_id: int, db: Session = Depends(get_db), _user=
     if product is None or product.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Product not found")
     
-    # Get inventory movements for this product
     movements = db.query(InventoryMovement).filter(InventoryMovement.product_id == product_id).all()
-    
-    # Calculate stock levels
-    in_qty = sum(_d(m.quantity) for m in movements if m.movement_type == "IN")
-    out_qty = sum(_d(m.quantity) for m in movements if m.movement_type == "OUT")
-    adjustment_qty = sum(_d(m.quantity) for m in movements if m.movement_type == "ADJ")
-    
-    stock_on_hand = float(in_qty - out_qty)
-    total_value = float((in_qty - out_qty) * (product.cost_price or 0))
+    # Lots are authoritative for on-hand quantity and value; IN/OUT movement
+    # sums miss ADJ rows and restocked returns.
+    lots = db.query(InventoryLot).filter(InventoryLot.product_id == product_id).all()
+    stock_on_hand = float(sum(_d(lot.remaining_quantity) for lot in lots))
+    total_value = float(sum(_d(lot.remaining_quantity) * _d(lot.unit_cost) for lot in lots))
     
     return ok({
         "product": {

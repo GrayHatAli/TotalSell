@@ -1,8 +1,11 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import AnyHttpUrl, Field, computed_field
+from pydantic import AnyHttpUrl, Field, computed_field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+INSECURE_JWT_SECRETS = {"change-this-development-secret", "replace-with-a-long-random-secret"}
+INSECURE_ADMIN_PASSWORDS = {"ChangeMe123!"}
 
 
 class Settings(BaseSettings):
@@ -32,6 +35,16 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str | AnyHttpUrl]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @model_validator(mode="after")
+    def _reject_insecure_production_defaults(self) -> "Settings":
+        if self.environment != "production":
+            return self
+        if self.jwt_secret_key in INSECURE_JWT_SECRETS:
+            raise ValueError("JWT_SECRET_KEY must be set to a long random value in production")
+        if self.admin_password in INSECURE_ADMIN_PASSWORDS:
+            raise ValueError("ADMIN_PASSWORD must be changed from the default in production")
+        return self
 
 
 @lru_cache

@@ -283,8 +283,13 @@ def _sale_invoice_data(db: Session, invoice: SaleInvoice, items: list[dict], use
     invoice.subtotal = _round(subtotal)
     discount_amount = _round(invoice.subtotal * _d(invoice.discount_pct) / Decimal("100"))
     invoice.discount_amount = discount_amount
-    invoice.tax_amount = _round(tax_total)
     net_revenue = invoice.subtotal - discount_amount
+    # The header rate is the fallback: it applies only when no line carries
+    # its own tax, so a form defaulting both rates does not tax twice.
+    if tax_total == 0 and _d(invoice.tax_pct) > 0:
+        invoice.tax_amount = _round(net_revenue * _d(invoice.tax_pct) / Decimal("100"))
+    else:
+        invoice.tax_amount = _round(tax_total)
     invoice.total = _round(net_revenue + invoice.tax_amount)
 
     je = JournalEntry(
@@ -372,8 +377,13 @@ def _purchase_invoice_data(db: Session, invoice: PurchaseInvoice, items: list[di
     discount_amount = _round(invoice.subtotal * _d(invoice.discount_pct) / Decimal("100"))
     shipping = _round(_d(invoice.shipping))
     invoice.discount_amount = discount_amount
-    invoice.tax_amount = _round(tax_total)
-    invoice.total = _round(invoice.subtotal - discount_amount + invoice.tax_amount + shipping)
+    net_goods = invoice.subtotal - discount_amount
+    # Same fallback rule as sales: header tax only when lines carry none.
+    if tax_total == 0 and _d(invoice.tax_pct) > 0:
+        invoice.tax_amount = _round(net_goods * _d(invoice.tax_pct) / Decimal("100"))
+    else:
+        invoice.tax_amount = _round(tax_total)
+    invoice.total = _round(net_goods + invoice.tax_amount + shipping)
 
     je = JournalEntry(
         date=invoice.date,

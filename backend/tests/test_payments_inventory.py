@@ -69,6 +69,101 @@ def test_inventory_movements_list(client):
     assert mov_resp.json()["meta"]["total"] >= 1
 
 
+def test_cash_sale_cannot_be_paid_twice(client):
+    headers = login(client)
+    _, product_id = _seed_product(client, headers)
+    customer_id = _seed_customer(client, headers)
+    supplier_id = _seed_supplier(client, headers)
+    _seed_stock(client, headers, product_id, supplier_id)
+
+    sale = client.post(
+        "/api/v1/sale-invoices",
+        json={
+            "customer_id": customer_id,
+            "date": "2026-06-30T00:00:00",
+            "items": [{"product_id": product_id, "quantity": 1, "unit_price": 1000}],
+            "payment_method": "cash",
+            "payment_status": "paid",
+        },
+        headers=headers,
+    )
+    assert sale.status_code == 200
+    invoice_id = sale.json()["meta"]["id"]
+
+    pay = client.post(
+        "/api/v1/payments",
+        json={
+            "reference_type": "SALE",
+            "reference_id": invoice_id,
+            "amount": 1000,
+            "method": "cash",
+            "date": "2026-07-01T00:00:00",
+        },
+        headers=headers,
+    )
+    assert pay.status_code == 422
+
+
+def test_adjustment_uses_lots_and_posts_journal(client):
+    headers = login(client)
+    _, product_id = _seed_product(client, headers)
+    customer_id = _seed_customer(client, headers)
+    supplier_id = _seed_supplier(client, headers)
+    _seed_stock(client, headers, product_id, supplier_id, quantity=10)  # 50,000 each
+
+    sale = client.post(
+        "/api/v1/sale-invoices",
+        json={
+            "customer_id": customer_id,
+            "date": "2026-06-30T00:00:00",
+            "items": [{"product_id": product_id, "quantity": 3, "unit_price": 1000}],
+            "payment_method": "cash",
+            "payment_status": "paid",
+        },
+        headers=headers,
+    )
+    assert sale.status_code == 200
+
+    adjust = client.post(
+        "/api/v1/inventory-movements/adjustments",
+        json={"product_id": product_id, "quantity": 2, "reason": "Damaged stock"},
+        headers=headers,
+    )
+    assert adjust.status_code == 200
+    # The movement records what the lots actually cost, not a typed value.
+    assert adjust.json()["data"]["unit_cost"] == 50000.0
+
+    # 10 bought - 3 sold - 2 adjusted = 5 on hand, from the lots.
+    report = client.get("/api/v1/reports/inventory", headers=headers).json()["data"]
+    row = next(item for item in report["items"] if item["product_id"] == product_id)
+    assert row["stock"] == 5.0
+
+    detail = client.get(f"/api/v1/products/{product_id}/inventory", headers=headers).json()["data"]
+    assert detail["stock_levels"]["on_hand"] == 5.0
+
+    ledger = client.get("/api/v1/accounting/general-ledger", headers=headers).json()["data"]
+    lines = [line for line in ledger if line["reference_type"] == "INVENTORY_ADJUSTMENT"]
+    assert sum(line["debit"] for line in lines) == 100000.0  # 2 x 50,000
+    assert sum(line["credit"] for line in lines) == 100000.0
+
+    sheet = client.get("/api/v1/accounting/balance-sheet?date=2026-12-31", headers=headers).json()["data"]
+    assert sheet["is_balanced"] is True
+
+
+def test_adjustment_beyond_stock_is_422(client):
+    headers = login(client)
+    _, product_id = _seed_product(client, headers)
+    supplier_id = _seed_supplier(client, headers)
+    _seed_stock(client, headers, product_id, supplier_id, quantity=2)
+
+    adjust = client.post(
+        "/api/v1/inventory-movements/adjustments",
+        json={"product_id": product_id, "quantity": 3, "reason": "Damaged stock"},
+        headers=headers,
+    )
+    assert adjust.status_code == 422
+
+
 def _seed_supplier(client, headers):
     return client.post("/api/v1/suppliers", json={"name": "Sup"}, headers=headers).json()["meta"]["id"]
 

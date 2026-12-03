@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import asc, desc, or_
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -37,7 +37,7 @@ def list_suppliers(
     if search:
         like = f"%{search}%"
         query = query.filter(or_(Supplier.name.ilike(like), Supplier.phone.ilike(like), Supplier.email.ilike(like)))
-    sort_col = getattr(Supplier, sort_by or "name", Supplier.name)
+    sort_col = Supplier.__table__.columns.get(sort_by or "name", Supplier.__table__.columns["name"])
     query = query.order_by(sort_col.desc() if sort_dir == "desc" else sort_col.asc())
     total = query.count()
     items = query.offset((page - 1) * page_size).limit(page_size).all()
@@ -73,10 +73,11 @@ def get_supplier_statement(supplier_id: int, db: Session = Depends(get_db), _use
                  .filter(PurchaseInvoice.supplier_id == supplier_id)
                  .order_by(PurchaseInvoice.date.desc()).all())
     
-    # Get all payments for this supplier
+    # Payments point at invoices (reference_id), not at the supplier.
+    invoice_ids = [invoice.id for invoice in purchases]
     payments = (db.query(Payment)
-                .filter(Payment.reference_type == "PURCHASE", Payment.reference_id == supplier_id)
-                .order_by(Payment.date.desc()).all())
+                .filter(Payment.reference_type == "PURCHASE", Payment.reference_id.in_(invoice_ids))
+                .order_by(Payment.date.desc()).all()) if invoice_ids else []
     
     # Calculate totals
     total_billed = sum(_d(inv.total) for inv in purchases)

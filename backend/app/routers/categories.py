@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
-from sqlalchemy import asc, desc, or_
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -29,7 +29,7 @@ def list_categories(
     if search:
         like = f"%{search}%"
         query = query.filter(or_(Category.name.ilike(like), Category.slug.ilike(like)))
-    sort_col = getattr(Category, sort_by or "name", Category.name)
+    sort_col = Category.__table__.columns.get(sort_by or "name", Category.__table__.columns["name"])
     query = query.order_by(sort_col.desc() if sort_dir == "desc" else sort_col.asc())
     total = query.count()
     items = query.offset((page - 1) * page_size).limit(page_size).all()

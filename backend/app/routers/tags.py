@@ -1,7 +1,4 @@
-from datetime import UTC, datetime
-
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
-from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.database import get_db

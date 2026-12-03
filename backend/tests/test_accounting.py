@@ -93,6 +93,15 @@ def test_balance_sheet(client):
     assert body["data"]["is_balanced"] is True
 
 
+def test_balance_sheet_balanced_after_trading(client):
+    headers = login(client)
+    _seed_invoice(client, headers)
+    body = client.get("/api/v1/accounting/balance-sheet?date=2026-12-31", headers=headers).json()
+    data = body["data"]
+    assert data["is_balanced"] is True
+    assert data["net_profit"] != 0
+
+
 def test_general_ledger(client):
     headers = login(client)
     _seed_invoice(client, headers)

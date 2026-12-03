@@ -1,7 +1,7 @@
 """Sale return (credit note) workflow: reverses revenue, tax, settlement,
 COGS, and restocks returned goods as a new FIFO cost layer."""
 from datetime import UTC, datetime
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -13,8 +13,6 @@ from app.models.sale import SaleInvoice, SaleItem, SaleReturn, SaleReturnItem
 from app.models.user import AuditLog
 from app.schemas.sale import SaleReturnCreate
 from app.services.invoice import InvoiceError, _d, _get_account, _next_number, _round
-
-Q = Decimal("0.01")
 
 
 def _original_fifo_unit_cost(db: Session, invoice_id: int, product_id: int, fallback: Decimal) -> Decimal:
@@ -44,10 +42,19 @@ def create_sale_return(
     if invoice is None:
         raise InvoiceError(f"Sale invoice {invoice_id} not found")
 
+    sale_items = db.query(SaleItem).filter(SaleItem.invoice_id == invoice_id).all()
     sold: dict[int, Decimal] = {}
-    for sale_item in db.query(SaleItem).filter(SaleItem.invoice_id == invoice_id).all():
+    for sale_item in sale_items:
         if sale_item.product_id is not None:
             sold[sale_item.product_id] = sold.get(sale_item.product_id, Decimal("0")) + _d(sale_item.quantity)
+    # Mirrors invoice posting: the header rate applied only when no line had tax.
+    # Also require that the invoice actually charged tax, so legacy invoices
+    # (header rate set, tax stored as 0) never refund money that was not paid.
+    header_tax_applies = (
+        _d(invoice.tax_amount) > 0
+        and bool(sale_items)
+        and all(_d(i.tax_pct) == 0 for i in sale_items)
+    )
 
     returned_rows = (
         db.query(SaleReturnItem.product_id, func.sum(SaleReturnItem.quantity))
@@ -94,8 +101,14 @@ def create_sale_return(
             raise InvoiceError(f"Product {product_id} is not on invoice {invoice.number}")
         price = _d(sale_item.unit_price)
         tax_pct = _d(sale_item.tax_pct)
-        net = qty * price
-        tax = _round(net * tax_pct / Decimal("100"))
+        # Credit what the customer was charged: line discount, invoice
+        # discount, and the header tax when it was the one applied.
+        gross = qty * price * (Decimal("1") - _d(sale_item.discount_pct) / Decimal("100"))
+        net = _round(gross * (Decimal("1") - _d(invoice.discount_pct) / Decimal("100")))
+        if header_tax_applies:
+            tax = _round(net * _d(invoice.tax_pct) / Decimal("100"))
+        else:
+            tax = _round(gross * tax_pct / Decimal("100"))
 
         product = db.get(Product, product_id)
         unit_cost = Decimal("0")

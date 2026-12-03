@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import asc, desc, or_
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -37,7 +37,7 @@ def list_customers(
     if search:
         like = f"%{search}%"
         query = query.filter(or_(Customer.name.ilike(like), Customer.phone.ilike(like), Customer.email.ilike(like)))
-    sort_col = getattr(Customer, sort_by or "name", Customer.name)
+    sort_col = Customer.__table__.columns.get(sort_by or "name", Customer.__table__.columns["name"])
     query = query.order_by(sort_col.desc() if sort_dir == "desc" else sort_col.asc())
     total = query.count()
     items = query.offset((page - 1) * page_size).limit(page_size).all()
@@ -73,10 +73,11 @@ def get_customer_statement(customer_id: int, db: Session = Depends(get_db), _use
                 .filter(SaleInvoice.customer_id == customer_id)
                 .order_by(SaleInvoice.date.desc()).all())
     
-    # Get all payments for this customer
+    # Payments point at invoices (reference_id), not at the customer.
+    invoice_ids = [invoice.id for invoice in invoices]
     payments = (db.query(Payment)
-                .filter(Payment.reference_type == "SALE", Payment.reference_id == customer_id)
-                .order_by(Payment.date.desc()).all())
+                .filter(Payment.reference_type == "SALE", Payment.reference_id.in_(invoice_ids))
+                .order_by(Payment.date.desc()).all()) if invoice_ids else []
     
     # Calculate totals
     total_billed = sum(_d(inv.total) for inv in invoices)

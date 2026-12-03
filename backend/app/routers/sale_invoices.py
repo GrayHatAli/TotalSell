@@ -3,7 +3,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.sale import SaleInvoice, SaleItem, SaleReturn
+from app.models.sale import SaleInvoice, SaleReturn
 from app.schemas.common import ok
 from app.schemas.invoice import SaleItemResponse
 from app.schemas.sale import SaleInvoiceCreate, SaleReturnCreate, SaleReturnResponse, SaleInvoiceResponse

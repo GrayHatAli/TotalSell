@@ -44,6 +44,30 @@ def test_sales_report(client):
     assert body["data"]["invoice_count"] >= 1
 
 
+def test_sales_report_is_net_of_returns(client):
+    headers = login(client)
+    sale_id = _seed_sale(client, headers)
+    invoice = client.get(f"/api/v1/sale-invoices/{sale_id}", headers=headers).json()["data"]
+    product_id = invoice["items"][0]["product_id"]
+
+    ret = client.post(
+        f"/api/v1/sale-invoices/{sale_id}/returns",
+        json={"items": [{"product_id": product_id, "quantity": 2}]},
+        headers=headers,
+    )
+    assert ret.status_code == 200
+    return_total = ret.json()["data"]["total"]
+
+    report = client.get("/api/v1/reports/sales?from_date=2026-01-01&to_date=2026-12-31", headers=headers).json()["data"]
+    assert report["returns_total"] == return_total
+    assert report["total_revenue"] == invoice["total"] - return_total
+    # The per-customer and per-product parts are net of the same return.
+    assert report["by_customer"][0]["total"] == report["total_revenue"]
+    product_row = next(row for row in report["by_product"] if row["product_id"] == product_id)
+    assert product_row["total"] == report["total_revenue"]
+    assert product_row["quantity"] == 0.0
+
+
 def test_purchase_report(client):
     headers = login(client)
     cat = client.post("/api/v1/categories", json={"name": "Cat"}, headers=headers).json()["meta"]["id"]

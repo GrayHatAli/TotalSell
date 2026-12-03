@@ -1,11 +1,9 @@
-from datetime import UTC, datetime
-
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.purchase import PurchaseInvoice, PurchaseItem
+from app.models.purchase import PurchaseInvoice
 from app.schemas.common import ok
 from app.schemas.invoice import PurchaseItemResponse
 from app.schemas.purchase import PurchaseInvoiceCreate, PurchaseInvoiceResponse
