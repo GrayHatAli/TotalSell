@@ -25,11 +25,10 @@ The open work is operational and product hardening rather than financial correct
 
 - Backend tests still run on SQLite in CI, so PostgreSQL behaviour (`NUMERIC`, row locks, timezone columns) is unverified.
 - No backup, restore or migration-rollback procedure has been written or exercised.
-- The API has no application logging, no request correlation, and its catch-all 500 handler hides tracebacks.
-- Authentication has no login throttling, access tokens live 8 hours, and `is_admin` is never enforced.
-- The frontend token refresh is not single-flight and can log users out; there are no frontend tests.
-- Reports aggregate in Python and the inventory report still resolves categories per row.
+- Reports aggregate in Python (the inventory report N+1 is fixed; the invoice/purchase reports still sum in Python).
 - The invoice PDF is a placeholder, there is no product/customer import for onboarding, and frontend patterns and i18n coverage remain incomplete.
+
+Closed on 2026-12-04: application logging with request IDs and logged tracebacks on 500s, login throttling with a one-hour access token, `is_admin` enforced on privileged mutations with login/logout auditing, single-flight frontend refresh, a frontend Vitest runner, and the inventory report N+1. See the [Follow-up backlog](#follow-up-backlog-ranked-2026-12-04) for what each change covers.
 
 This plan treats “complete” as a reliable single-company back-office MVP. The future storefront, payment gateways, CRM, logistics, multi-user roles, and native app remain post-MVP scope.
 
@@ -224,21 +223,21 @@ Acceptance criteria:
 
 ## Follow-up backlog (ranked, 2026-12-04)
 
-Ten items found while reviewing the current code, ranked by value. Sizes are rough: **S** ≤ half a day, **M** 1–3 days, **L** a week or more. None is started.
+Ten items found while reviewing the current code, ranked by value. Sizes are rough: **S** ≤ half a day, **M** 1–3 days, **L** a week or more. Items 3, 4 and 5 are closed and 6 and 9 are partly done as of 2026-12-04; the notes below each item describe the state before that pass.
 
 This section also absorbs the retired `BUGFIX_PLAN.md` (deleted 2026-12-04). Its configuration, model-relationship, router, frontend and service tasks were all verified complete; the two still open — report/accounting query optimisation and frontend test setup — are items 6 and 9 here.
 
-| # | Item | Size | Phase |
-|---|---|---|---|
+| # | Item | Size | Phase | Status |
+|---|---|---|---|---|
 | 1 | Run the money-path tests against PostgreSQL in CI | M | 5 |
 | 2 | Backup, restore and migration rollback that have been exercised | S–M | 5 |
-| 3 | Application logging, request IDs, unhidden 500s | S | 5 |
-| 4 | Login rate limiting and the remaining auth gaps | S–M | 5 |
-| 5 | Single-flight token refresh and a route guard | S | 4 |
-| 6 | SQL aggregation for reports; inventory report N+1 | S–M | 3 |
+| 3 | Application logging, request IDs, unhidden 500s | S | 5 | ✅ closed 2026-12-04 |
+| 4 | Login rate limiting and the remaining auth gaps | S–M | 5 | ✅ closed 2026-12-04 |
+| 5 | Single-flight token refresh and a route guard | S | 4 | ✅ closed 2026-12-04 |
+| 6 | SQL aggregation for reports; inventory report N+1 | S–M | 3 | 🟡 N+1 fixed 2026-12-04; report `GROUP BY` rewrite open |
 | 7 | Bulk import for products and customers | M | 1 |
 | 8 | A real invoice PDF template | M | 4 |
-| 9 | Frontend test runner, starting with money calculations | M | 4 |
+| 9 | Frontend test runner, starting with money calculations | M | 4 | 🟡 Vitest added 2026-12-04; money-helper tests open |
 | 10 | Frontend deduplication and bilingual completeness | L | 4 |
 
 ### 1. Run the money-path tests against PostgreSQL in CI — M
@@ -321,4 +320,4 @@ TotalSell can be called MVP-complete when all of the following are true:
 - Docker/PostgreSQL setup, migrations, backups, security settings, and release procedures are verified.
 - Remaining deferred features are explicitly listed as post-MVP rather than silently treated as complete.
 
-As of 2026-12-04 the gaps against this definition are backlog items 1–4 (PostgreSQL verification, backup/restore, logging, auth hardening) plus the unchecked Phase 4/5 tasks.
+As of 2026-12-04 the gaps against this definition are backlog items 1–2 (PostgreSQL verification, backup/restore) and 7–10 (imports, invoice PDF, frontend tests and deduplication) plus the unchecked Phase 4/5 tasks.
