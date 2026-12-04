@@ -26,7 +26,7 @@ The open work is operational and product hardening rather than financial correct
 - Backend tests still run on SQLite in CI, so PostgreSQL behaviour (`NUMERIC`, row locks, timezone columns) is unverified.
 - No backup, restore or migration-rollback procedure has been written or exercised.
 - Reports aggregate in SQL now; the balance-sheet join chains in `accounting.py` are still unreviewed (no query plan available on SQLite).
-- The invoice PDF is a placeholder, there is no product/customer import for onboarding, and frontend patterns and i18n coverage remain incomplete.
+- There is no product/customer import for onboarding, and frontend patterns and i18n coverage remain incomplete.
 
 Closed on 2026-12-04: application logging with request IDs and logged tracebacks on 500s, login throttling with a one-hour access token, `is_admin` enforced on privileged mutations with login/logout auditing, single-flight frontend refresh, a frontend Vitest runner with tested invoice totals shared by both invoice forms, and the inventory report N+1. See the [Follow-up backlog](#follow-up-backlog-ranked-2026-12-04) for what each change covers.
 
@@ -167,7 +167,7 @@ Acceptance criteria:
 
 - [x] Trial balance balances for every tested period.
 - [x] P&L, balance sheet, inventory valuation, and customer/supplier balances reconcile to canonical transactions.
-- [x] Exported files contain the same values as the JSON report response. (Excel is generated from the same report functions; the invoice PDF is separate and still a placeholder — backlog item 8.)
+- [x] Exported files contain the same values as the JSON report response. (Excel is generated from the same report functions; the invoice PDF renders the stored invoice values — backlog item 8.)
 - [x] Reports remain correct after reversals, payments, returns, and partial lot consumption.
 
 ### Phase 4 — Frontend productization and workflow UX
@@ -236,7 +236,7 @@ This section also absorbs the retired `BUGFIX_PLAN.md` (deleted 2026-12-04). Its
 | 5 | Single-flight token refresh and a route guard | S | 4 | ✅ closed 2026-12-04 |
 | 6 | SQL aggregation for reports; inventory report N+1 | S–M | 3 | ✅ closed 2026-12-04 (`8b878c0`) |
 | 7 | Bulk import for products and customers | M | 1 |
-| 8 | A real invoice PDF template | M | 4 |
+| 8 | A real invoice PDF template | M | 4 | ✅ closed 2026-12-04 (`68a53fc`) |
 | 9 | Frontend test runner, starting with money calculations | M | 4 | ✅ closed 2026-12-04 (`f13e992`) |
 | 10 | Frontend deduplication and bilingual completeness | L | 4 |
 
@@ -273,6 +273,8 @@ Only categories can be imported (Excel, with a per-row error report). Nobody ado
 ### 8. A real invoice PDF template — M
 
 `routers/reports.py` builds the PDF from a four-line HTML string: number, date, party name, total. No line items, no tax/discount breakdown, no payment terms or balance, no logo, and no Persian font despite RTL support elsewhere. This document is handed to customers. WeasyPrint is already a dependency. Work: a template with item rows, totals that match `invoice.total`, and a Persian font.
+
+**Closed 2026-12-04 (`68a53fc`):** the page lives in `app/services/invoice_pdf.py` with a line-item table, the stored subtotal/discount/tax/(shipping)/total, and paid/balance derived from payment records — with the one exception that an invoice posted as already settled carries no Payment row, so its status marks it paid. Text is HTML-escaped and `?locale=fa` renders Persian labels RTL. The Dockerfile now installs WeasyPrint's pango/harfbuzz runtime libraries and `fonts-noto-core`, without which the endpoint could not render in the image at all. Nine tests in `tests/test_invoice_pdf.py` cover items and totals, unpaid/partial/paid balances, purchase shipping, omitted zero rows, escaping, the Persian locale, and the endpoint's 401/404. Still missing: a logo (no asset pipeline exists) and passing `locale` from the UI, which always requests the English document.
 
 ### 9. Frontend test runner, starting with money calculations — M
 
@@ -324,4 +326,4 @@ TotalSell can be called MVP-complete when all of the following are true:
 - Docker/PostgreSQL setup, migrations, backups, security settings, and release procedures are verified.
 - Remaining deferred features are explicitly listed as post-MVP rather than silently treated as complete.
 
-As of 2026-12-04 the gaps against this definition are backlog items 1–2 (PostgreSQL verification, backup/restore), 7–8 (imports, invoice PDF) and 10 (frontend deduplication and i18n) plus the unchecked Phase 4/5 tasks.
+As of 2026-12-04 the gaps against this definition are backlog items 1–2 (PostgreSQL verification, backup/restore), 7 (imports) and 10 (frontend deduplication and i18n) plus the unchecked Phase 4/5 tasks.
