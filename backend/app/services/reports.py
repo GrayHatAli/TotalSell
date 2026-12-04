@@ -1,111 +1,130 @@
 from datetime import datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
+from app.models.customer import Customer
 from app.models.inventory import InventoryLot
 from app.models.product import Product
 from app.models.purchase import PurchaseInvoice
-from app.models.sale import SaleInvoice, SaleItem, SaleReturn
+from app.models.sale import SaleInvoice, SaleItem, SaleReturn, SaleReturnItem
 from app.models.supplier import Supplier
+
+_Q = Decimal("0.01")
 
 
 def _d(v: Any) -> Decimal:
     return Decimal(str(v or 0))
 
 
-def get_sales_report(db: Session, from_date: datetime, to_date: datetime) -> dict:
-    query = (db.query(SaleInvoice)
-             .options(
-                joinedload(SaleInvoice.customer),
-                joinedload(SaleInvoice.items).joinedload(SaleItem.product)
-             )
-             .filter(SaleInvoice.date >= from_date)
-             .filter(SaleInvoice.date <= to_date)
-             .all())
-    
-    invoices = query  # Load all with joined data
+def _rounded(v: Any) -> Decimal:
+    """Round an SQL aggregate back to the stored 2dp scale.
 
-    returns = (
-        db.query(SaleReturn)
-        .options(joinedload(SaleReturn.items))
-        .filter(SaleReturn.date >= from_date)
-        .filter(SaleReturn.date <= to_date)
-        .all()
+    Postgres sums NUMERIC exactly but SQLite returns a float for SUM over
+    NUMERIC, so rounding here makes both engines produce the same figure the
+    per-row Python sum produced.
+    """
+    return _d(v).quantize(_Q, rounding=ROUND_HALF_UP)
+
+
+def get_sales_report(db: Session, from_date: datetime, to_date: datetime) -> dict:
+    """Aggregate in SQL: loading every invoice and item to sum them in Python
+    does not survive a few hundred thousand rows."""
+    window = (SaleInvoice.date >= from_date, SaleInvoice.date <= to_date)
+
+    total_sales, invoice_count = (
+        db.query(func.coalesce(func.sum(SaleInvoice.total), 0), func.count(SaleInvoice.id))
+        .filter(*window)
+        .one()
     )
-    returns_total = sum(_d(ret.total) for ret in returns)
-    total_revenue = sum(_d(inv.total) for inv in invoices) - returns_total
+    returns_total = _rounded(
+        db.query(func.coalesce(func.sum(SaleReturn.total), 0))
+        .filter(SaleReturn.date >= from_date, SaleReturn.date <= to_date)
+        .scalar()
+    )
+
     by_customer: dict[int, dict] = {}
+    for cust_id, name, total, count in (
+        db.query(
+            SaleInvoice.customer_id,
+            Customer.name,
+            func.sum(SaleInvoice.total),
+            func.count(SaleInvoice.id),
+        )
+        .outerjoin(Customer, Customer.id == SaleInvoice.customer_id)
+        .filter(*window)
+        .group_by(SaleInvoice.customer_id, Customer.name)
+        .all()
+    ):
+        row = by_customer.setdefault(cust_id or 0, {"name": "Walk-in", "total": Decimal("0"), "count": 0})
+        if name:
+            row["name"] = name
+        row["total"] += _rounded(total)
+        row["count"] += count
+
     by_product: dict[int, dict] = {}
-    
-    for inv in invoices:
-        # Customer data already loaded via joinedload
-        cust_id = inv.customer_id or 0
-        by_customer.setdefault(cust_id, {"name": "Walk-in", "total": Decimal("0"), "count": 0})
-        if cust_id and inv.customer:
-            by_customer[cust_id]["name"] = inv.customer.name
-        by_customer[cust_id]["total"] += _d(inv.total)
-        by_customer[cust_id]["count"] += 1
-        
-        for item in inv.items:
-            # Product data already loaded via nested joinedload
-            pid = item.product_id or 0
-            by_product.setdefault(pid, {"name": "Unknown", "total": Decimal("0"), "qty": Decimal("0")})
-            if item.product:
-                by_product[pid]["name"] = item.product.name
-            by_product[pid]["total"] += _d(item.line_total)
-            by_product[pid]["qty"] += _d(item.quantity)
+    for pid, name, total, qty in (
+        db.query(
+            SaleItem.product_id,
+            Product.name,
+            func.sum(SaleItem.line_total),
+            func.sum(SaleItem.quantity),
+        )
+        .join(SaleInvoice, SaleInvoice.id == SaleItem.invoice_id)
+        .outerjoin(Product, Product.id == SaleItem.product_id)
+        .filter(*window)
+        .group_by(SaleItem.product_id, Product.name)
+        .all()
+    ):
+        row = by_product.setdefault(pid or 0, {"name": "Unknown", "total": Decimal("0"), "qty": Decimal("0")})
+        if name:
+            row["name"] = name
+        row["total"] += _rounded(total)
+        row["qty"] += _rounded(qty)
 
     # Returns reduce the same customer and product rows, so the parts add up to
-    # total_revenue. A return can reference an invoice outside the window, so
-    # load those invoices and any product names the return rows still need.
-    invoice_by_id = {inv.id: inv for inv in invoices}
-    missing_invoice_ids = {ret.sale_invoice_id for ret in returns} - invoice_by_id.keys()
-    if missing_invoice_ids:
-        for inv in (
-            db.query(SaleInvoice)
-            .options(joinedload(SaleInvoice.customer))
-            .filter(SaleInvoice.id.in_(missing_invoice_ids))
-        ):
-            invoice_by_id[inv.id] = inv
-    missing_product_ids = {
-        item.product_id
-        for ret in returns
-        for item in ret.items
-        if item.product_id and item.product_id not in by_product
-    }
-    product_names = (
-        dict(db.query(Product.id, Product.name).filter(Product.id.in_(missing_product_ids)).all())
-        if missing_product_ids
-        else {}
-    )
+    # total_revenue. A return can reference an invoice outside the window, so the
+    # customer join must not filter the invoice by date.
+    for cust_id, name, total in (
+        db.query(SaleInvoice.customer_id, Customer.name, func.sum(SaleReturn.total))
+        .join(SaleInvoice, SaleInvoice.id == SaleReturn.sale_invoice_id)
+        .outerjoin(Customer, Customer.id == SaleInvoice.customer_id)
+        .filter(SaleReturn.date >= from_date, SaleReturn.date <= to_date)
+        .group_by(SaleInvoice.customer_id, Customer.name)
+        .all()
+    ):
+        row = by_customer.setdefault(cust_id or 0, {"name": "Walk-in", "total": Decimal("0"), "count": 0})
+        if name:
+            row["name"] = name
+        row["total"] -= _rounded(total)
 
-    for ret in returns:
-        inv = invoice_by_id.get(ret.sale_invoice_id)
-        cust_id = (inv.customer_id if inv else None) or 0
-        customer = by_customer.setdefault(cust_id, {"name": "Walk-in", "total": Decimal("0"), "count": 0})
-        if inv is not None and inv.customer_id and inv.customer:
-            customer["name"] = inv.customer.name
-        customer["total"] -= _d(ret.total)
-        for item in ret.items:
-            pid = item.product_id or 0
-            product = by_product.setdefault(
-                pid,
-                {
-                    "name": product_names.get(pid, "Unknown") if pid else "Unknown",
-                    "total": Decimal("0"),
-                    "qty": Decimal("0"),
-                },
-            )
-            product["total"] -= _d(item.line_total)
-            product["qty"] -= _d(item.quantity)
+    for pid, name, total, qty in (
+        db.query(
+            SaleReturnItem.product_id,
+            Product.name,
+            func.sum(SaleReturnItem.line_total),
+            func.sum(SaleReturnItem.quantity),
+        )
+        .join(SaleReturn, SaleReturn.id == SaleReturnItem.return_id)
+        .outerjoin(Product, Product.id == SaleReturnItem.product_id)
+        .filter(SaleReturn.date >= from_date, SaleReturn.date <= to_date)
+        .group_by(SaleReturnItem.product_id, Product.name)
+        .all()
+    ):
+        row = by_product.setdefault(pid or 0, {"name": "Unknown", "total": Decimal("0"), "qty": Decimal("0")})
+        if name:
+            row["name"] = name
+        row["total"] -= _rounded(total)
+        row["qty"] -= _rounded(qty)
+
+    total_revenue = _rounded(total_sales) - returns_total
 
     return {
         "total_revenue": float(total_revenue),
         "returns_total": float(returns_total),
-        "invoice_count": len(invoices),
+        "invoice_count": invoice_count,
         "from_date": from_date.isoformat(),
         "to_date": to_date.isoformat(),
         "by_customer": [
@@ -120,24 +139,36 @@ def get_sales_report(db: Session, from_date: datetime, to_date: datetime) -> dic
 
 
 def get_purchase_report(db: Session, from_date: datetime, to_date: datetime) -> dict:
-    query = db.query(PurchaseInvoice).filter(PurchaseInvoice.date >= from_date).filter(PurchaseInvoice.date <= to_date)
-    invoices = query.order_by(PurchaseInvoice.date.desc()).all()
+    window = (PurchaseInvoice.date >= from_date, PurchaseInvoice.date <= to_date)
 
-    total_purchases = sum(_d(inv.total) for inv in invoices)
+    total_purchases, invoice_count = (
+        db.query(func.coalesce(func.sum(PurchaseInvoice.total), 0), func.count(PurchaseInvoice.id))
+        .filter(*window)
+        .one()
+    )
+
     by_supplier: dict[int, dict] = {}
-
-    for inv in invoices:
-        sid = inv.supplier_id or 0
-        by_supplier.setdefault(sid, {"name": "Unknown", "total": Decimal("0"), "count": 0})
-        supplier = db.get(Supplier, sid)
-        if supplier:
-            by_supplier[sid]["name"] = supplier.name
-        by_supplier[sid]["total"] += _d(inv.total)
-        by_supplier[sid]["count"] += 1
+    for sid, name, total, count in (
+        db.query(
+            PurchaseInvoice.supplier_id,
+            Supplier.name,
+            func.sum(PurchaseInvoice.total),
+            func.count(PurchaseInvoice.id),
+        )
+        .outerjoin(Supplier, Supplier.id == PurchaseInvoice.supplier_id)
+        .filter(*window)
+        .group_by(PurchaseInvoice.supplier_id, Supplier.name)
+        .all()
+    ):
+        row = by_supplier.setdefault(sid or 0, {"name": "Unknown", "total": Decimal("0"), "count": 0})
+        if name:
+            row["name"] = name
+        row["total"] += _rounded(total)
+        row["count"] += count
 
     return {
-        "total_purchases": float(total_purchases),
-        "invoice_count": len(invoices),
+        "total_purchases": float(_rounded(total_purchases)),
+        "invoice_count": invoice_count,
         "from_date": from_date.isoformat(),
         "to_date": to_date.isoformat(),
         "by_supplier": [
