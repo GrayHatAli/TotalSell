@@ -6,6 +6,7 @@
 	import { listProducts } from '$lib/api/products';
 	import { barcodeLookup } from '$lib/api/barcode';
 	import { t, locale } from '$lib/i18n';
+	import { invoiceTotals } from '$lib/money';
 	import BarcodeScanner from '$lib/components/BarcodeScanner.svelte';
 
 	let invoices: { items: any[]; total: number; page: number; page_size: number } = { items: [], total: 0, page: 1, page_size: 50 };
@@ -30,6 +31,17 @@
 		notes: '',
 		items: [] as { product_id?: number; quantity: number; unit_cost: number; discount_pct: number; tax_pct: number; note?: string }[],
 	};
+
+	// Same calculation the backend posts, so the preview cannot drift from the saved total.
+	$: totals = invoiceTotals(
+		form.items.map((i) => ({
+			quantity: i.quantity,
+			rate: i.unit_cost,
+			discount_pct: i.discount_pct,
+			tax_pct: i.tax_pct
+		})),
+		{ discount_pct: form.discount_pct, tax_pct: form.tax_pct, shipping: form.shipping }
+	);
 
 	onMount(async () => {
 		const [inv, sup, prod] = await Promise.all([
@@ -233,9 +245,18 @@
 				{/each}
 			</div>
 
-			<div class="flex justify-end gap-2">
-				<button class="btn variant-soft" on:click={() => (showModal = false)}>{t('common.cancel')}</button>
-				<button class="btn btn-primary" on:click={handleSave} disabled={!form.supplier_id || (form.items ?? []).length === 0}>{t('common.save')}</button>
+			<div class="flex flex-wrap items-end justify-between gap-4">
+				<dl class="w-64 space-y-1 text-sm">
+					<div class="flex justify-between"><dt>{t('invoice.subtotal')}</dt><dd>{totals.subtotal.toLocaleString()}</dd></div>
+					<div class="flex justify-between"><dt>{t('invoice.discount')}</dt><dd>-{totals.discount_amount.toLocaleString()}</dd></div>
+					<div class="flex justify-between"><dt>{t('invoice.tax')}</dt><dd>{totals.tax_amount.toLocaleString()}</dd></div>
+					<div class="flex justify-between"><dt>{t('invoice.shipping')}</dt><dd>{totals.shipping.toLocaleString()}</dd></div>
+					<div class="flex justify-between border-t pt-1 font-semibold"><dt>{t('invoice.total')}</dt><dd>{totals.total.toLocaleString()}</dd></div>
+				</dl>
+				<div class="flex justify-end gap-2">
+					<button class="btn variant-soft" on:click={() => (showModal = false)}>{t('common.cancel')}</button>
+					<button class="btn btn-primary" on:click={handleSave} disabled={!form.supplier_id || (form.items ?? []).length === 0}>{t('common.save')}</button>
+				</div>
 			</div>
 		</div>
 	</div>

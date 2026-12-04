@@ -208,5 +208,10 @@
 	"tags.importDone": "Import finished",
 	"tags.importCreated": "Created",
 	"tags.importSkipped": "Skipped",
-	"tags.importFailed": "Failed"
+	"tags.importFailed": "Failed",
+	"invoice.subtotal": "Subtotal",
+	"invoice.discount": "Discount",
+	"invoice.tax": "Tax",
+	"invoice.shipping": "Shipping",
+	"invoice.total": "Total"
 }
