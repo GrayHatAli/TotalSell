@@ -5,8 +5,11 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
+# WeasyPrint (invoice PDFs) needs pango/harfbuzz at runtime, and the template's
+# Persian labels and names need a font with Arabic coverage in the image.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential curl \
+       libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libffi8 fonts-noto-core \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .

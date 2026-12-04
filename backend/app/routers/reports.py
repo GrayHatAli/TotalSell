@@ -53,10 +53,12 @@ def inventory_report(db: Session = Depends(get_db), _user=Depends(get_current_us
 
 
 @router.get("/invoices/{invoice_id}/pdf")
-def invoice_pdf(invoice_id: int, db: Session = Depends(get_db), _user=Depends(get_current_user), type: str = Query(default="sale", pattern="^(sale|purchase)$")):
+def invoice_pdf(invoice_id: int, db: Session = Depends(get_db), _user=Depends(get_current_user), type: str = Query(default="sale", pattern="^(sale|purchase)$"), locale: str = Query(default="en", pattern="^(en|fa)$")):
     from weasyprint import HTML
     from app.models.customer import Customer
     from app.models.supplier import Supplier
+    from app.services.invoice_pdf import render_invoice_html
+    from app.services.payment import _settled_amount
 
     invoice: SaleInvoice | PurchaseInvoice
     party: Customer | Supplier | None = None
@@ -75,12 +77,8 @@ def invoice_pdf(invoice_id: int, db: Session = Depends(get_db), _user=Depends(ge
         if invoice.supplier_id:
             party = db.get(Supplier, invoice.supplier_id)
 
-    html = f"""
-    <html><body><h1>Invoice #{invoice.number}</h1>
-    <p>Date: {invoice.date.strftime('%Y-%m-%d')}</p>
-    <p>Party: {party.name if party else '—'}</p>
-    <p>Total: {invoice.total}</p></body></html>
-    """
+    paid = _settled_amount(db, "SALE" if type == "sale" else "PURCHASE", invoice.id)
+    html = render_invoice_html(invoice, party, doc_type=type, paid=paid, locale=locale)
     pdf = HTML(string=html).write_pdf()
     filename = f"{'purchase' if type == 'purchase' else 'sale'}-invoice-{invoice.number}.pdf"
     return Response(
