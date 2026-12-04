@@ -25,7 +25,7 @@ The open work is operational and product hardening rather than financial correct
 
 - Backend tests still run on SQLite in CI, so PostgreSQL behaviour (`NUMERIC`, row locks, timezone columns) is unverified.
 - No backup, restore or migration-rollback procedure has been written or exercised.
-- Reports aggregate in Python (the inventory report N+1 is fixed; the invoice/purchase reports still sum in Python).
+- Reports aggregate in SQL now; the balance-sheet join chains in `accounting.py` are still unreviewed (no query plan available on SQLite).
 - The invoice PDF is a placeholder, there is no product/customer import for onboarding, and frontend patterns and i18n coverage remain incomplete.
 
 Closed on 2026-12-04: application logging with request IDs and logged tracebacks on 500s, login throttling with a one-hour access token, `is_admin` enforced on privileged mutations with login/logout auditing, single-flight frontend refresh, a frontend Vitest runner with tested invoice totals shared by both invoice forms, and the inventory report N+1. See the [Follow-up backlog](#follow-up-backlog-ranked-2026-12-04) for what each change covers.
@@ -223,7 +223,7 @@ Acceptance criteria:
 
 ## Follow-up backlog (ranked, 2026-12-04)
 
-Ten items found while reviewing the current code, ranked by value. Sizes are rough: **S** ≤ half a day, **M** 1–3 days, **L** a week or more. Items 3, 4, 5 and 9 are closed and 6 is partly done as of 2026-12-04; the notes below each item describe the state before that pass.
+Ten items found while reviewing the current code, ranked by value. Sizes are rough: **S** ≤ half a day, **M** 1–3 days, **L** a week or more. Items 3, 4, 5, 6 and 9 are closed as of 2026-12-04; the notes below each item describe the state before the passes that closed them.
 
 This section also absorbs the retired `BUGFIX_PLAN.md` (deleted 2026-12-04). Its configuration, model-relationship, router, frontend and service tasks were all verified complete; the two still open — report/accounting query optimisation and frontend test setup — are items 6 and 9 here.
 
@@ -234,7 +234,7 @@ This section also absorbs the retired `BUGFIX_PLAN.md` (deleted 2026-12-04). Its
 | 3 | Application logging, request IDs, unhidden 500s | S | 5 | ✅ closed 2026-12-04 |
 | 4 | Login rate limiting and the remaining auth gaps | S–M | 5 | ✅ closed 2026-12-04 |
 | 5 | Single-flight token refresh and a route guard | S | 4 | ✅ closed 2026-12-04 |
-| 6 | SQL aggregation for reports; inventory report N+1 | S–M | 3 | 🟡 N+1 fixed 2026-12-04; report `GROUP BY` rewrite open |
+| 6 | SQL aggregation for reports; inventory report N+1 | S–M | 3 | ✅ closed 2026-12-04 (`8b878c0`) |
 | 7 | Bulk import for products and customers | M | 1 |
 | 8 | A real invoice PDF template | M | 4 |
 | 9 | Frontend test runner, starting with money calculations | M | 4 | ✅ closed 2026-12-04 (`f13e992`) |
@@ -263,6 +263,8 @@ There is no `logging` or `logger` call anywhere in `backend/app`, and `main.py` 
 ### 6. SQL aggregation for reports and accounting; inventory report N+1 — S–M
 
 `get_sales_report` and `get_purchase_report` load every invoice and item in the window into Python to sum them, and `get_inventory_report` still resolves a category per row. Fine at a few thousand rows, painful at a few hundred thousand, and reports are the most-used screen. The retired `BUGFIX_PLAN.md` also left an open review of the balance-sheet join chains in `app/services/accounting.py`. Work: the inventory N+1 first (minutes), then `GROUP BY` aggregates and a plan-based look at the balance-sheet joins. Triggers are based on reading the queries, not on measurements.
+
+**Closed 2026-12-04 (`8b878c0`):** the inventory report joins its category (`bbe403d`), and both transaction reports now aggregate with one grouped query per dimension instead of loading the window — the purchase report also lost its per-invoice `db.get(Supplier)`. Each SQL sum is rounded back to the stored 2dp scale so SQLite's float `SUM` over `NUMERIC` returns what Postgres' exact sum and the old `Decimal` summation returned. `tests/test_report_aggregation.py` keeps the per-row computation as the oracle and proves equality on a fixture with mixed tax rates, line and header discounts, multiple items, a partial return, an out-of-window invoice and an empty database. The balance-sheet join review was not attempted: it needs a real query plan, which SQLite cannot provide.
 
 ### 7. Bulk import for products and customers — M
 
@@ -322,4 +324,4 @@ TotalSell can be called MVP-complete when all of the following are true:
 - Docker/PostgreSQL setup, migrations, backups, security settings, and release procedures are verified.
 - Remaining deferred features are explicitly listed as post-MVP rather than silently treated as complete.
 
-As of 2026-12-04 the gaps against this definition are backlog items 1–2 (PostgreSQL verification, backup/restore), 7–8 (imports, invoice PDF) and 10 (frontend deduplication and i18n) plus the report `GROUP BY` rewrite in item 6 and the unchecked Phase 4/5 tasks.
+As of 2026-12-04 the gaps against this definition are backlog items 1–2 (PostgreSQL verification, backup/restore), 7–8 (imports, invoice PDF) and 10 (frontend deduplication and i18n) plus the unchecked Phase 4/5 tasks.
