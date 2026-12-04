@@ -1,17 +1,22 @@
+import uuid
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import get_settings
+from app.logging import RequestIdMiddleware, configure_logging, logger
 from app.routers import accounting, accounts, auth, bank_accounts, categories, customers, health, inventory, payments, products, purchase_invoices, reports, sale_invoices, suppliers, tags
 from app.schemas.common import fail
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    configure_logging()
     app = FastAPI(title=settings.app_name, version="0.3.0")
 
+    app.add_middleware(RequestIdMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[str(origin) for origin in settings.cors_origin_list],
@@ -60,8 +65,15 @@ def create_app() -> FastAPI:
     # that server failures are actually visible in the browser instead of a
     # misleading "No 'Access-Control-Allow-Origin'" message.
     @app.exception_handler(Exception)
-    async def unhandled_exception_handler(request: Request, _exc: Exception) -> JSONResponse:
-        headers: dict[str, str] = {}
+    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        # Registered at ServerErrorMiddleware level, so uvicorn never prints this
+        # exception. Log it here or the only trace of a 500 is the access line.
+        request_id = getattr(request.state, "request_id", None) or request.headers.get("x-request-id") or uuid.uuid4().hex
+        logger.error(
+            "Unhandled error on %s %s", request.method, request.url.path,
+            exc_info=exc, extra={"request_id": request_id},
+        )
+        headers: dict[str, str] = {"X-Request-ID": request_id}
         origin = request.headers.get("origin")
         if origin and origin in settings.cors_origin_list:
             headers["Access-Control-Allow-Origin"] = origin
@@ -69,8 +81,12 @@ def create_app() -> FastAPI:
             headers["Access-Control-Allow-Credentials"] = "true"
         return JSONResponse(
             status_code=500,
-            content=fail(code="internal_error", message="Internal server error"),
-            headers=headers or None,
+            content=fail(
+                code="internal_error",
+                message="Internal server error",
+                details={"request_id": request_id},
+            ),
+            headers=headers,
         )
 
     return app
