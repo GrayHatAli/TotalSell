@@ -28,7 +28,7 @@ The open work is operational and product hardening rather than financial correct
 - Reports aggregate in Python (the inventory report N+1 is fixed; the invoice/purchase reports still sum in Python).
 - The invoice PDF is a placeholder, there is no product/customer import for onboarding, and frontend patterns and i18n coverage remain incomplete.
 
-Closed on 2026-12-04: application logging with request IDs and logged tracebacks on 500s, login throttling with a one-hour access token, `is_admin` enforced on privileged mutations with login/logout auditing, single-flight frontend refresh, a frontend Vitest runner, and the inventory report N+1. See the [Follow-up backlog](#follow-up-backlog-ranked-2026-12-04) for what each change covers.
+Closed on 2026-12-04: application logging with request IDs and logged tracebacks on 500s, login throttling with a one-hour access token, `is_admin` enforced on privileged mutations with login/logout auditing, single-flight frontend refresh, a frontend Vitest runner with tested invoice totals shared by both invoice forms, and the inventory report N+1. See the [Follow-up backlog](#follow-up-backlog-ranked-2026-12-04) for what each change covers.
 
 This plan treats “complete” as a reliable single-company back-office MVP. The future storefront, payment gateways, CRM, logistics, multi-user roles, and native app remain post-MVP scope.
 
@@ -187,7 +187,7 @@ Tasks:
 - [ ] Improve invoice forms with searchable product/customer/supplier selection, per-line validation, stock feedback, totals preview, duplicate-submit protection, and clear transaction errors.
 - [ ] Make barcode scanning resilient: permission denial, no camera, unsupported device, repeated scans, unmatched code, and manual fallback.
 - [ ] Complete mobile checks at 375px, 768px, 1024px, and desktop widths, including tables, modals, sidebar, camera view, and touch targets.
-- [ ] Add component/unit tests for API helpers and critical form calculations; add browser smoke tests for login, master data, invoice posting, payment, reports, and barcode fallback. (Backlog item 9 covers the unit-test half.)
+- [ ] Add component/unit tests for API helpers and critical form calculations; add browser smoke tests for login, master data, invoice posting, payment, reports, and barcode fallback. (The unit-test half is done in backlog item 9 (`f13e992`); browser smoke tests remain.)
 
 Acceptance criteria:
 
@@ -223,7 +223,7 @@ Acceptance criteria:
 
 ## Follow-up backlog (ranked, 2026-12-04)
 
-Ten items found while reviewing the current code, ranked by value. Sizes are rough: **S** ≤ half a day, **M** 1–3 days, **L** a week or more. Items 3, 4 and 5 are closed and 6 and 9 are partly done as of 2026-12-04; the notes below each item describe the state before that pass.
+Ten items found while reviewing the current code, ranked by value. Sizes are rough: **S** ≤ half a day, **M** 1–3 days, **L** a week or more. Items 3, 4, 5 and 9 are closed and 6 is partly done as of 2026-12-04; the notes below each item describe the state before that pass.
 
 This section also absorbs the retired `BUGFIX_PLAN.md` (deleted 2026-12-04). Its configuration, model-relationship, router, frontend and service tasks were all verified complete; the two still open — report/accounting query optimisation and frontend test setup — are items 6 and 9 here.
 
@@ -237,7 +237,7 @@ This section also absorbs the retired `BUGFIX_PLAN.md` (deleted 2026-12-04). Its
 | 6 | SQL aggregation for reports; inventory report N+1 | S–M | 3 | 🟡 N+1 fixed 2026-12-04; report `GROUP BY` rewrite open |
 | 7 | Bulk import for products and customers | M | 1 |
 | 8 | A real invoice PDF template | M | 4 |
-| 9 | Frontend test runner, starting with money calculations | M | 4 | 🟡 Vitest added 2026-12-04; money-helper tests open |
+| 9 | Frontend test runner, starting with money calculations | M | 4 | ✅ closed 2026-12-04 (`f13e992`) |
 | 10 | Frontend deduplication and bilingual completeness | L | 4 |
 
 ### 1. Run the money-path tests against PostgreSQL in CI — M
@@ -275,6 +275,8 @@ Only categories can be imported (Excel, with a per-row error report). Nobody ado
 ### 9. Frontend test runner, starting with money calculations — M
 
 `frontend/package.json` has no test script and no Vitest/Playwright; the gates are `svelte-check` and `build`. Invoice forms compute totals client-side, so a UI showing a different total than the backend posts is a plausible money bug with no coverage. Work: Vitest plus tests for the total/tax/discount helpers and the API client's 401 path; browser smoke tests are a separate, larger effort.
+
+**Closed 2026-12-04 (`f13e992`):** the forms had no client-side math at all — they posted line items and only the API computed a total. `frontend/src/lib/money.ts` now holds the backend's canonical calculation in integer cent units (`ROUND_HALF_UP` ties included), both invoice modals show a subtotal/discount/tax/shipping/total preview from it, and `npm test` (Vitest, wired into CI) covers the helper against values produced by the backend's `Decimal` code plus the API client's shared-refresh 401 path. Browser smoke tests remain out of scope here.
 
 ### 10. Frontend deduplication and bilingual completeness — L
 
@@ -320,4 +322,4 @@ TotalSell can be called MVP-complete when all of the following are true:
 - Docker/PostgreSQL setup, migrations, backups, security settings, and release procedures are verified.
 - Remaining deferred features are explicitly listed as post-MVP rather than silently treated as complete.
 
-As of 2026-12-04 the gaps against this definition are backlog items 1–2 (PostgreSQL verification, backup/restore) and 7–10 (imports, invoice PDF, frontend tests and deduplication) plus the unchecked Phase 4/5 tasks.
+As of 2026-12-04 the gaps against this definition are backlog items 1–2 (PostgreSQL verification, backup/restore), 7–8 (imports, invoice PDF) and 10 (frontend deduplication and i18n) plus the report `GROUP BY` rewrite in item 6 and the unchecked Phase 4/5 tasks.
