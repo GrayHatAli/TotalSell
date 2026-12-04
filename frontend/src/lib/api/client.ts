@@ -42,7 +42,19 @@ function clearTokens(): void {
 	localStorage.removeItem('refresh_token');
 }
 
+// One shared refresh call. The backend revokes a refresh token on first use, so
+// parallel 401s must not each POST it: the loser would 401 and clear the tokens
+// the winner just saved, logging the user out mid-invoice.
+let refreshInFlight: Promise<string | null> | null = null;
+
 async function refreshAccessToken(): Promise<string | null> {
+	refreshInFlight ??= performRefresh().finally(() => {
+		refreshInFlight = null;
+	});
+	return refreshInFlight;
+}
+
+async function performRefresh(): Promise<string | null> {
 	const refresh = getRefreshToken();
 	if (!refresh) return null;
 
