@@ -12,7 +12,7 @@ from app.models.journal import JournalEntry, JournalLine
 from app.models.product import Product
 from app.models.user import AuditLog
 from app.schemas.common import ok
-from app.services.auth import get_current_user
+from app.services.auth import get_current_admin, get_current_user
 from app.services.invoice import InvoiceError, _consume_lots_fifo, _get_account, _round
 
 
@@ -62,7 +62,7 @@ def list_inventory_movements(
 def create_inventory_adjustment(
     payload: InventoryAdjustmentCreate,
     db: Session = Depends(get_db),
-    _user=Depends(get_current_user),
+    _user=Depends(get_current_admin),
 ):
     """Record a controlled stock adjustment (shrinkage/count correction).
 

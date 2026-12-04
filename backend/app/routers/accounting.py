@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.schemas.common import ok
 from app.services.accounting import create_manual_journal_entry, create_reversal_entry, get_balance_sheet, get_general_ledger, get_profit_loss, get_trial_balance
-from app.services.auth import get_current_user
+from app.services.auth import get_current_admin, get_current_user
 
 router = APIRouter(prefix="/accounting", tags=["accounting"])
 
@@ -20,7 +20,7 @@ def _parse_dt(value: str | None) -> datetime | None:
 
 
 @router.post("/journal-entries")
-def create_journal_entry(payload: dict, db: Session = Depends(get_db), _user = Depends(get_current_user)):
+def create_journal_entry(payload: dict, db: Session = Depends(get_db), _user = Depends(get_current_admin)):
     payload["date"] = _parse_dt(payload.get("date")) or datetime.now(UTC)
     try:
         entry = create_manual_journal_entry(db, payload, user_id=getattr(_user, "id", None))
@@ -30,7 +30,7 @@ def create_journal_entry(payload: dict, db: Session = Depends(get_db), _user = D
 
 
 @router.post("/journal-entries/{entry_id}/reversal")
-def reverse_journal_entry(entry_id: int, db: Session = Depends(get_db), _user = Depends(get_current_user)):
+def reverse_journal_entry(entry_id: int, db: Session = Depends(get_db), _user = Depends(get_current_admin)):
     """Correct a posted entry by creating a linked reversing entry (immutable history)."""
     try:
         entry = create_reversal_entry(db, entry_id, user_id=getattr(_user, "id", None))

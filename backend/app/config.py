@@ -19,8 +19,12 @@ class Settings(BaseSettings):
 
     jwt_secret_key: str = Field(default="change-this-development-secret", min_length=16)
     jwt_algorithm: str = "HS256"
-    access_token_minutes: int = 480
+    access_token_minutes: int = 60
     refresh_token_days: int = 30
+
+    # Failed logins per email+client before the pair is locked out for a while.
+    login_max_failures: int = 5
+    login_lockout_seconds: int = 300
 
     admin_email: str = "admin@example.com"
     admin_password: str = Field(default="ChangeMe123!", min_length=8)

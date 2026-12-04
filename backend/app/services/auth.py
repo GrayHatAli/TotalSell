@@ -1,3 +1,4 @@
+import time
 from datetime import UTC, datetime, timedelta
 
 from fastapi import Depends, HTTPException, status
@@ -6,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
-from app.models.user import RefreshToken, User
+from app.models.user import AuditLog, RefreshToken, User
 from app.schemas.auth import TokenResponse
 from app.security import (
     create_access_token,
@@ -18,6 +19,39 @@ from app.security import (
 
 
 bearer_scheme = HTTPBearer(auto_error=False)
+
+# In-process failed-login counters. Good for the single-instance self-hosted
+# deployment this serves; a multi-instance setup needs shared storage.
+_login_failures: dict[str, list[float]] = {}
+
+
+def login_throttle_key(email: str, client_host: str | None) -> str:
+    return f"{email.strip().lower()}|{client_host or '-'}"
+
+
+def _recent_failures(key: str) -> list[float]:
+    window = get_settings().login_lockout_seconds
+    now = time.monotonic()
+    recent = [t for t in _login_failures.get(key, []) if now - t < window]
+    _login_failures[key] = recent
+    return recent
+
+
+def login_throttled(key: str) -> bool:
+    return len(_recent_failures(key)) >= get_settings().login_max_failures
+
+
+def record_login_failure(key: str) -> None:
+    _recent_failures(key).append(time.monotonic())
+
+
+def clear_login_failures(key: str) -> None:
+    _login_failures.pop(key, None)
+
+
+def audit_event(db: Session, action: str, actor_user_id: int | None = None, details: str | None = None) -> None:
+    db.add(AuditLog(actor_user_id=actor_user_id, action=action, details=details, created_at=datetime.now(UTC)))
+    db.commit()
 
 
 def authenticate_user(db: Session, email: str, password: str) -> User | None:
@@ -68,12 +102,15 @@ def refresh_token_pair(db: Session, refresh_token: str) -> TokenResponse | None:
     return issue_token_pair(db, user)
 
 
-def revoke_refresh_token(db: Session, refresh_token: str) -> None:
+def revoke_refresh_token(db: Session, refresh_token: str) -> int | None:
+    """Revoke a refresh token and return its owner, if it was still live."""
     token_record = db.query(RefreshToken).filter(RefreshToken.token_hash == hash_token(refresh_token)).one_or_none()
-    if token_record is not None and token_record.revoked_at is None:
-        token_record.revoked_at = datetime.now(UTC)
-        db.add(token_record)
-        db.commit()
+    if token_record is None or token_record.revoked_at is not None:
+        return None
+    token_record.revoked_at = datetime.now(UTC)
+    db.add(token_record)
+    db.commit()
+    return token_record.user_id
 
 
 def get_current_user(
@@ -92,5 +129,12 @@ def get_current_user(
     user = db.get(User, user_id)
     if user is None or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive or missing user")
+    return user
+
+
+def get_current_admin(user: User = Depends(get_current_user)) -> User:
+    """Administrator-only dependency for privileged mutations."""
+    if not user.is_admin:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Administrator privileges required")
     return user
 
