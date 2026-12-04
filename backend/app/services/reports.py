@@ -5,7 +5,6 @@ from typing import Any
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.category import Category
 from app.models.inventory import InventoryLot
 from app.models.product import Product
 from app.models.purchase import PurchaseInvoice
@@ -156,16 +155,16 @@ def get_inventory_report(db: Session) -> dict:
         .group_by(InventoryLot.product_id)
         .all()
     )
-    products = db.query(Product).filter(Product.deleted_at.is_(None)).all()
+    # One join for the category name; resolving it per row was an N+1 query.
+    products = (
+        db.query(Product)
+        .options(joinedload(Product.category))
+        .filter(Product.deleted_at.is_(None))
+        .all()
+    )
     items = []
     for p in products:
-        # Get or compute category name
-        category_name = None
-        if p.category_id:
-            cat = db.get(Category, p.category_id)
-            if cat:
-                category_name = cat.name
-        
+        category_name = p.category.name if p.category else None
         stock = float(_d(stock_by_product.get(p.id, 0)))
         items.append({
             "product_id": p.id,
