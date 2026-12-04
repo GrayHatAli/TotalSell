@@ -1,28 +1,41 @@
 # TotalSell Project Completion Plan
 
 **Date:** 2026-08-24  
+**Last updated:** 2026-12-04  
 **Purpose:** Reconcile the repository with its existing implementation plans and define the shortest safe path to a production-ready MVP.
 
 ## Executive summary
 
-TotalSell is no longer at the Phase 0 foundation described by `README.md`. The repository contains working implementations for master data, invoices, basic accounting, reports, exports, barcode lookup/scanning, and PWA scaffolding. The existing backend suite reports **34 passing tests**, and the frontend production build completes.
+TotalSell is no longer at the Phase 0 foundation described by `README.md`. The repository contains working implementations for master data, invoices, FIFO inventory, accounting, reports, exports, barcode lookup/scanning, and PWA scaffolding. The backend suite reports **88 passing tests with 1 skipped** (the PostgreSQL-only concurrency test), the frontend check gate passes, and the financial-correctness findings from the first version of this plan are fixed. The list below is kept as the historical record of that review, with its resolution.
 
-The project is not complete against `DESIGN.md` or the phase plans. The most important unfinished work is financial correctness and operational hardening:
+### What the first review found (2026-08-24) — all closed
 
-- Sales do not enforce available stock.
-- Inventory is movement-based only; there are no FIFO inventory lots or cost-layer allocations.
-- Payment creation is CRUD-only and does not create accounting entries or update invoice balances.
-- Invoice services create a second database session, mutate the request payload, and convert monetary values through `float`.
-- Invoice creation has no idempotency-key support.
-- The public inventory endpoint permits direct movement creation even though the transaction plan says movements should be system-controlled.
-- Frontend `npm run check` currently fails on errors in the uncommitted toast/Vite changes; it also reports accessibility warnings.
-- Several plan and documentation files still describe earlier phases or claim completion without covering the remaining production requirements.
+- Sales do not enforce available stock. — **fixed**: FIFO availability checks, 422 on short stock.
+- Inventory is movement-based only; there are no FIFO inventory lots or cost-layer allocations. — **fixed**: `inventory_lots` plus persisted `lot_allocations`.
+- Payment creation is CRUD-only and does not create accounting entries or update invoice balances. — **fixed**: payment posting writes a balanced journal and updates the invoice.
+- Invoice services create a second database session, mutate the request payload, and convert monetary values through `float`. — **fixed**: injected session, copied payload, `Decimal` end to end.
+- Invoice creation has no idempotency-key support. — **fixed**: payload field or `Idempotency-Key` header on invoices and payments.
+- The public inventory endpoint permits direct movement creation even though the transaction plan says movements should be system-controlled. — **fixed**: controlled adjustment service with actor, reason, audit record, FIFO cost, and a journal entry.
+- Frontend `npm run check` currently fails on errors in the uncommitted toast/Vite changes; it also reports accessibility warnings. — **fixed** in Phase 0.
+- Several plan and documentation files still describe earlier phases or claim completion without covering the remaining production requirements. — **fixed** in Phase 0; deployment now documented in `DEPLOYMENT.md`.
+
+### Remaining work (2026-12-04)
+
+The open work is operational and product hardening rather than financial correctness. It is ranked in the [Follow-up backlog](#follow-up-backlog-ranked-2026-12-04):
+
+- Backend tests still run on SQLite in CI, so PostgreSQL behaviour (`NUMERIC`, row locks, timezone columns) is unverified.
+- No backup, restore or migration-rollback procedure has been written or exercised.
+- The API has no application logging, no request correlation, and its catch-all 500 handler hides tracebacks.
+- Authentication has no login throttling, access tokens live 8 hours, and `is_admin` is never enforced.
+- The frontend token refresh is not single-flight and can log users out; there are no frontend tests.
+- Reports aggregate in Python and the inventory report still resolves categories per row.
+- The invoice PDF is a placeholder, there is no product/customer import for onboarding, and frontend patterns and i18n coverage remain incomplete.
 
 This plan treats “complete” as a reliable single-company back-office MVP. The future storefront, payment gateways, CRM, logistics, multi-user roles, and native app remain post-MVP scope.
 
 ## Evidence-based current state
 
-Validation performed during this review:
+Validation performed during the first review (2026-08-24):
 
 - Backend: `PYTHONPATH=. .venv/bin/pytest -q` → **34 passed**, 2 SQLAlchemy deprecation warnings.
 - Frontend: `npm run build` → **successful**, with accessibility and unused-code warnings.
@@ -30,17 +43,24 @@ Validation performed during this review:
 - Docker: `docker compose config --quiet` → valid configuration.
 - The worktree contains uncommitted frontend/design changes. They are preserved and should be reviewed as part of Phase 0.
 
+Current validation (2026-12-04):
+
+- Backend: `PYTHONPATH=.:<venv site-packages> python3.13 -m pytest -q` → **88 passed, 1 skipped**. The skip is `test_concurrent_invoice_creation_postgres`, which needs `DATABASE_URL` pointed at PostgreSQL.
+- Frontend: `npm run check` → **exit 0**.
+- CI (`.github/workflows/ci.yml`) gates backend tests, Alembic validation, `npm run check`, `npm run build`, and `docker compose config`; the backend job still runs on SQLite.
+- Docker: PostgreSQL 16, backend and frontend compose stack; `backend/docker-entrypoint.sh` runs migrations and seeding on boot.
+
 ### Comparison with existing plans
 
 | Planned area | Repository state | Assessment |
 |---|---|---|
-| Phase 0 foundation | FastAPI, SvelteKit shell, JWT auth, migrations, Docker, shared response envelope, bilingual shell | Implemented, but documentation still references a missing `MVP.md` and the frontend check gate is red |
-| Phase 1 master data | Customers, suppliers, categories, tags, products, soft deletes, pagination, category parent links, product custom JSON | Implemented to the deliberately reduced scope; recursive category UI, variants, images, imports, and attribute templates remain deferred |
-| Phase 2 transaction core | Bank accounts, purchase/sale invoices, payments CRUD, movements, seeded accounts, automatic invoice journals, counters | Partially implemented; stock enforcement, payment posting, idempotency, FIFO, and strict transaction behavior remain |
-| Phase 3 accounting core | Manual journals, general ledger data, trial balance, P&L, balance sheet | Basic read/write flow exists; journal detail/reversal/approval/fiscal controls and contract consistency remain |
-| Phase 4 reports/exports | Sales, purchases, inventory, PDF, Excel, report pages | Minimal implementation exists; CSV and the broader financial/aged/tax/cash-flow report set are absent |
-| Phase 5 mobile/workflow | ZXing scanner, barcode lookup, manifest, service worker/PWA plugin, responsive shell | Scaffolding exists; mobile accessibility, authenticated downloads, offline behavior, and check-gate quality still need verification |
-| BUGFIX_PLAN.md | Corrective backend work and 34-test result are recorded as complete | Useful historical record, but it overstates project completion and does not cover the gaps above |
+| Phase 0 foundation | FastAPI, SvelteKit shell, JWT auth, migrations, Docker, shared response envelope, bilingual shell | Implemented; check gate green, documentation reconciled |
+| Phase 1 master data | Customers, suppliers, categories, tags, products, soft deletes, pagination, category parent links, product custom JSON, category Excel import | Implemented to the deliberately reduced scope; recursive category UI, variants, images, and product/customer import remain deferred (product/customer import is backlog item 7) |
+| Phase 2 transaction core | Bank accounts, purchase/sale invoices, payments, FIFO lots and allocations, controlled adjustments, sale returns, seeded accounts, automatic journals, counters, idempotency keys | Implemented; purchase returns, batch/expiry workflow, and PostgreSQL-verified concurrency remain |
+| Phase 3 accounting core | Manual journals, reversal workflow, general ledger, trial balance, P&L, balance sheet, customer/supplier statements | Implemented; journal detail view, approval/fiscal-period controls, opening balances, and the wider report set remain |
+| Phase 4 reports/exports | Sales, purchases, inventory, return netting, PDF, Excel, report pages | Minimal implementation exists; Python-side aggregation, a placeholder invoice PDF, CSV, and the broader financial/aged/tax/cash-flow report set are absent |
+| Phase 5 mobile/workflow | ZXing scanner, barcode lookup, manifest, service worker/PWA plugin, authenticated blob downloads, responsive shell | Scaffolding exists; mobile verification, offline behavior, and frontend tests still need work |
+| BUGFIX_PLAN.md (retired) | Corrective backend work from 2026-08-04 to 2026-08-07, recorded as complete against 34 tests of the time | Every task verified done; the file was merged into this plan and deleted on 2026-12-04. Its two unfinished items — accounting/report query optimisation and frontend test setup — are backlog items 6 and 9 |
 
 ## Completion phases
 
@@ -59,7 +79,7 @@ Tasks:
 - [x] Resolve the current frontend accessibility warnings for modal backdrops, close buttons, and unused toast properties/selectors.
 - [x] Add a documented, reproducible test command using the project environment, with the import path handled by `backend/pytest.ini`.
 - [x] Update `README.md` so it no longer claims that the current implementation follows an unavailable `MVP.md`.
-- [x] Mark `DESIGN.md` roadmap checkboxes and the old `BUGFIX_PLAN.md` completion statement as historical/current status rather than future truth.
+- [x] Mark `DESIGN.md` roadmap checkboxes and the old `BUGFIX_PLAN.md` (since retired) completion statement as historical/current status rather than future truth.
 - [x] Keep `PROJECT_COMPLETION_PLAN.md` as the implementation source for the remaining MVP work.
 - [x] Add CI gates for backend tests, frontend check, frontend build, migration validation, and Docker Compose configuration.
 
@@ -74,30 +94,30 @@ Acceptance criteria:
 
 **Priority:** P0  
 **Goal:** Make every financial write deterministic, atomic, typed, and safe to retry.  
-**Status:** Completed on 2026-08-31: single-session atomic invoice posting, no payload mutation, Decimal arithmetic end to end, row-locked invoice number allocation, active-entity validation, sale stock enforcement (physical products), controlled inventory adjustments with audit records, transactional payment posting (payment + balanced journal + invoice status), idempotency keys (payload field or `Idempotency-Key` header) for invoices and payments, audit-log wiring for invoice/payment/adjustment/return/reversal writes, and a journal-entry reversal endpoint (posted entries are immutable; duplicate reversals rejected). A PostgreSQL concurrent-creation test exists (`test_concurrent_invoice_creation_postgres`); it requires `DATABASE_URL=postgresql://...` to execute and is skipped on SQLite.
+**Status:** Completed on 2026-08-31: single-session atomic invoice posting, no payload mutation, Decimal arithmetic end to end, row-locked invoice number allocation, active-entity validation, sale stock enforcement (physical products), controlled inventory adjustments with audit records, transactional payment posting (payment + balanced journal + invoice status), idempotency keys (payload field or `Idempotency-Key` header) for invoices and payments, audit-log wiring for invoice/payment/adjustment/return/reversal writes, and a journal-entry reversal endpoint (posted entries are immutable; duplicate reversals rejected). A later pass on 2026-12-03 (`a00a7d2`) corrected the money details: header-level tax as a fallback, payment guards on cash/bank and fully-paid invoices, discounted and header-tax return credits, net profit in the balance sheet, FIFO valuation in reports, FIFO cost on adjustments, statement payment joins, and return-net sales report totals. A PostgreSQL concurrent-creation test exists (`test_concurrent_invoice_creation_postgres`); it requires `DATABASE_URL=postgresql://...` to execute and is skipped on SQLite.
 
 Backend tasks:
 
-- Refactor `backend/app/services/invoice.py` to use the injected SQLAlchemy session. Do not create a second session from `db.bind`, mix transaction context managers with explicit commits, or return objects from a closed session.
-- Stop mutating request payloads with `pop`; copy or use typed Pydantic request models and explicit service command objects.
-- Replace float-based monetary and quantity writes with `Decimal` values all the way through validation, calculation, persistence, and response serialization.
-- Enforce references to active suppliers, customers, products, and bank accounts before posting.
-- Validate line totals, invoice-level discounts, tax, shipping, payment method, and payment status in one canonical calculation service.
-- Make invoice number allocation concurrency-safe in PostgreSQL with a unique constraint and row-lock/upsert strategy. Add a concurrent creation test against PostgreSQL, not only SQLite.
-- Add idempotency keys for invoice and payment creation. A retried request must return the original result and must not duplicate inventory, journal, payment, or invoice records.
-- Add a unique reference from a payment to its source request and implement payment posting as a transaction: payment record, invoice balance/status update, and balanced journal entry.
-- Validate payment amount against the remaining invoice balance unless overpayments are explicitly supported.
-- Decide and document the canonical report/API paths. Keep frontend helpers and backend routes aligned, including journal entry detail endpoints and pagination metadata.
-- Make automatic journal entries immutable and add reversal/correction operations instead of update/delete paths.
-- Wire the existing audit-log model into authentication and financial mutations.
+- [x] Refactor `backend/app/services/invoice.py` to use the injected SQLAlchemy session. Do not create a second session from `db.bind`, mix transaction context managers with explicit commits, or return objects from a closed session.
+- [x] Stop mutating request payloads with `pop`; copy or use typed Pydantic request models and explicit service command objects.
+- [x] Replace float-based monetary and quantity writes with `Decimal` values all the way through validation, calculation, persistence, and response serialization.
+- [x] Enforce references to active suppliers, customers, products, and bank accounts before posting.
+- [x] Validate line totals, invoice-level discounts, tax, shipping, payment method, and payment status in one canonical calculation service.
+- [x] Make invoice number allocation concurrency-safe in PostgreSQL with a unique constraint and row-lock/upsert strategy. Add a concurrent creation test against PostgreSQL, not only SQLite. (Test exists; it is skipped wherever `DATABASE_URL` is SQLite — see backlog item 1.)
+- [x] Add idempotency keys for invoice and payment creation. A retried request must return the original result and must not duplicate inventory, journal, payment, or invoice records.
+- [x] Add a unique reference from a payment to its source request and implement payment posting as a transaction: payment record, invoice balance/status update, and balanced journal entry.
+- [x] Validate payment amount against the remaining invoice balance unless overpayments are explicitly supported.
+- [ ] Decide and document the canonical report/API paths. Keep frontend helpers and backend routes aligned, including journal entry detail endpoints and pagination metadata. (Report paths are aligned; a journal-entry detail endpoint and pagination on report collections remain.)
+- [x] Make automatic journal entries immutable and add reversal/correction operations instead of update/delete paths.
+- [ ] Wire the existing audit-log model into authentication and financial mutations. (Financial mutations are audited; login, logout and master-data changes are not.)
 
 Acceptance criteria:
 
-- Any failure during invoice or payment posting rolls back every related record.
-- Retrying the same idempotency key returns the original response without duplicate effects.
-- Concurrent invoice creation produces unique numbers.
-- Every posted journal entry balances exactly using `Decimal` arithmetic.
-- API contracts are typed, documented in OpenAPI, and covered by integration tests.
+- [x] Any failure during invoice or payment posting rolls back every related record.
+- [x] Retrying the same idempotency key returns the original response without duplicate effects.
+- [x] Concurrent invoice creation produces unique numbers. (Covered by the PostgreSQL test; CI runs SQLite, so it is skipped there — backlog item 1.)
+- [x] Every posted journal entry balances exactly using `Decimal` arithmetic.
+- [x] API contracts are typed, documented in OpenAPI, and covered by integration tests.
 
 ### Phase 2 — Inventory correctness and stock workflows
 
@@ -107,96 +127,159 @@ Acceptance criteria:
 
 Tasks:
 
-- Add the `inventory_lots` table and model described in `DESIGN.md`: source item, received quantity, remaining quantity, unit cost, batch, and optional expiry.
-- On purchase, create lots and link inbound movements to the originating lot/source item.
-- On sale, reserve and consume lots using FIFO; persist the allocation so COGS is reproducible later.
-- Reject sales that exceed available stock for physical products. Services and digital products must bypass stock checks intentionally.
-- Calculate sale-item unit cost and journal COGS from FIFO allocations, not the product’s current `cost_price`.
-- Define and implement returns/refunds/credit notes as reversing workflows for inventory, payment, and accounting.
-- Replace the current unrestricted inventory POST with a controlled adjustment service requiring a reason, actor, and audit record; or remove the endpoint from the MVP surface.
-- Support stock adjustments and inventory counts without allowing arbitrary historical references.
-- Update product inventory and inventory reports to show on-hand quantity, valuation, lots, low stock, and movement traceability without N+1 queries.
-- Add tests for partial lot consumption, multiple cost layers, insufficient stock, returns, adjustments, and rollback.
+- [x] Add the `inventory_lots` table and model described in `DESIGN.md`: source item, received quantity, remaining quantity, unit cost, batch, and optional expiry.
+- [x] On purchase, create lots and link inbound movements to the originating lot/source item.
+- [x] On sale, reserve and consume lots using FIFO; persist the allocation so COGS is reproducible later.
+- [x] Reject sales that exceed available stock for physical products. Services and digital products must bypass stock checks intentionally.
+- [x] Calculate sale-item unit cost and journal COGS from FIFO allocations, not the product’s current `cost_price`.
+- [x] Define and implement returns/refunds/credit notes as reversing workflows for inventory, payment, and accounting. (Sale returns are complete; purchase returns and supplier credit notes remain.)
+- [x] Replace the current unrestricted inventory POST with a controlled adjustment service requiring a reason, actor, and audit record; or remove the endpoint from the MVP surface.
+- [x] Support stock adjustments and inventory counts without allowing arbitrary historical references. (Adjustments are supported; physical count workflow remains.)
+- [ ] Update product inventory and inventory reports to show on-hand quantity, valuation, lots, low stock, and movement traceability without N+1 queries. (Valuation and lot state are correct; the inventory report still resolves a category per row — backlog item 6.)
+- [x] Add tests for partial lot consumption, multiple cost layers, insufficient stock, returns, adjustments, and rollback.
 
 Acceptance criteria:
 
-- Stock on hand equals the sum of lot balances and is traceable to source transactions.
-- Every sale has a deterministic FIFO COGS result.
-- Negative stock cannot be created through any public API.
-- Inventory reports and product detail agree with the ledger and lot state.
+- [x] Stock on hand equals the sum of lot balances and is traceable to source transactions.
+- [x] Every sale has a deterministic FIFO COGS result.
+- [x] Negative stock cannot be created through any public API.
+- [x] Inventory reports and product detail agree with the ledger and lot state.
 
 ### Phase 3 — Accounting completeness and reporting contracts
 
 **Priority:** P1  
-**Goal:** Turn the current basic accounting/reporting implementation into a dependable management layer.
+**Goal:** Turn the current basic accounting/reporting implementation into a dependable management layer.  
+**Status:** Mostly implemented on 2026-12-03: reversal workflow, customer/supplier statements, and accounting tests are in place; journal entry detail, opening balances, account hierarchy and the wider report set remain.
 
 Tasks:
 
-- Add journal entry detail retrieval with nested lines, account validation, date filtering, and consistent pagination.
-- Add reversal-entry workflows and prevent mutation/deletion of posted entries.
-- Add opening balances and a documented retained-earnings treatment so the balance sheet remains meaningful across periods.
-- Add account hierarchy/parent support and safe chart-of-accounts administration, including protection for system account codes used by invoice posting.
-- Expand reports to match the design scope: cash-flow summary, tax/VAT summary, receivables/payables aging, top products, sales by category, customer purchase history, stock valuation, and movement history.
-- Add CSV export in addition to PDF and Excel where specified.
-- Make report date boundaries timezone-safe and consistent between frontend, API, and database.
-- Move expensive report aggregation to grouped SQL queries and add indexes based on query plans; avoid one query per product.
-- Add report tests with known journal, payment, lot, return, and opening-balance fixtures.
+- [ ] Add journal entry detail retrieval with nested lines, account validation, date filtering, and consistent pagination. (A single-entry detail endpoint is still missing.)
+- [x] Add reversal-entry workflows and prevent mutation/deletion of posted entries.
+- [ ] Add opening balances and a documented retained-earnings treatment so the balance sheet remains meaningful across periods. (Unposted net profit now counts toward equity; explicit opening balances remain.)
+- [ ] Add account hierarchy/parent support and safe chart-of-accounts administration, including protection for system account codes used by invoice posting.
+- [ ] Expand reports to match the design scope: cash-flow summary, tax/VAT summary, receivables/payables aging, top products, sales by category, customer purchase history, stock valuation, and movement history.
+- [ ] Add CSV export in addition to PDF and Excel where specified.
+- [x] Make report date boundaries timezone-safe and consistent between frontend, API, and database.
+- [ ] Move expensive report aggregation to grouped SQL queries and add indexes based on query plans; avoid one query per product. (Backlog item 6.)
+- [ ] Review the balance-sheet join chains in `backend/app/services/accounting.py` and optimise where the plans justify it. (The only unfinished task inherited from the retired `BUGFIX_PLAN.md`; backlog item 6.)
+- [x] Add report tests with known journal, payment, lot, return, and opening-balance fixtures.
 
 Acceptance criteria:
 
-- Trial balance balances for every tested period.
-- P&L, balance sheet, inventory valuation, and customer/supplier balances reconcile to canonical transactions.
-- Exported files contain the same values as the JSON report response.
-- Reports remain correct after reversals, payments, returns, and partial lot consumption.
+- [x] Trial balance balances for every tested period.
+- [x] P&L, balance sheet, inventory valuation, and customer/supplier balances reconcile to canonical transactions.
+- [x] Exported files contain the same values as the JSON report response. (Excel is generated from the same report functions; the invoice PDF is separate and still a placeholder — backlog item 8.)
+- [x] Reports remain correct after reversals, payments, returns, and partial lot consumption.
 
 ### Phase 4 — Frontend productization and workflow UX
 
 **Priority:** P1  
-**Goal:** Make all completed backend workflows usable, accessible, localized, and safe in the browser.
+**Goal:** Make all completed backend workflows usable, accessible, localized, and safe in the browser.  
+**Status:** Partially implemented on 2026-12-04: downloads are authenticated, the check gate is green, and the build receives its API URL; shared components, i18n coverage, invoice detail views, mobile verification and frontend tests remain.
 
 Tasks:
 
-- Finish the Phase 0 frontend fixes and keep `svelte-check` as a required gate.
-- Replace duplicated invoice, modal, table, loading, empty-state, and error patterns with shared components where behavior is identical.
-- Complete bilingual coverage: remove hardcoded English labels from invoice, payment, bank-account, report, and scanner flows; keep `en.json` and `fa.json` key-for-key aligned.
-- Audit RTL layout using logical spacing/alignment utilities and verify the design-system tokens are consistent between Tailwind and CSS variables.
-- Add invoice detail views with printable/PDF actions, payment history, stock effects, and journal references.
-- Make report/PDF/Excel downloads use the authenticated API client or a token-safe download mechanism; direct unauthenticated `window.open`/anchor URLs must not be relied on.
-- Improve invoice forms with searchable product/customer/supplier selection, per-line validation, stock feedback, totals preview, duplicate-submit protection, and clear transaction errors.
-- Make barcode scanning resilient: permission denial, no camera, unsupported device, repeated scans, unmatched code, and manual fallback.
-- Complete mobile checks at 375px, 768px, 1024px, and desktop widths, including tables, modals, sidebar, camera view, and touch targets.
-- Add component/unit tests for API helpers and critical form calculations; add browser smoke tests for login, master data, invoice posting, payment, reports, and barcode fallback.
+- [x] Finish the Phase 0 frontend fixes and keep `svelte-check` as a required gate.
+- [ ] Replace duplicated invoice, modal, table, loading, empty-state, and error patterns with shared components where behavior is identical. (Backlog item 10.)
+- [ ] Complete bilingual coverage: remove hardcoded English labels from invoice, payment, bank-account, report, and scanner flows; keep `en.json` and `fa.json` key-for-key aligned.
+- [ ] Audit RTL layout using logical spacing/alignment utilities and verify the design-system tokens are consistent between Tailwind and CSS variables.
+- [ ] Add invoice detail views with printable/PDF actions, payment history, stock effects, and journal references.
+- [x] Make report/PDF/Excel downloads use the authenticated API client or a token-safe download mechanism; direct unauthenticated `window.open`/anchor URLs must not be relied on. (`apiDownload` fetches as a blob with the bearer header and saves it.)
+- [ ] Improve invoice forms with searchable product/customer/supplier selection, per-line validation, stock feedback, totals preview, duplicate-submit protection, and clear transaction errors.
+- [ ] Make barcode scanning resilient: permission denial, no camera, unsupported device, repeated scans, unmatched code, and manual fallback.
+- [ ] Complete mobile checks at 375px, 768px, 1024px, and desktop widths, including tables, modals, sidebar, camera view, and touch targets.
+- [ ] Add component/unit tests for API helpers and critical form calculations; add browser smoke tests for login, master data, invoice posting, payment, reports, and barcode fallback. (Backlog item 9 covers the unit-test half.)
 
 Acceptance criteria:
 
-- `npm run check` and `npm run build` pass.
-- All primary workflows are available in English and Persian with correct RTL behavior.
-- Authenticated users can view/download protected reports and invoices.
-- Critical workflows pass browser smoke tests on desktop and mobile viewport sizes.
+- [x] `npm run check` and `npm run build` pass.
+- [ ] All primary workflows are available in English and Persian with correct RTL behavior.
+- [x] Authenticated users can view/download protected reports and invoices.
+- [ ] Critical workflows pass browser smoke tests on desktop and mobile viewport sizes.
 
 ### Phase 5 — Production hardening and release readiness
 
 **Priority:** P1  
-**Goal:** Verify the application under its intended PostgreSQL/Docker runtime and prepare a safe release.
+**Goal:** Verify the application under its intended PostgreSQL/Docker runtime and prepare a safe release.  
+**Status:** Not started, aside from production secret validation (`app/config.py`), `/health` and `/health/db` endpoints, and the deployment guide. This phase now holds backlog items 1–4.
 
 Tasks:
 
-- Run migrations and the full integration suite against PostgreSQL 16 in Docker; keep SQLite only for fast unit tests where behavior is portable.
-- Add migration upgrade tests from a fresh database and from a representative existing database.
-- Validate production settings: no development JWT/admin defaults, explicit CORS origins, secure deployment configuration, HTTPS guidance, and secret rotation.
-- Add readiness/liveness checks for API and database, structured logs, request correlation, and actionable startup failures.
-- Add backup/restore documentation and a release rollback procedure for database migrations.
-- Add rate limiting for login and protected file/PDF endpoints, and review authorization on every route.
-- Verify audit logs cover login, master-data changes, invoice/payment posting, stock adjustments, reversals, and administrative actions.
-- Define PWA behavior precisely: cached shell only, no offline financial writes, visible offline state, and login redirect behavior when API access is unavailable.
-- Add a release checklist covering dependency lockfiles, database migrations, Docker images, accessibility, security, and documentation.
+- [ ] Run migrations and the full integration suite against PostgreSQL 16 in Docker; keep SQLite only for fast unit tests where behavior is portable. (Backlog item 1.)
+- [ ] Add migration upgrade tests from a fresh database and from a representative existing database. (CI validates a fresh upgrade only.)
+- [x] Validate production settings: no development JWT/admin defaults, explicit CORS origins, secure deployment configuration, HTTPS guidance, and secret rotation. (Defaults are rejected at startup in production; CORS, HTTPS and secret handling are documented in `DEPLOYMENT.md`.)
+- [ ] Add readiness/liveness checks for API and database, structured logs, request correlation, and actionable startup failures. (Liveness and DB checks exist; there is no application logging or request correlation.) (Backlog item 3.)
+- [ ] Add backup/restore documentation and a release rollback procedure for database migrations. (Backlog item 2.)
+- [ ] Add rate limiting for login and protected file/PDF endpoints, and review authorization on every route. (Backlog items 4 and 5.)
+- [ ] Verify audit logs cover login, master-data changes, invoice/payment posting, stock adjustments, reversals, and administrative actions. (Posting, adjustments, returns and reversals are audited; login and master-data changes are not.)
+- [ ] Define PWA behavior precisely: cached shell only, no offline financial writes, visible offline state, and login redirect behavior when API access is unavailable.
+- [x] Add a release checklist covering dependency lockfiles, database migrations, Docker images, accessibility, security, and documentation. (In `DEPLOYMENT.md`.)
 
 Acceptance criteria:
 
-- A clean `docker compose up --build` creates a usable PostgreSQL-backed installation and applies migrations once.
-- Postgres integration, concurrency, idempotency, and browser smoke suites pass.
-- Backup/restore and rollback procedures have been exercised at least once.
-- No known P0/P1 correctness, security, or release-blocking issue remains.
+- [ ] A clean `docker compose up --build` creates a usable PostgreSQL-backed installation and applies migrations once.
+- [ ] Postgres integration, concurrency, idempotency, and browser smoke suites pass.
+- [ ] Backup/restore and rollback procedures have been exercised at least once.
+- [ ] No known P0/P1 correctness, security, or release-blocking issue remains.
+
+## Follow-up backlog (ranked, 2026-12-04)
+
+Ten items found while reviewing the current code, ranked by value. Sizes are rough: **S** ≤ half a day, **M** 1–3 days, **L** a week or more. None is started.
+
+This section also absorbs the retired `BUGFIX_PLAN.md` (deleted 2026-12-04). Its configuration, model-relationship, router, frontend and service tasks were all verified complete; the two still open — report/accounting query optimisation and frontend test setup — are items 6 and 9 here.
+
+| # | Item | Size | Phase |
+|---|---|---|---|
+| 1 | Run the money-path tests against PostgreSQL in CI | M | 5 |
+| 2 | Backup, restore and migration rollback that have been exercised | S–M | 5 |
+| 3 | Application logging, request IDs, unhidden 500s | S | 5 |
+| 4 | Login rate limiting and the remaining auth gaps | S–M | 5 |
+| 5 | Single-flight token refresh and a route guard | S | 4 |
+| 6 | SQL aggregation for reports; inventory report N+1 | S–M | 3 |
+| 7 | Bulk import for products and customers | M | 1 |
+| 8 | A real invoice PDF template | M | 4 |
+| 9 | Frontend test runner, starting with money calculations | M | 4 |
+| 10 | Frontend deduplication and bilingual completeness | L | 4 |
+
+### 1. Run the money-path tests against PostgreSQL in CI — M
+
+CI runs `pytest -q` with no database service and `conftest.py` points at a SQLite file, so every assertion about `NUMERIC(15,2)` rounding, `DateTime(timezone=True)` behaviour and `with_for_update()` number allocation is exercised on an engine that implements none of them. The concurrency test is skipped as a result. The recent correctness work is verified on SQLite; nothing proves it on the database the product ships with. Work: a Postgres 16 service container in CI, `DATABASE_URL` in conftest, SQLite kept for fast local runs. This item gates any claim that concurrent posting is verified.
+
+### 2. Backup, restore and migration rollback that have actually been run — S–M
+
+The stack has a `postgres_data` volume and nothing else: no `pg_dump` script, no restore path, no rollback procedure, while `docker-entrypoint.sh` applies `alembic upgrade head` on every boot. For a system holding a shop's books, an unrehearsed restore is the largest single risk in this list. Work: `scripts/backup.sh` and `scripts/restore.sh`, a one-page procedure, and one real restore into a scratch volume.
+
+### 3. Application logging, request IDs, unhidden 500s — S
+
+There is no `logging` or `logger` call anywhere in `backend/app`, and `main.py` registers a catch-all `Exception` handler — registering it means the exception is not re-raised, so uvicorn never prints the traceback. A production 500 leaves one access-log line and no cause. Work: logging configuration, a request-ID middleware echoed in error bodies, and 5xx logging with `exc_info`.
+
+### 4. Login rate limiting and the remaining auth gaps — S–M
+
+`/auth/login` has no throttle, lockout or delay, and it is the only credential gate on a self-hosted box that will be exposed to the internet. Access tokens last 480 minutes, and `is_admin` is stored but never checked by any route — it is only reported by `/auth/me`, while the column defaults to `True`, so the first staff account added is automatically an administrator. Work: throttle login/refresh, shorten access-token lifetime, add an admin dependency to administrative mutations, and audit login/logout while the audit log is already open.
+
+### 5. Single-flight token refresh and a route guard — S
+
+`frontend/src/lib/api/client.ts` shares no in-flight refresh promise while the backend revokes the old refresh token on every use. Two requests that both see a 401 POST the same refresh token: the first stores a new pair, the second receives 401 and calls `clearTokens()`, wiping the tokens the first just saved — the user is logged out mid-invoice. Work: one module-level promise for the refresh, plus a layout guard that actually redirects on `isAuthenticated()`.
+
+### 6. SQL aggregation for reports and accounting; inventory report N+1 — S–M
+
+`get_sales_report` and `get_purchase_report` load every invoice and item in the window into Python to sum them, and `get_inventory_report` still resolves a category per row. Fine at a few thousand rows, painful at a few hundred thousand, and reports are the most-used screen. The retired `BUGFIX_PLAN.md` also left an open review of the balance-sheet join chains in `app/services/accounting.py`. Work: the inventory N+1 first (minutes), then `GROUP BY` aggregates and a plan-based look at the balance-sheet joins. Triggers are based on reading the queries, not on measurements.
+
+### 7. Bulk import for products and customers — M
+
+Only categories can be imported (Excel, with a per-row error report). Nobody adopting a back-office hand-types 800 products; without product and customer import they stay on their spreadsheet. `categories.import_categories` already establishes the pattern — parsing, validation, row-level errors — so this is two more endpoints, a template download, and a dry-run count.
+
+### 8. A real invoice PDF template — M
+
+`routers/reports.py` builds the PDF from a four-line HTML string: number, date, party name, total. No line items, no tax/discount breakdown, no payment terms or balance, no logo, and no Persian font despite RTL support elsewhere. This document is handed to customers. WeasyPrint is already a dependency. Work: a template with item rows, totals that match `invoice.total`, and a Persian font.
+
+### 9. Frontend test runner, starting with money calculations — M
+
+`frontend/package.json` has no test script and no Vitest/Playwright; the gates are `svelte-check` and `build`. Invoice forms compute totals client-side, so a UI showing a different total than the backend posts is a plausible money bug with no coverage. Work: Vitest plus tests for the total/tax/discount helpers and the API client's 401 path; browser smoke tests are a separate, larger effort.
+
+### 10. Frontend deduplication and bilingual completeness — L
+
+Per Phase 4, invoice modals, tables, loading and error states are duplicated per page, and labels in invoice, payment, report and scanner flows are still hardcoded English while `en.json`/`fa.json` should stay key-for-key aligned. Real, but a refactor across 26 Svelte files with regression risk and no change in capability — do it after items 1–6, in slices.
 
 ## Post-MVP roadmap
 
@@ -224,6 +307,8 @@ Phase 5 PostgreSQL/Docker/release verification
 
 Phase 1 must precede FIFO and report expansion because inventory, accounting, and payment correctness depend on a single reliable transaction boundary. Phase 4 can proceed in parallel with the backend work after the API contracts are frozen, but protected downloads and invoice UX should wait for the final API contract.
 
+The 2026-12-04 backlog cuts across these phases: items 1–4 are Phase 5 gates, item 5 is a Phase 4 bug, and items 6–10 are Phase 1/3/4 work. Only item 1 is unusual in that it conditions an existing completion claim — Phases 1 and 2 are marked complete, but concurrent posting has never run against PostgreSQL in CI.
+
 ## Definition of MVP complete
 
 TotalSell can be called MVP-complete when all of the following are true:
@@ -235,3 +320,5 @@ TotalSell can be called MVP-complete when all of the following are true:
 - Frontend check/build gates and critical browser workflows pass in both locales.
 - Docker/PostgreSQL setup, migrations, backups, security settings, and release procedures are verified.
 - Remaining deferred features are explicitly listed as post-MVP rather than silently treated as complete.
+
+As of 2026-12-04 the gaps against this definition are backlog items 1–4 (PostgreSQL verification, backup/restore, logging, auth hardening) plus the unchecked Phase 4/5 tasks.

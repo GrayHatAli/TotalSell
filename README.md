@@ -57,4 +57,3 @@ The frontend foundation supports English and Persian from the start. Locale, tex
 - `DESIGN.md` - long-term architecture and module design
 - `PROJECT_COMPLETION_PLAN.md` - current implementation plan for completing the MVP
 - `DEPLOYMENT.md` - deployment targets, environment variables, and platform caveats
-- `BUGFIX_PLAN.md` - historical bugfix/refactoring record, not the current project completion plan
