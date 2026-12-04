@@ -104,3 +104,30 @@ Skeleton UI + Tailwind. Design tokens are defined twice and must be kept in sync
 - API-first: add the endpoint and its test before the UI.
 - New domain module = new file in `models/`, `schemas/`, `routers/`, plus registration in `main.py` and `models/__init__.py`, plus a matching `lib/api/` module and i18n keys in both locales.
 - Migrations are checked in under `backend/alembic/versions/`; `alembic.ini` hardcodes the Docker Postgres URL, so run Alembic against a real Postgres (or override the URL), not the SQLite test DB.
+
+<!-- aimem:start (managed by ~/Projects/AI-Memory — edit there, not here) -->
+## Project memory (Obsidian vault) — MANDATORY
+
+This project keeps a shared, cross-agent memory vault at `~/Projects/AI-Memory`
+(plain Markdown; read and write it with your normal file tools).
+
+**Before planning or editing code (read):**
+1. Run `aimem context "/Users/grayhat/Projects/Live/TotalSell"` — or read the hub note
+   `~/Projects/AI-Memory/10 Projects/TotalSell/TotalSell.md`, the newest file in
+   `~/Projects/AI-Memory/10 Projects/TotalSell/Log/`, and `TotalSell-Graph.md`.
+2. Reuse that history: past decisions, what already broke, how modules connect.
+   Do not re-explore the codebase from zero when the memory already answers it.
+   * If `TotalSell-Graphify.md` exists, a symbol-level graph (typed edges +
+     communities) is there too — for code questions try
+     `graphify query "<question>"` in the project first, it returns a scoped subgraph.
+
+**Before you finish your answer (write):**
+3. `aimem log "/Users/grayhat/Projects/Live/TotalSell" --agent "<your-name>" --summary "<what changed and why>" \
+      --files "path/a,path/b" --tags "feature|fix|refactor" --next "<next step>"`
+4. Architectural choice? `aimem decide "/Users/grayhat/Projects/Live/TotalSell" "<short title>" --context "..." --decision "..." --consequences "..."`
+5. Added/removed files, modules or imports? `aimem scan "/Users/grayhat/Projects/Live/TotalSell"` to refresh the graph.
+6. Non-obvious insight worth keeping? `aimem note "/Users/grayhat/Projects/Live/TotalSell" "<title>" --body "..."`.
+
+If `aimem` is not on PATH use `~/Projects/AI-Memory/bin/aimem`.
+Never write secrets, tokens or `.env` values into the vault.
+<!-- aimem:end -->

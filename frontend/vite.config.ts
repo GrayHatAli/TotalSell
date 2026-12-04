@@ -16,6 +16,14 @@ const overrideCssMinify: Plugin = {
 };
 
 export default defineConfig({
+	// Vite only exposes environment variables on `import.meta.env` when they match
+	// `envPrefix`, which defaults to `['VITE_']` (see resolveEnvPrefix in
+	// vite/dist/node/chunks/node.js). SvelteKit does not override it either, so
+	// without this line `import.meta.env.PUBLIC_API_BASE_URL` is compiled to
+	// `undefined` and the app silently falls back to http://localhost:8000/api/v1.
+	// `PUBLIC_` mirrors SvelteKit's `$env/static/public` convention, so the same
+	// variable name works for both access styles.
+	envPrefix: ['VITE_', 'PUBLIC_'],
 	plugins: [sveltekit(), VitePWA({
 		registerType: 'autoUpdate',
 		workbox: {

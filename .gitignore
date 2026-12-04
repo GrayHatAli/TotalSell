@@ -42,3 +42,20 @@ docker-compose.override.yml
 graphify-out/
 .claude/
 .tieline/
+
+# >>> agent instructions (local only, never commit) >>>
+AGENTS.md
+AGENT.md
+CLAUDE.md
+GEMINI.md
+QWEN.md
+CODEX.md
+OPENAI.md
+.cursorrules
+.windsurfrules
+.clinerules
+.cursor/
+.codex/
+.github/copilot-instructions.md
+graphify-out/
+# <<< agent instructions (local only, never commit) <<<
