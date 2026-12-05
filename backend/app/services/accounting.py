@@ -175,10 +175,14 @@ def get_balance_sheet(db: Session, as_of_date: datetime | None = None) -> dict:
     }
 
 
-def get_general_ledger(db: Session, account_id: int | None = None, from_date: datetime | None = None, to_date: datetime | None = None) -> list[dict]:
+def get_general_ledger(db: Session, account_id: int | None = None, from_date: datetime | None = None, to_date: datetime | None = None, reference_type: str | None = None, reference_id: int | None = None) -> list[dict]:
     query = db.query(JournalLine, JournalEntry, Account).join(JournalEntry, JournalEntry.id == JournalLine.entry_id).join(Account, Account.id == JournalLine.account_id)
     if account_id is not None:
         query = query.filter(JournalLine.account_id == account_id)
+    if reference_type is not None:
+        query = query.filter(JournalEntry.reference_type == reference_type)
+    if reference_id is not None:
+        query = query.filter(JournalEntry.reference_id == reference_id)
     if from_date:
         query = query.filter(JournalEntry.date >= from_date)
     if to_date:

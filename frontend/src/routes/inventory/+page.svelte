@@ -4,6 +4,7 @@
 	import { listProducts } from '$lib/api/products';
 	import { t, locale } from '$lib/i18n';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
+	import { movementLabel } from '$lib/invoiceLabels';
 
 	let movements: any[] = [];
 	let productsMap: Record<number, string> = {};
@@ -22,13 +23,6 @@
 	});
 
 	$: filtered = productId ? movements.filter((m) => m.product_id === Number(productId)) : movements;
-
-	function movementLabel(type: string): string {
-		if (type === 'IN') return t('inventory.typeIn');
-		if (type === 'OUT') return t('inventory.typeOut');
-		if (type === 'ADJ') return t('inventory.typeAdjustment');
-		return type;
-	}
 </script>
 
 {#key $locale}

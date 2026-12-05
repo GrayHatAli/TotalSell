@@ -31,6 +31,8 @@ def list_inventory_movements(
     _user=Depends(get_current_user),
     product_id: int | None = None,
     movement_type: str | None = None,
+    reference_type: str | None = None,
+    reference_id: int | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
 ):
@@ -39,6 +41,10 @@ def list_inventory_movements(
         query = query.filter(InventoryMovement.product_id == product_id)
     if movement_type is not None:
         query = query.filter(InventoryMovement.movement_type == movement_type)
+    if reference_type is not None:
+        query = query.filter(InventoryMovement.reference_type == reference_type)
+    if reference_id is not None:
+        query = query.filter(InventoryMovement.reference_id == reference_id)
     query = query.order_by(desc(InventoryMovement.created_at))
     total = query.count()
     items = query.offset((page - 1) * page_size).limit(page_size).all()

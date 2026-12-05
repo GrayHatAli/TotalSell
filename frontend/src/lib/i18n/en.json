@@ -321,5 +321,12 @@
 	"auth.credentialsRequired": "Please enter email and password",
 	"common.row": "Row {row}",
 	"common.dismissNotification": "Dismiss notification",
-	"products.sourceOnline": "online"
+	"products.sourceOnline": "online",
+	"common.back": "Back",
+	"invoice.detail": "Invoice details",
+	"invoice.print": "Print",
+	"invoice.notFound": "Invoice not found",
+	"invoice.stockEffects": "Stock effects",
+	"invoice.lineTotal": "Line total",
+	"invoice.rate": "Rate"
 }

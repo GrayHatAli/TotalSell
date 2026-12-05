@@ -145,7 +145,7 @@
 				<tbody>
 					{#each invoices.items as inv}
 						<tr>
-							<td class="font-medium">{inv.number}</td>
+							<td class="font-medium"><a class="hover:underline" href={`/sales/${inv.id}`}>{inv.number}</a></td>
 							<td>{inv.date ? inv.date.slice(0, 10) : ''}</td>
 							<td>{customersList.find(c => c.id === inv.customer_id)?.name || '—'}</td>
 							<td>{Number(inv.total).toLocaleString()}</td>

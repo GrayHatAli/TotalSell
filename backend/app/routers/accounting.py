@@ -40,8 +40,8 @@ def reverse_journal_entry(entry_id: int, db: Session = Depends(get_db), _user = 
 
 
 @router.get("/journal-entries")
-def list_journal_entries(db: Session = Depends(get_db), _user = Depends(get_current_user), account_id: int | None = None, from_date: str | None = None, to_date: str | None = None):
-    ledger = get_general_ledger(db, account_id=account_id, from_date=_parse_dt(from_date), to_date=_parse_dt(to_date))
+def list_journal_entries(db: Session = Depends(get_db), _user=Depends(get_current_user), account_id: int | None = None, from_date: str | None = None, to_date: str | None = None, reference_type: str | None = None, reference_id: int | None = None):
+    ledger = get_general_ledger(db, account_id=account_id, from_date=_parse_dt(from_date), to_date=_parse_dt(to_date), reference_type=reference_type, reference_id=reference_id)
     return ok(ledger)
 
 
