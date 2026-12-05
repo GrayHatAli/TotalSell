@@ -26,6 +26,15 @@ describe('i18n catalog', () => {
 		}
 	});
 
+	it('gives every Persian value real Persian text, except acronym-only labels', () => {
+		// Only labels whose Persian form is the acronym itself may stay ASCII.
+		const acronymOnly = new Set(['invoice.pdf']);
+		for (const [key, value] of Object.entries(fa)) {
+			if (acronymOnly.has(key)) continue;
+			expect(/[\u0600-\u06FF]/.test(value), `fa.${key} = ${value}`).toBe(true);
+		}
+	});
+
 	it('looks up the active locale and falls back to the key', () => {
 		setLocale('fa');
 		expect(t('payments.amount')).toBe('مبلغ');
