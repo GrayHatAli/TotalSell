@@ -175,7 +175,7 @@ Acceptance criteria:
 
 **Priority:** P1  
 **Goal:** Make all completed backend workflows usable, accessible, localized, and safe in the browser.  
-**Status:** Partially implemented on 2026-12-04: downloads are authenticated, the check gate is green, and the build receives its API URL. Shared components and bilingual coverage were closed on 2026-12-05 (backlog item 10); invoice detail views, invoice-form UX, mobile verification and browser smoke tests remain.
+**Status:** Partially implemented on 2026-12-04: downloads are authenticated, the check gate is green, and the build receives its API URL. Shared components and bilingual coverage were closed on 2026-12-05 (backlog item 10), as were the invoice detail views; invoice-form UX, mobile verification and browser smoke tests remain.
 
 Tasks:
 
@@ -183,7 +183,7 @@ Tasks:
 - [x] Replace duplicated invoice, modal, table, loading, empty-state, and error patterns with shared components where behavior is identical. (Backlog item 10; the identical table, empty, error and add/edit-modal markup was shared on 2026-12-05, slice 5.)
 - [x] Complete bilingual coverage: remove hardcoded English labels from invoice, payment, bank-account, report, and scanner flows; keep `en.json` and `fa.json` key-for-key aligned. (Closed 2026-12-05, slices 1–4.)
 - [ ] Audit RTL layout using logical spacing/alignment utilities and verify the design-system tokens are consistent between Tailwind and CSS variables.
-- [ ] Add invoice detail views with printable/PDF actions, payment history, stock effects, and journal references.
+- [x] Add invoice detail views with printable/PDF actions, payment history, stock effects, and journal references. (Closed 2026-12-05: `/sales/[id]` and `/purchases/[id]` render from the existing invoice, payment and stock endpoints, and the journal lines come from the general-ledger reference filter.)
 - [x] Make report/PDF/Excel downloads use the authenticated API client or a token-safe download mechanism; direct unauthenticated `window.open`/anchor URLs must not be relied on. (`apiDownload` fetches as a blob with the bearer header and saves it.)
 - [ ] Improve invoice forms with searchable product/customer/supplier selection, per-line validation, stock feedback, totals preview, duplicate-submit protection, and clear transaction errors.
 - [ ] Make barcode scanning resilient: permission denial, no camera, unsupported device, repeated scans, unmatched code, and manual fallback.
@@ -343,4 +343,4 @@ TotalSell can be called MVP-complete when all of the following are true:
 - Docker/PostgreSQL setup, migrations, backups, security settings, and release procedures are verified.
 - Remaining deferred features are explicitly listed as post-MVP rather than silently treated as complete.
 
-As of 2026-12-05 all ten backlog items are closed. The unchecked Phase 4 tasks above (invoice detail views, invoice-form UX, mobile checks, browser smoke tests) and the Phase 5 tasks stay deferred.
+As of 2026-12-05 all ten backlog items are closed and the invoice detail views are built. The unchecked Phase 4 tasks above (invoice-form UX, mobile checks, browser smoke tests) and the Phase 5 tasks stay deferred.
