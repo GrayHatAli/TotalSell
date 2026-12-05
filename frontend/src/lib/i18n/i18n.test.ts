@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import en from './en.json';
+import fa from './fa.json';
+import { setLocale, t } from './index';
+
+const placeholders = (value: string): string[] =>
+	[...value.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
+
+describe('i18n catalog', () => {
+	it('keeps English and Persian key-for-key aligned', () => {
+		expect(Object.keys(fa).sort()).toEqual(Object.keys(en).sort());
+	});
+
+	it('has a non-empty translation for every key in both locales', () => {
+		for (const [key, value] of Object.entries(en)) {
+			expect(value.trim(), `en.${key}`).not.toBe('');
+		}
+		for (const [key, value] of Object.entries(fa)) {
+			expect(value.trim(), `fa.${key}`).not.toBe('');
+		}
+	});
+
+	it('uses the same placeholders in both translations', () => {
+		for (const [key, value] of Object.entries(en)) {
+			expect(placeholders(fa[key as keyof typeof fa] ?? ''), key).toEqual(placeholders(value));
+		}
+	});
+
+	it('looks up the active locale and falls back to the key', () => {
+		setLocale('fa');
+		expect(t('payments.amount')).toBe('مبلغ');
+		setLocale('en');
+		expect(t('payments.amount')).toBe('Amount');
+		expect(t('payments.missingKey')).toBe('payments.missingKey');
+	});
+});
