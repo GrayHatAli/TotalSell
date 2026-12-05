@@ -23,12 +23,12 @@ TotalSell is no longer at the Phase 0 foundation described by `README.md`. The r
 
 The open work is operational and product hardening rather than financial correctness. It is ranked in the [Follow-up backlog](#follow-up-backlog-ranked-2026-12-04):
 
-- Backend tests still run on SQLite in CI, so PostgreSQL behaviour (`NUMERIC`, row locks, timezone columns) is unverified.
+- Backend tests run against PostgreSQL 16 in CI as of 2026-12-05; local runs still default to SQLite for speed. That pass exposed and fixed a first-invoice counter race.
 - No backup, restore or migration-rollback procedure has been written or exercised.
 - Reports aggregate in SQL now; the balance-sheet join chains in `accounting.py` are still unreviewed (no query plan available on SQLite).
 - There is no product/customer import for onboarding, and frontend patterns and i18n coverage remain incomplete.
 
-Closed on 2026-12-04: application logging with request IDs and logged tracebacks on 500s, login throttling with a one-hour access token, `is_admin` enforced on privileged mutations with login/logout auditing, single-flight frontend refresh, a frontend Vitest runner with tested invoice totals shared by both invoice forms, and the inventory report N+1. See the [Follow-up backlog](#follow-up-backlog-ranked-2026-12-04) for what each change covers.
+Closed on 2026-12-04: application logging with request IDs and logged tracebacks on 500s, login throttling with a one-hour access token, `is_admin` enforced on privileged mutations with login/logout auditing, single-flight frontend refresh, a frontend Vitest runner with tested invoice totals shared by both invoice forms, and the inventory report N+1. Closed on 2026-12-05: the backend suite runs on PostgreSQL 16 in CI, and a clean `docker compose up` on PostgreSQL applies every migration and serves invoice PDFs in both locales. See the [Follow-up backlog](#follow-up-backlog-ranked-2026-12-04) for what each change covers.
 
 This plan treats “complete” as a reliable single-company back-office MVP. The future storefront, payment gateways, CRM, logistics, multi-user roles, and native app remain post-MVP scope.
 
@@ -42,9 +42,11 @@ Validation performed during the first review (2026-08-24):
 - Docker: `docker compose config --quiet` → valid configuration.
 - The worktree contains uncommitted frontend/design changes. They are preserved and should be reviewed as part of Phase 0.
 
-Current validation (2026-12-04):
+Current validation (2026-12-05):
 
-- Backend: `PYTHONPATH=.:<venv site-packages> python3.13 -m pytest -q` → **88 passed, 1 skipped**. The skip is `test_concurrent_invoice_creation_postgres`, which needs `DATABASE_URL` pointed at PostgreSQL.
+- Backend on PostgreSQL 16: `DATABASE_URL=postgresql+psycopg://... pytest -q` → **109 passed**, including `test_concurrent_invoice_creation_postgres`.
+- Backend on SQLite (local default): `pytest -q` → **108 passed, 1 skipped** (the concurrency test skips itself).
+- Docker: `docker compose up -d --build backend` on PostgreSQL 16 applied all ten migrations; `GET /reports/invoices/1/pdf` returned 200 `application/pdf` for `locale=en` (14,320 bytes) and `locale=fa` (19,822 bytes) with Noto Sans/Arabic subsets embedded and no errors in the backend log.
 - Frontend: `npm run check` → **exit 0**.
 - CI (`.github/workflows/ci.yml`) gates backend tests, Alembic validation, `npm run check`, `npm run build`, and `docker compose config`; the backend job still runs on SQLite.
 - Docker: PostgreSQL 16, backend and frontend compose stack; `backend/docker-entrypoint.sh` runs migrations and seeding on boot.
@@ -93,7 +95,7 @@ Acceptance criteria:
 
 **Priority:** P0  
 **Goal:** Make every financial write deterministic, atomic, typed, and safe to retry.  
-**Status:** Completed on 2026-08-31: single-session atomic invoice posting, no payload mutation, Decimal arithmetic end to end, row-locked invoice number allocation, active-entity validation, sale stock enforcement (physical products), controlled inventory adjustments with audit records, transactional payment posting (payment + balanced journal + invoice status), idempotency keys (payload field or `Idempotency-Key` header) for invoices and payments, audit-log wiring for invoice/payment/adjustment/return/reversal writes, and a journal-entry reversal endpoint (posted entries are immutable; duplicate reversals rejected). A later pass on 2026-12-03 (`a00a7d2`) corrected the money details: header-level tax as a fallback, payment guards on cash/bank and fully-paid invoices, discounted and header-tax return credits, net profit in the balance sheet, FIFO valuation in reports, FIFO cost on adjustments, statement payment joins, and return-net sales report totals. A PostgreSQL concurrent-creation test exists (`test_concurrent_invoice_creation_postgres`); it requires `DATABASE_URL=postgresql://...` to execute and is skipped on SQLite.
+**Status:** Completed on 2026-08-31: single-session atomic invoice posting, no payload mutation, Decimal arithmetic end to end, row-locked invoice number allocation, active-entity validation, sale stock enforcement (physical products), controlled inventory adjustments with audit records, transactional payment posting (payment + balanced journal + invoice status), idempotency keys (payload field or `Idempotency-Key` header) for invoices and payments, audit-log wiring for invoice/payment/adjustment/return/reversal writes, and a journal-entry reversal endpoint (posted entries are immutable; duplicate reversals rejected). A later pass on 2026-12-03 (`a00a7d2`) corrected the money details: header-level tax as a fallback, payment guards on cash/bank and fully-paid invoices, discounted and header-tax return credits, net profit in the balance sheet, FIFO valuation in reports, FIFO cost on adjustments, statement payment joins, and return-net sales report totals. A PostgreSQL concurrent-creation test exists (`test_concurrent_invoice_creation_postgres`); it runs in CI against PostgreSQL 16 and skips itself on SQLite. It exposed a first-invoice counter race, fixed on 2026-12-05 (`9dde34c`).
 
 Backend tasks:
 
@@ -114,7 +116,7 @@ Acceptance criteria:
 
 - [x] Any failure during invoice or payment posting rolls back every related record.
 - [x] Retrying the same idempotency key returns the original response without duplicate effects.
-- [x] Concurrent invoice creation produces unique numbers. (Covered by the PostgreSQL test; CI runs SQLite, so it is skipped there — backlog item 1.)
+- [x] Concurrent invoice creation produces unique numbers. (The PostgreSQL test now runs in CI — backlog item 1.)
 - [x] Every posted journal entry balances exactly using `Decimal` arithmetic.
 - [x] API contracts are typed, documented in OpenAPI, and covered by integration tests.
 
@@ -200,11 +202,11 @@ Acceptance criteria:
 
 **Priority:** P1  
 **Goal:** Verify the application under its intended PostgreSQL/Docker runtime and prepare a safe release.  
-**Status:** Not started, aside from production secret validation (`app/config.py`), `/health` and `/health/db` endpoints, and the deployment guide. This phase now holds backlog items 1–4.
+**Status:** Not started, aside from production secret validation (`app/config.py`), `/health` and `/health/db` endpoints, and the deployment guide. This phase now holds backlog items 1–4; item 1 is closed.
 
 Tasks:
 
-- [ ] Run migrations and the full integration suite against PostgreSQL 16 in Docker; keep SQLite only for fast unit tests where behavior is portable. (Backlog item 1.)
+- [x] Run migrations and the full integration suite against PostgreSQL 16 in Docker; keep SQLite only for fast unit tests where behavior is portable. (Backlog item 1, closed 2026-12-05.)
 - [ ] Add migration upgrade tests from a fresh database and from a representative existing database. (CI validates a fresh upgrade only.)
 - [x] Validate production settings: no development JWT/admin defaults, explicit CORS origins, secure deployment configuration, HTTPS guidance, and secret rotation. (Defaults are rejected at startup in production; CORS, HTTPS and secret handling are documented in `DEPLOYMENT.md`.)
 - [ ] Add readiness/liveness checks for API and database, structured logs, request correlation, and actionable startup failures. (Liveness and DB checks exist; there is no application logging or request correlation.) (Backlog item 3.)
@@ -229,7 +231,7 @@ This section also absorbs the retired `BUGFIX_PLAN.md` (deleted 2026-12-04). Its
 
 | # | Item | Size | Phase | Status |
 |---|---|---|---|---|
-| 1 | Run the money-path tests against PostgreSQL in CI | M | 5 |
+| 1 | Run the money-path tests against PostgreSQL in CI | M | 5 | ✅ closed 2026-12-05 (`9dde34c`, `ee85e8b`) |
 | 2 | Backup, restore and migration rollback that have been exercised | S–M | 5 |
 | 3 | Application logging, request IDs, unhidden 500s | S | 5 | ✅ closed 2026-12-04 |
 | 4 | Login rate limiting and the remaining auth gaps | S–M | 5 | ✅ closed 2026-12-04 |
@@ -243,6 +245,8 @@ This section also absorbs the retired `BUGFIX_PLAN.md` (deleted 2026-12-04). Its
 ### 1. Run the money-path tests against PostgreSQL in CI — M
 
 CI runs `pytest -q` with no database service and `conftest.py` points at a SQLite file, so every assertion about `NUMERIC(15,2)` rounding, `DateTime(timezone=True)` behaviour and `with_for_update()` number allocation is exercised on an engine that implements none of them. The concurrency test is skipped as a result. The recent correctness work is verified on SQLite; nothing proves it on the database the product ships with. Work: a Postgres 16 service container in CI, `DATABASE_URL` in conftest, SQLite kept for fast local runs. This item gates any claim that concurrent posting is verified.
+
+**Closed 2026-12-05 (`9dde34c`, `ee85e8b`):** `conftest.py` now only defaults to SQLite (`setdefault`), so an externally set `DATABASE_URL` is honoured, and the backend CI job starts a PostgreSQL 16 service and runs the whole suite against it. The first run of the no-longer-skipped `test_concurrent_invoice_creation_postgres` failed: four concurrent sales on an empty series all missed the `invoice_counters` row and inserted it, so three died on the primary key. `_next_number` now inserts inside a savepoint and, on the unique violation, locks the winner's row and increments it. The suite passes on both engines (109 on PostgreSQL, 108 + 1 skipped on SQLite), and the same pass verified the compose/PostgreSQL stack end to end, including the invoice PDF endpoint in both locales.
 
 ### 2. Backup, restore and migration rollback that have actually been run — S–M
 
@@ -326,4 +330,4 @@ TotalSell can be called MVP-complete when all of the following are true:
 - Docker/PostgreSQL setup, migrations, backups, security settings, and release procedures are verified.
 - Remaining deferred features are explicitly listed as post-MVP rather than silently treated as complete.
 
-As of 2026-12-04 the gaps against this definition are backlog items 1–2 (PostgreSQL verification, backup/restore), 7 (imports) and 10 (frontend deduplication and i18n) plus the unchecked Phase 4/5 tasks.
+As of 2026-12-05 the gaps against this definition are backlog items 2 (backup/restore), 7 (imports) and 10 (frontend deduplication and i18n) plus the unchecked Phase 4/5 tasks.
