@@ -6,6 +6,7 @@
 	import { listProducts } from '$lib/api/products';
 	import { barcodeLookup } from '$lib/api/barcode';
 	import { t, locale } from '$lib/i18n';
+	import { methodLabel, statusLabel } from '$lib/invoiceLabels';
 	import { invoiceTotals } from '$lib/money';
 	import BarcodeScanner from '$lib/components/BarcodeScanner.svelte';
 
@@ -75,7 +76,7 @@
 			}
 			scannerOpen = false;
 		} catch (e) {
-			scanError = e instanceof Error ? e.message : 'Scan failed';
+			scanError = e instanceof Error ? e.message : t('invoice.scanFailed');
 		}
 	}
 
@@ -96,7 +97,7 @@
 			showModal = false;
 			invoices = await listPurchaseInvoices({ page: 1, page_size: 50 });
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Failed to create';
+			error = e instanceof Error ? e.message : t('invoice.createFailed');
 		}
 	}
 
@@ -104,7 +105,7 @@
 		try {
 			await downloadInvoicePdf(inv.id, 'purchase', `${inv.number}.pdf`);
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'PDF export failed';
+			error = e instanceof Error ? e.message : t('invoice.pdfFailed');
 		}
 	}
 
@@ -135,13 +136,13 @@
 			<table class="table">
 				<thead>
 					<tr>
-						<th>Number</th>
-						<th>Date</th>
-						<th>Supplier</th>
-						<th>Total</th>
-						<th>Status</th>
-						<th>Method</th>
-						<th>PDF</th>
+						<th>{t('invoice.number')}</th>
+						<th>{t('invoice.date')}</th>
+						<th>{t('purchases.supplier')}</th>
+						<th>{t('invoice.total')}</th>
+						<th>{t('invoice.status')}</th>
+						<th>{t('invoice.method')}</th>
+						<th>{t('invoice.pdf')}</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -153,12 +154,12 @@
 							<td>{Number(inv.total).toLocaleString()}</td>
 							<td>
 								<span class="badge {inv.payment_status === 'paid' ? 'variant-filled-success' : inv.payment_status === 'partial' ? 'variant-filled-warning' : 'variant-filled-error'}">
-									{inv.payment_status}
+									{statusLabel(inv.payment_status)}
 								</span>
 							</td>
-							<td>{inv.payment_method || '—'}</td>
+							<td>{methodLabel(inv.payment_method)}</td>
 							<td>
-								<button class="btn btn-sm variant-soft" on:click={() => exportPdf(inv)}>PDF</button>
+								<button class="btn btn-sm variant-soft" on:click={() => exportPdf(inv)}>{t('invoice.pdf')}</button>
 							</td>
 						</tr>
 					{/each}
@@ -171,75 +172,75 @@
 {#if showModal}
 	<div class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
 		<div class="card p-6 w-full max-w-4xl space-y-4 my-8">
-			<h2 class="text-xl font-semibold">New Purchase Invoice</h2>
+			<h2 class="text-xl font-semibold">{t('purchases.add')}</h2>
 			<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
 				<label class="space-y-1">
-					<span class="text-sm font-medium">Supplier</span>
+					<span class="text-sm font-medium">{t('purchases.supplier')}</span>
 					<select class="select w-full" bind:value={form.supplier_id} required>
-						<option value={null}>Select supplier</option>
+						<option value={null}>{t('purchases.selectSupplier')}</option>
 						{#each suppliersList as s}
 							<option value={s.id}>{s.name}</option>
 						{/each}
 					</select>
 				</label>
 				<label class="space-y-1">
-					<span class="text-sm font-medium">Date</span>
+					<span class="text-sm font-medium">{t('invoice.date')}</span>
 					<input class="input w-full" type="date" bind:value={form.date} required />
 				</label>
 				<label class="space-y-1">
-					<span class="text-sm font-medium">Reference</span>
+					<span class="text-sm font-medium">{t('invoice.reference')}</span>
 					<input class="input w-full" bind:value={form.reference_number} />
 				</label>
 				<label class="space-y-1">
-					<span class="text-sm font-medium">Discount %</span>
+					<span class="text-sm font-medium">{t('invoice.discountPct')}</span>
 					<input class="input w-full" type="number" bind:value={form.discount_pct} min="0" max="100" />
 				</label>
 				<label class="space-y-1">
-					<span class="text-sm font-medium">Tax %</span>
+					<span class="text-sm font-medium">{t('invoice.taxPct')}</span>
 					<input class="input w-full" type="number" bind:value={form.tax_pct} min="0" max="100" />
 				</label>
 				<label class="space-y-1">
-					<span class="text-sm font-medium">Shipping</span>
+					<span class="text-sm font-medium">{t('purchases.shipping')}</span>
 					<input class="input w-full" type="number" bind:value={form.shipping} min="0" />
 				</label>
 				<label class="space-y-1">
-					<span class="text-sm font-medium">Payment</span>
+					<span class="text-sm font-medium">{t('invoice.payment')}</span>
 					<select class="select w-full" bind:value={form.payment_method}>
-						<option value="credit">Credit</option>
-						<option value="cash">Cash</option>
-						<option value="bank">Bank</option>
+						<option value="credit">{t('payments.credit')}</option>
+						<option value="cash">{t('payments.cash')}</option>
+						<option value="bank">{t('payments.bank')}</option>
 					</select>
 				</label>
 				<label class="space-y-1">
-					<span class="text-sm font-medium">Status</span>
+					<span class="text-sm font-medium">{t('invoice.status')}</span>
 					<select class="select w-full" bind:value={form.payment_status}>
-						<option value="unpaid">Unpaid</option>
-						<option value="partial">Partial</option>
-						<option value="paid">Paid</option>
+						<option value="unpaid">{t('invoice.statusUnpaid')}</option>
+						<option value="partial">{t('invoice.statusPartial')}</option>
+						<option value="paid">{t('invoice.statusPaid')}</option>
 					</select>
 				</label>
 			</div>
 
 			<div class="space-y-2">
 				<div class="flex items-center justify-between">
-					<h3 class="font-semibold">Items</h3>
+					<h3 class="font-semibold">{t('invoice.items')}</h3>
 					<div class="flex gap-2">
-						<button class="btn btn-sm variant-soft" on:click={() => addItem()}>Add Item</button>
-						<button class="btn btn-sm variant-soft" on:click={() => (scannerOpen = true)} disabled={(form.items ?? []).length === 0}>Scan</button>
+						<button class="btn btn-sm variant-soft" on:click={() => addItem()}>{t('invoice.addItem')}</button>
+						<button class="btn btn-sm variant-soft" on:click={() => (scannerOpen = true)} disabled={(form.items ?? []).length === 0}>{t('invoice.scan')}</button>
 					</div>
 				</div>
 				{#each form.items as item, idx}
 					<div class="grid grid-cols-1 sm:grid-cols-6 gap-2 p-3 bg-surface-100 dark:bg-surface-800 rounded">
 						<select class="select col-span-2" bind:value={item.product_id}>
-							<option value={undefined}>Select product</option>
+							<option value={undefined}>{t('invoice.selectProduct')}</option>
 							{#each products.items as p}
 								<option value={p.id}>{p.name}</option>
 							{/each}
 						</select>
-						<input class="input" type="number" bind:value={item.quantity} min="1" placeholder="Qty" />
-						<input class="input" type="number" bind:value={item.unit_cost} min="0" step="1000" placeholder="Cost" />
-						<input class="input" type="number" bind:value={item.discount_pct} min="0" max="100" placeholder="Disc%" />
-						<input class="input" type="number" bind:value={item.tax_pct} min="0" max="100" placeholder="Tax%" />
+						<input class="input" type="number" bind:value={item.quantity} min="1" placeholder={t('invoice.qty')} />
+						<input class="input" type="number" bind:value={item.unit_cost} min="0" step="1000" placeholder={t('invoice.cost')} />
+						<input class="input" type="number" bind:value={item.discount_pct} min="0" max="100" placeholder={t('invoice.discPct')} />
+						<input class="input" type="number" bind:value={item.tax_pct} min="0" max="100" placeholder={t('invoice.taxPct')} />
 						<button class="btn btn-sm variant-soft-error" on:click={() => removeItem(idx)}>×</button>
 					</div>
 				{/each}
@@ -265,7 +266,7 @@
 {#if scannerOpen}
 	<div class="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
 		<div class="card p-4 w-full max-w-md space-y-3">
-			<h3 class="text-lg font-semibold">Scan Barcode</h3>
+			<h3 class="text-lg font-semibold">{t('products.scanTitle')}</h3>
 			{#if scanError}
 				<div class="p-2 bg-error-100 dark:bg-error-900/30 border border-error-300 dark:border-error-700 text-error-700 dark:text-error-300 rounded text-sm">
 					{scanError}
@@ -273,7 +274,7 @@
 			{/if}
 			<BarcodeScanner on:scanned={(e) => handleScan(e.detail)}></BarcodeScanner>
 			<div class="flex justify-end">
-				<button class="btn variant-soft" on:click={() => { scannerOpen = false; scanError = ''; }}>Close</button>
+				<button class="btn variant-soft" on:click={() => { scannerOpen = false; scanError = ''; }}>{t('products.scanClose')}</button>
 			</div>
 		</div>
 	</div>
