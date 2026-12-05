@@ -5,6 +5,7 @@
 	import { apiLogin } from '$lib/api/client';
 	import { locale, setLocale, t } from '$lib/i18n';
 	import { onMount } from 'svelte';
+	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 
 	let email = '';
 	let password = '';
@@ -78,9 +79,7 @@
 				</div>
 
 				{#if error}
-					<div class="p-3 bg-error-100 dark:bg-error-900/30 border border-error-300 dark:border-error-700 text-error-700 dark:text-error-300 rounded-lg text-sm">
-						{error}
-					</div>
+					<ErrorBanner message={error} />
 				{/if}
 
 				<button

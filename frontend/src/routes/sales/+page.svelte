@@ -9,6 +9,7 @@
 	import { methodLabel, statusLabel } from '$lib/invoiceLabels';
 	import { invoiceTotals } from '$lib/money';
 	import BarcodeScanner from '$lib/components/BarcodeScanner.svelte';
+	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 
 	let invoices: { items: any[]; total: number; page: number; page_size: number } = { items: [], total: 0, page: 1, page_size: 50 };
 	let products: { items: any[]; total: number; page: number; page_size: number } = { items: [], total: 0, page: 1, page_size: 200 };
@@ -122,9 +123,7 @@
 	</div>
 
 	{#if error}
-		<div class="p-3 bg-error-100 dark:bg-error-900/30 border border-error-300 dark:border-error-700 text-error-700 dark:text-error-300 rounded-lg text-sm">
-			{error}
-		</div>
+		<ErrorBanner message={error} />
 	{/if}
 
 	{#if loading}
@@ -253,9 +252,7 @@
 		<div class="card p-4 w-full max-w-md space-y-3">
 			<h3 class="text-lg font-semibold">{t('products.scanTitle')}</h3>
 			{#if scanError}
-				<div class="p-2 bg-error-100 dark:bg-error-900/30 border border-error-300 dark:border-error-700 text-error-700 dark:text-error-300 rounded text-sm">
-					{scanError}
-				</div>
+				<ErrorBanner message={scanError} compact />
 			{/if}
 			<BarcodeScanner on:scanned={(e) => handleScan(e.detail)}></BarcodeScanner>
 			<div class="flex justify-end">

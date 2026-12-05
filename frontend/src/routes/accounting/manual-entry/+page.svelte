@@ -3,6 +3,7 @@
 	import { createJournalEntry } from '$lib/api/journalEntries';
 	import { listAccounts } from '$lib/api/accounts';
 	import { t, locale } from '$lib/i18n';
+	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 
 	let accounts: { id: number; code: string; name: string }[] = [];
 	let description = '';
@@ -47,9 +48,7 @@
 	<h1 class="text-2xl font-bold">{t('accounting.manualEntryTitle')}</h1>
 
 	{#if error}
-		<div class="p-3 bg-error-100 dark:bg-error-900/30 border border-error-300 dark:border-error-700 text-error-700 dark:text-error-300 rounded-lg text-sm">
-			{error}
-		</div>
+		<ErrorBanner message={error} />
 	{/if}
 
 	<div class="card p-6 space-y-4">

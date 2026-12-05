@@ -3,6 +3,10 @@
 	import { t, locale } from '$lib/i18n';
 	import { toast } from '$lib/stores/toast';
 	import { listTags, createTag, updateTag, deleteTag, importTags, type Tag } from '$lib/api/tags';
+	import TableSkeleton from '$lib/components/TableSkeleton.svelte';
+	import TableEmptyRow from '$lib/components/TableEmptyRow.svelte';
+	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
+	import Modal from '$lib/components/Modal.svelte';
 
 	let tags: Tag[] = [];
 	let loading = false;
@@ -196,15 +200,9 @@
 			</thead>
 			<tbody>
 				{#if loading}
-					{#each Array(3) as _}
-						<tr>
-							{#each Array(4) as __}
-								<td><div class="skeleton h-5 w-full"></div></td>
-							{/each}
-						</tr>
-					{/each}
+					<TableSkeleton columns={4} />
 				{:else if filteredTags.length === 0}
-					<tr><td colspan="4"><div class="empty-state"><p class="text-sm font-medium">{t('common.noResults')}</p></div></td></tr>
+					<TableEmptyRow columns={4} />
 				{:else}
 					{#each filteredTags as tag}
 						<tr>
@@ -242,27 +240,22 @@
 </div>
 
 {#if showModal}
-	<div class="modal-overlay">
-		<div class="modal-panel max-w-sm p-6" role="dialog" aria-modal="true">
-			<h2 class="text-lg font-bold">{editingTag ? t('tags.edit') : t('tags.add')}</h2>
-			<div class="mt-4 space-y-4">
-				<div>
-					<label class="mb-1 block text-sm font-medium" for="tag-name">{t('tags.name')} *</label>
-					<input id="tag-name" type="text" class="input" bind:value={formData.name} required />
-				</div>
-				<div>
-					<label class="mb-1 block text-sm font-medium" for="tag-color">{t('tags.color')}</label>
-					<input id="tag-color" type="color" class="input !h-10 !w-20 !p-1" bind:value={formData.color} />
-				</div>
-			</div>
-			<div class="mt-6 flex justify-end gap-2">
-				<button class="btn" on:click={closeModal} disabled={saving}>{t('common.cancel')}</button>
-				<button class="btn btn-primary" on:click={handleSubmit} disabled={saving}>
-					{saving ? t('common.saving') : t('common.save')}
-				</button>
-			</div>
+	<Modal
+		title={editingTag ? t('tags.edit') : t('tags.add')}
+		size="max-w-sm"
+		onCancel={closeModal}
+		onConfirm={handleSubmit}
+		busy={saving}
+	>
+		<div>
+			<label class="mb-1 block text-sm font-medium" for="tag-name">{t('tags.name')} *</label>
+			<input id="tag-name" type="text" class="input" bind:value={formData.name} required />
 		</div>
-	</div>
+		<div>
+			<label class="mb-1 block text-sm font-medium" for="tag-color">{t('tags.color')}</label>
+			<input id="tag-color" type="color" class="input !h-10 !w-20 !p-1" bind:value={formData.color} />
+		</div>
+	</Modal>
 {/if}
 
 {#if showImport}
@@ -286,9 +279,7 @@
 					{importFile ? importFile.name : t('tags.selectedFile')}
 				</p>
 				{#if importError}
-					<div class="p-2 bg-error-100 dark:bg-error-900/30 border border-error-300 dark:border-error-700 text-error-700 dark:text-error-300 rounded text-sm">
-						{importError}
-					</div>
+					<ErrorBanner message={importError} compact />
 				{/if}
 				{#if importResult}
 					<div class="p-3 rounded border text-sm space-y-1" style="border-color: var(--app-border);">

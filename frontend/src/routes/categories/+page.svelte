@@ -3,6 +3,10 @@
 	import { t, locale } from '$lib/i18n';
 	import { toast } from '$lib/stores/toast';
 	import { listCategories, createCategory, updateCategory, deleteCategory, importCategories, type Category } from '$lib/api/categories';
+	import TableSkeleton from '$lib/components/TableSkeleton.svelte';
+	import TableEmptyRow from '$lib/components/TableEmptyRow.svelte';
+	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
+	import Modal from '$lib/components/Modal.svelte';
 
 	let categories: Category[] = [];
 	let loading = false;
@@ -230,15 +234,9 @@
 			</thead>
 			<tbody>
 				{#if loading}
-					{#each Array(3) as _}
-						<tr>
-							{#each Array(7) as __}
-								<td><div class="skeleton h-5 w-full"></div></td>
-							{/each}
-						</tr>
-					{/each}
+					<TableSkeleton columns={7} />
 				{:else if categories.length === 0}
-					<tr><td colspan="7"><div class="empty-state"><p class="text-sm font-medium">{t('common.noResults')}</p></div></td></tr>
+					<TableEmptyRow columns={7} />
 				{:else}
 					{#each categories as category}
 						<tr>
@@ -274,49 +272,44 @@
 </div>
 
 {#if showModal}
-	<div class="modal-overlay">
-		<div class="modal-panel max-w-md p-6" role="dialog" aria-modal="true">
-			<h2 class="text-lg font-bold">{editingCategory ? t('categories.edit') : t('categories.add')}</h2>
-			<div class="mt-4 space-y-4">
-				<div>
-					<label class="mb-1 block text-sm font-medium" for="cat-name">{t('categories.name')} *</label>
-					<input id="cat-name" type="text" class="input" bind:value={formData.name} required />
-				</div>
-				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="cat-code">{t('categories.code')}</label>
-						<input id="cat-code" type="text" class="input font-mono" bind:value={formData.code} placeholder="1210" />
-						<p class="mt-1 text-xs text-muted">{t('categories.codeHint')}</p>
-					</div>
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="cat-slug">{t('categories.slug')}</label>
-						<input id="cat-slug" type="text" class="input" bind:value={formData.slug} />
-					</div>
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="cat-parent">{t('categories.parent')}</label>
-						<select id="cat-parent" class="select" bind:value={formData.parent_id}>
-							<option value="">{t('categories.none')}</option>
-							{#each categories as cat}
-								{#if !editingCategory || cat.id !== editingCategory.id}
-									<option value={cat.id}>{cat.name}</option>
-								{/if}
-							{/each}
-						</select>
-					</div>
-				</div>
-				<label class="flex items-center gap-2 text-sm font-medium">
-					<input type="checkbox" bind:checked={formData.active} />
-					<span>{t('categories.active')}</span>
-				</label>
+	<Modal
+		title={editingCategory ? t('categories.edit') : t('categories.add')}
+		size="max-w-md"
+		onCancel={closeModal}
+		onConfirm={handleSubmit}
+		busy={saving}
+	>
+		<div>
+			<label class="mb-1 block text-sm font-medium" for="cat-name">{t('categories.name')} *</label>
+			<input id="cat-name" type="text" class="input" bind:value={formData.name} required />
+		</div>
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="cat-code">{t('categories.code')}</label>
+				<input id="cat-code" type="text" class="input font-mono" bind:value={formData.code} placeholder="1210" />
+				<p class="mt-1 text-xs text-muted">{t('categories.codeHint')}</p>
 			</div>
-			<div class="mt-6 flex justify-end gap-2">
-				<button class="btn" on:click={closeModal} disabled={saving}>{t('common.cancel')}</button>
-				<button class="btn btn-primary" on:click={handleSubmit} disabled={saving}>
-					{saving ? t('common.saving') : t('common.save')}
-				</button>
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="cat-slug">{t('categories.slug')}</label>
+				<input id="cat-slug" type="text" class="input" bind:value={formData.slug} />
+			</div>
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="cat-parent">{t('categories.parent')}</label>
+				<select id="cat-parent" class="select" bind:value={formData.parent_id}>
+					<option value="">{t('categories.none')}</option>
+					{#each categories as cat}
+						{#if !editingCategory || cat.id !== editingCategory.id}
+							<option value={cat.id}>{cat.name}</option>
+						{/if}
+					{/each}
+				</select>
 			</div>
 		</div>
-	</div>
+		<label class="flex items-center gap-2 text-sm font-medium">
+			<input type="checkbox" bind:checked={formData.active} />
+			<span>{t('categories.active')}</span>
+		</label>
+	</Modal>
 {/if}
 
 {#if showImport}
@@ -340,9 +333,7 @@
 					{importFile ? importFile.name : t('categories.selectedFile')}
 				</p>
 				{#if importError}
-					<div class="p-2 bg-error-100 dark:bg-error-900/30 border border-error-300 dark:border-error-700 text-error-700 dark:text-error-300 rounded text-sm">
-						{importError}
-					</div>
+					<ErrorBanner message={importError} compact />
 				{/if}
 				{#if importResult}
 					<div class="p-3 rounded border text-sm space-y-1" style="border-color: var(--app-border);">

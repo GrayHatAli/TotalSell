@@ -3,6 +3,7 @@
 	import { listBankAccounts, createBankAccount, updateBankAccount, deleteBankAccount } from '$lib/api/bankAccounts';
 	import { t, locale } from '$lib/i18n';
 	import { goto } from '$app/navigation';
+	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 
 	let accounts: { id: number; name: string; account_type: string; bank_name?: string; current_balance: number; active: boolean }[] = [];
 	let loading = true;
@@ -73,9 +74,7 @@
 	</div>
 
 	{#if error}
-		<div class="p-3 bg-error-100 dark:bg-error-900/30 border border-error-300 dark:border-error-700 text-error-700 dark:text-error-300 rounded-lg text-sm">
-			{error}
-		</div>
+		<ErrorBanner message={error} />
 	{/if}
 
 	{#if loading}

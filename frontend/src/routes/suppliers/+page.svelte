@@ -3,6 +3,9 @@
 	import { t, locale } from '$lib/i18n';
 	import { toast } from '$lib/stores/toast';
 	import { listSuppliers, createSupplier, updateSupplier, deleteSupplier, type Supplier } from '$lib/api/suppliers';
+	import TableSkeleton from '$lib/components/TableSkeleton.svelte';
+	import TableEmptyRow from '$lib/components/TableEmptyRow.svelte';
+	import Modal from '$lib/components/Modal.svelte';
 
 	let suppliers: Supplier[] = [];
 	let loading = false;
@@ -149,15 +152,9 @@
 			</thead>
 			<tbody>
 				{#if loading}
-					{#each Array(3) as _}
-						<tr>
-							{#each Array(6) as __}
-								<td><div class="skeleton h-5 w-full"></div></td>
-							{/each}
-						</tr>
-					{/each}
+					<TableSkeleton columns={6} />
 				{:else if suppliers.length === 0}
-					<tr><td colspan="6"><div class="empty-state"><p class="text-sm font-medium">{t('common.noResults')}</p></div></td></tr>
+					<TableEmptyRow columns={6} />
 				{:else}
 					{#each suppliers as supplier}
 						<tr>
@@ -185,56 +182,51 @@
 </div>
 
 {#if showModal}
-	<div class="modal-overlay">
-		<div class="modal-panel max-w-lg p-6" role="dialog" aria-modal="true">
-			<h2 class="text-lg font-bold">{editingSupplier ? t('suppliers.edit') : t('suppliers.add')}</h2>
-			<div class="mt-4 space-y-4">
-				<div>
-					<label class="mb-1 block text-sm font-medium" for="sup-name">{t('suppliers.name')} *</label>
-					<input id="sup-name" type="text" class="input" bind:value={formData.name} required />
-				</div>
-				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="sup-contact">{t('suppliers.contactPerson')}</label>
-						<input id="sup-contact" type="text" class="input" bind:value={formData.contact_person} />
-					</div>
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="sup-phone">{t('suppliers.phone')}</label>
-						<input id="sup-phone" type="text" class="input" bind:value={formData.phone} />
-					</div>
-				</div>
-				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="sup-email">{t('suppliers.email')}</label>
-						<input id="sup-email" type="email" class="input" bind:value={formData.email} />
-					</div>
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="sup-tax">{t('suppliers.taxId')}</label>
-						<input id="sup-tax" type="text" class="input" bind:value={formData.tax_id} />
-					</div>
-				</div>
-				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="sup-bank">{t('suppliers.bankAccount')}</label>
-						<input id="sup-bank" type="text" class="input" bind:value={formData.bank_account} />
-					</div>
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="sup-terms">{t('suppliers.paymentTerms')}</label>
-						<input id="sup-terms" type="text" class="input" bind:value={formData.payment_terms} />
-					</div>
-				</div>
-				<label class="flex items-center gap-2 text-sm font-medium">
-					<input type="checkbox" bind:checked={formData.active} />
-					<span>{t('suppliers.active')}</span>
-				</label>
+	<Modal
+		title={editingSupplier ? t('suppliers.edit') : t('suppliers.add')}
+		size="max-w-lg"
+		onCancel={closeModal}
+		onConfirm={handleSubmit}
+		busy={saving}
+	>
+		<div>
+			<label class="mb-1 block text-sm font-medium" for="sup-name">{t('suppliers.name')} *</label>
+			<input id="sup-name" type="text" class="input" bind:value={formData.name} required />
+		</div>
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="sup-contact">{t('suppliers.contactPerson')}</label>
+				<input id="sup-contact" type="text" class="input" bind:value={formData.contact_person} />
 			</div>
-			<div class="mt-6 flex justify-end gap-2">
-				<button class="btn" on:click={closeModal} disabled={saving}>{t('common.cancel')}</button>
-				<button class="btn btn-primary" on:click={handleSubmit} disabled={saving}>
-					{saving ? t('common.saving') : t('common.save')}
-				</button>
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="sup-phone">{t('suppliers.phone')}</label>
+				<input id="sup-phone" type="text" class="input" bind:value={formData.phone} />
 			</div>
 		</div>
-	</div>
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="sup-email">{t('suppliers.email')}</label>
+				<input id="sup-email" type="email" class="input" bind:value={formData.email} />
+			</div>
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="sup-tax">{t('suppliers.taxId')}</label>
+				<input id="sup-tax" type="text" class="input" bind:value={formData.tax_id} />
+			</div>
+		</div>
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="sup-bank">{t('suppliers.bankAccount')}</label>
+				<input id="sup-bank" type="text" class="input" bind:value={formData.bank_account} />
+			</div>
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="sup-terms">{t('suppliers.paymentTerms')}</label>
+				<input id="sup-terms" type="text" class="input" bind:value={formData.payment_terms} />
+			</div>
+		</div>
+		<label class="flex items-center gap-2 text-sm font-medium">
+			<input type="checkbox" bind:checked={formData.active} />
+			<span>{t('suppliers.active')}</span>
+		</label>
+	</Modal>
 {/if}
 {/key}

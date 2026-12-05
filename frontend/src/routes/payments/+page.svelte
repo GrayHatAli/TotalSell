@@ -3,6 +3,7 @@
 	import { listPayments, createPayment } from '$lib/api/payments';
 	import { listBankAccounts } from '$lib/api/bankAccounts';
 	import { t, locale } from '$lib/i18n';
+	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 
 	let payments: { items: any[]; total: number; page: number; page_size: number } = { items: [], total: 0, page: 1, page_size: 20 };
 	let accounts: any[] = [];
@@ -54,9 +55,7 @@
 	</div>
 
 	{#if error}
-		<div class="p-3 bg-error-100 dark:bg-error-900/30 border border-error-300 dark:border-error-700 text-error-700 dark:text-error-300 rounded-lg text-sm">
-			{error}
-		</div>
+		<ErrorBanner message={error} />
 	{/if}
 
 	{#if loading}

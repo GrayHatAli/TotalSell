@@ -3,6 +3,9 @@
 	import { t, locale } from '$lib/i18n';
 	import { toast } from '$lib/stores/toast';
 	import { listCustomers, createCustomer, updateCustomer, deleteCustomer, type Customer } from '$lib/api/customers';
+	import TableSkeleton from '$lib/components/TableSkeleton.svelte';
+	import TableEmptyRow from '$lib/components/TableEmptyRow.svelte';
+	import Modal from '$lib/components/Modal.svelte';
 
 	let customers: Customer[] = [];
 	let loading = false;
@@ -152,24 +155,9 @@
 			</thead>
 			<tbody>
 				{#if loading}
-					{#each Array(3) as _}
-						<tr>
-							{#each Array(7) as __}
-								<td><div class="skeleton h-5 w-full"></div></td>
-							{/each}
-						</tr>
-					{/each}
+					<TableSkeleton columns={7} />
 				{:else if customers.length === 0}
-					<tr>
-						<td colspan="7">
-							<div class="empty-state">
-								<svg class="h-10 w-10 opacity-40" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-									<path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
-								</svg>
-								<p class="text-sm font-medium">{t('common.noResults')}</p>
-							</div>
-						</td>
-					</tr>
+					<TableEmptyRow columns={7} icon />
 				{:else}
 					{#each customers as customer}
 						<tr>
@@ -202,50 +190,41 @@
 </div>
 
 {#if showModal}
-	<div class="modal-overlay">
-		<div class="modal-panel max-w-md p-6" role="dialog" aria-modal="true">
-			<h2 class="text-lg font-bold">
-				{editingCustomer ? t('customers.edit') : t('customers.add')}
-			</h2>
-			<div class="mt-4 space-y-4">
-				<div>
-					<label class="mb-1 block text-sm font-medium" for="cust-name">{t('customers.name')} *</label>
-					<input id="cust-name" type="text" class="input" bind:value={formData.name} required />
-				</div>
-				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="cust-phone">{t('customers.phone')}</label>
-						<input id="cust-phone" type="text" class="input" bind:value={formData.phone} />
-					</div>
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="cust-email">{t('customers.email')}</label>
-						<input id="cust-email" type="email" class="input" bind:value={formData.email} />
-					</div>
-				</div>
-				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="cust-group">{t('customers.group')}</label>
-						<input id="cust-group" type="text" class="input" bind:value={formData.customer_group} />
-					</div>
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="cust-credit">{t('customers.creditLimit')}</label>
-						<input id="cust-credit" type="number" class="input" bind:value={formData.credit_limit} step="0.01" min="0" />
-					</div>
-				</div>
-				<label class="flex items-center gap-2 text-sm font-medium">
-					<input type="checkbox" bind:checked={formData.active} />
-					<span>{t('customers.active')}</span>
-				</label>
+	<Modal
+		title={editingCustomer ? t('customers.edit') : t('customers.add')}
+		size="max-w-md"
+		onCancel={closeModal}
+		onConfirm={handleSubmit}
+		busy={saving}
+	>
+		<div>
+			<label class="mb-1 block text-sm font-medium" for="cust-name">{t('customers.name')} *</label>
+			<input id="cust-name" type="text" class="input" bind:value={formData.name} required />
+		</div>
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="cust-phone">{t('customers.phone')}</label>
+				<input id="cust-phone" type="text" class="input" bind:value={formData.phone} />
 			</div>
-			<div class="mt-6 flex justify-end gap-2">
-				<button class="btn" on:click={closeModal} disabled={saving}>
-					{t('common.cancel')}
-				</button>
-				<button class="btn btn-primary" on:click={handleSubmit} disabled={saving}>
-					{saving ? t('common.saving') : t('common.save')}
-				</button>
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="cust-email">{t('customers.email')}</label>
+				<input id="cust-email" type="email" class="input" bind:value={formData.email} />
 			</div>
 		</div>
-	</div>
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="cust-group">{t('customers.group')}</label>
+				<input id="cust-group" type="text" class="input" bind:value={formData.customer_group} />
+			</div>
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="cust-credit">{t('customers.creditLimit')}</label>
+				<input id="cust-credit" type="number" class="input" bind:value={formData.credit_limit} step="0.01" min="0" />
+			</div>
+		</div>
+		<label class="flex items-center gap-2 text-sm font-medium">
+			<input type="checkbox" bind:checked={formData.active} />
+			<span>{t('customers.active')}</span>
+		</label>
+	</Modal>
 {/if}
 {/key}

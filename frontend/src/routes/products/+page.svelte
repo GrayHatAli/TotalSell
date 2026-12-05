@@ -13,6 +13,10 @@
 	import { listTags, type Tag } from '$lib/api/tags';
 	import BarcodeScanner from '$lib/components/BarcodeScanner.svelte';
 	import { onlineBarcodeLookup } from '$lib/api/barcode';
+	import TableSkeleton from '$lib/components/TableSkeleton.svelte';
+	import TableEmptyRow from '$lib/components/TableEmptyRow.svelte';
+	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
+	import Modal from '$lib/components/Modal.svelte';
 
 	let products: Product[] = [];
 	let categories: Category[] = [];
@@ -318,15 +322,9 @@
 			</thead>
 			<tbody>
 				{#if loading}
-					{#each Array(3) as _}
-						<tr>
-							{#each Array(9) as __}
-								<td><div class="skeleton h-5 w-full"></div></td>
-							{/each}
-						</tr>
-					{/each}
+					<TableSkeleton columns={9} />
 				{:else if products.length === 0}
-					<tr><td colspan="9"><div class="empty-state"><p class="text-sm font-medium">{t('common.noResults')}</p></div></td></tr>
+					<TableEmptyRow columns={9} />
 				{:else}
 					{#each products as product}
 						<tr>
@@ -367,115 +365,110 @@
 </div>
 
 {#if showModal}
-	<div class="modal-overlay">
-		<div class="modal-panel max-w-lg p-6" role="dialog" aria-modal="true">
-			<h2 class="text-lg font-bold">{editingProduct ? t('products.edit') : t('products.add')}</h2>
-			<div class="mt-4 space-y-4">
-				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="prod-name">{t('products.name')} *</label>
-						<input id="prod-name" type="text" class="input" bind:value={formData.name} required />
-					</div>
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="prod-brand">{t('products.brand')}</label>
-						<input id="prod-brand" type="text" class="input" bind:value={formData.brand} placeholder={t('products.brandPlaceholder')} />
-					</div>
-				</div>
-				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="prod-sku">
-							{t('products.sku')} <span class="text-xs font-normal text-surface-500">({t('products.skuHint')})</span>
-						</label>
-						<input id="prod-sku" type="text" class="input" bind:value={formData.sku} placeholder={t('products.skuPlaceholder')} />
-					</div>
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="prod-unit">{t('products.unit')}</label>
-						<input id="prod-unit" type="text" class="input" bind:value={formData.unit} />
-					</div>
-				</div>
-				<div>
-					<label class="mb-1 block text-sm font-medium" for="prod-barcode">{t('products.barcode')}</label>
-					<div class="flex gap-2">
-						<input id="prod-barcode" type="text" class="input flex-1" bind:value={formData.barcode} />
-						<button class="btn btn-sm" type="button" on:click={openScanner} title={t('products.scanBarcode')}>
-							<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v3M3 18v3M7 3h2M17 3h2M21 3v3M21 18v3M7 21h2M17 21h2M3 12h18M5 7v10M8 7v10M11 7v10M14 7v10M17 7v10M20 7v10" /></svg>
-							{t('products.scanBarcode')}
-						</button>
-					</div>
-				</div>
-				{#if scanNote}
-					<div
-						class="p-2 rounded text-sm border {scanNoteClass()}"
-					>
-						{scanNote}
-					</div>
-				{/if}
-				<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="prod-price">{t('products.price')}</label>
-						<input id="prod-price" type="number" class="input" bind:value={formData.sale_price} step="0.01" min="0" />
-					</div>
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="prod-cost">{t('products.cost')}</label>
-						<input id="prod-cost" type="number" class="input" bind:value={formData.cost_price} step="0.01" min="0" />
-					</div>
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="prod-minstock">{t('products.minStock')}</label>
-						<input id="prod-minstock" type="number" class="input" bind:value={formData.min_stock} step="0.01" min="0" />
-					</div>
-				</div>
-				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-					<div>
-						<label class="mb-1 block text-sm font-medium" for="prod-cat">{t('products.category')}</label>
-						<select id="prod-cat" class="select" bind:value={formData.category_id}>
-							<option value="">{t('categories.none')}</option>
-							{#each categories as cat}
-								<option value={cat.id}>{cat.name}</option>
-							{/each}
-						</select>
-					</div>
-					<div>
-						<span class="mb-1 block text-sm font-medium">{t('products.tags')}</span>
-						<div class="flex max-h-28 flex-wrap gap-2 overflow-y-auto rounded-xl border p-2" style="border-color: var(--app-border);">
-							{#each tags as tag}
-								<label class="flex items-center gap-1.5 text-xs font-medium">
-									<input type="checkbox" bind:group={formData.selectedTagIds} value={tag.id} />
-									{tag.name}
-								</label>
-							{/each}
-						</div>
-						{#if suggestedTags.length > 0}
-							<div class="mt-2">
-								<span class="mb-1 block text-xs font-medium text-muted">{t('products.suggestedTags')}</span>
-								<div class="flex flex-wrap gap-2">
-									{#each suggestedTags as tag (tag.id)}
-										<button
-											type="button"
-											class="badge variant-soft-secondary cursor-pointer"
-											title={t('products.addSuggestedTag')}
-											on:click={() => addSuggestedTag(tag.id)}
-										>
-											+ {tag.name}
-										</button>
-									{/each}
-								</div>
-							</div>
-						{/if}
-					</div>
-				</div>
-				<label class="flex items-center gap-2 text-sm font-medium">
-					<input type="checkbox" bind:checked={formData.active} />
-					<span>{t('products.active')}</span>
-				</label>
+	<Modal
+		title={editingProduct ? t('products.edit') : t('products.add')}
+		size="max-w-lg"
+		onCancel={closeModal}
+		onConfirm={handleSubmit}
+		busy={saving}
+	>
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="prod-name">{t('products.name')} *</label>
+				<input id="prod-name" type="text" class="input" bind:value={formData.name} required />
 			</div>
-			<div class="mt-6 flex justify-end gap-2">
-				<button class="btn" on:click={closeModal} disabled={saving}>{t('common.cancel')}</button>
-				<button class="btn btn-primary" on:click={handleSubmit} disabled={saving}>
-					{saving ? t('common.saving') : t('common.save')}
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="prod-brand">{t('products.brand')}</label>
+				<input id="prod-brand" type="text" class="input" bind:value={formData.brand} placeholder={t('products.brandPlaceholder')} />
+			</div>
+		</div>
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="prod-sku">
+					{t('products.sku')} <span class="text-xs font-normal text-surface-500">({t('products.skuHint')})</span>
+				</label>
+				<input id="prod-sku" type="text" class="input" bind:value={formData.sku} placeholder={t('products.skuPlaceholder')} />
+			</div>
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="prod-unit">{t('products.unit')}</label>
+				<input id="prod-unit" type="text" class="input" bind:value={formData.unit} />
+			</div>
+		</div>
+		<div>
+			<label class="mb-1 block text-sm font-medium" for="prod-barcode">{t('products.barcode')}</label>
+			<div class="flex gap-2">
+				<input id="prod-barcode" type="text" class="input flex-1" bind:value={formData.barcode} />
+				<button class="btn btn-sm" type="button" on:click={openScanner} title={t('products.scanBarcode')}>
+					<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v3M3 18v3M7 3h2M17 3h2M21 3v3M21 18v3M7 21h2M17 21h2M3 12h18M5 7v10M8 7v10M11 7v10M14 7v10M17 7v10M20 7v10" /></svg>
+					{t('products.scanBarcode')}
 				</button>
 			</div>
 		</div>
-	</div>
+		{#if scanNote}
+			<div
+				class="p-2 rounded text-sm border {scanNoteClass()}"
+			>
+				{scanNote}
+			</div>
+		{/if}
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="prod-price">{t('products.price')}</label>
+				<input id="prod-price" type="number" class="input" bind:value={formData.sale_price} step="0.01" min="0" />
+			</div>
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="prod-cost">{t('products.cost')}</label>
+				<input id="prod-cost" type="number" class="input" bind:value={formData.cost_price} step="0.01" min="0" />
+			</div>
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="prod-minstock">{t('products.minStock')}</label>
+				<input id="prod-minstock" type="number" class="input" bind:value={formData.min_stock} step="0.01" min="0" />
+			</div>
+		</div>
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+			<div>
+				<label class="mb-1 block text-sm font-medium" for="prod-cat">{t('products.category')}</label>
+				<select id="prod-cat" class="select" bind:value={formData.category_id}>
+					<option value="">{t('categories.none')}</option>
+					{#each categories as cat}
+						<option value={cat.id}>{cat.name}</option>
+					{/each}
+				</select>
+			</div>
+			<div>
+				<span class="mb-1 block text-sm font-medium">{t('products.tags')}</span>
+				<div class="flex max-h-28 flex-wrap gap-2 overflow-y-auto rounded-xl border p-2" style="border-color: var(--app-border);">
+					{#each tags as tag}
+						<label class="flex items-center gap-1.5 text-xs font-medium">
+							<input type="checkbox" bind:group={formData.selectedTagIds} value={tag.id} />
+							{tag.name}
+						</label>
+					{/each}
+				</div>
+				{#if suggestedTags.length > 0}
+					<div class="mt-2">
+						<span class="mb-1 block text-xs font-medium text-muted">{t('products.suggestedTags')}</span>
+						<div class="flex flex-wrap gap-2">
+							{#each suggestedTags as tag (tag.id)}
+								<button
+									type="button"
+									class="badge variant-soft-secondary cursor-pointer"
+									title={t('products.addSuggestedTag')}
+									on:click={() => addSuggestedTag(tag.id)}
+								>
+									+ {tag.name}
+								</button>
+							{/each}
+						</div>
+					</div>
+				{/if}
+			</div>
+		</div>
+		<label class="flex items-center gap-2 text-sm font-medium">
+			<input type="checkbox" bind:checked={formData.active} />
+			<span>{t('products.active')}</span>
+		</label>
+	</Modal>
 {/if}
 
 {#if scannerOpen}
@@ -483,9 +476,7 @@
 		<div class="card p-4 w-full max-w-md space-y-3">
 			<h3 class="text-lg font-semibold">{t('products.scanTitle')}</h3>
 			{#if scanError}
-				<div class="p-2 bg-error-100 dark:bg-error-900/30 border border-error-300 dark:border-error-700 text-error-700 dark:text-error-300 rounded text-sm">
-					{scanError}
-				</div>
+				<ErrorBanner message={scanError} compact />
 			{/if}
 			<BarcodeScanner on:scanned={(e) => handleScan(e.detail)}></BarcodeScanner>
 			<div class="flex justify-end">

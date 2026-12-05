@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { listJournalEntries } from '$lib/api/journalEntries';
 	import { t, locale } from '$lib/i18n';
+	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 
 	let entries: any[] = [];
 	let loading = true;
@@ -24,9 +25,7 @@
 	<h1 class="text-2xl font-bold">{t('nav.accounting')}</h1>
 
 	{#if error}
-		<div class="p-3 bg-error-100 dark:bg-error-900/30 border border-error-300 dark:border-error-700 text-error-700 dark:text-error-300 rounded-lg text-sm">
-			{error}
-		</div>
+		<ErrorBanner message={error} />
 	{/if}
 
 	{#if loading}

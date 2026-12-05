@@ -3,6 +3,7 @@
 	import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser';
 	import { createEventDispatcher } from 'svelte';
 	import { t } from '$lib/i18n';
+	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 
 	const dispatch = createEventDispatcher();
 
@@ -79,9 +80,7 @@
 
 <div class="space-y-2">
 	{#if error}
-		<div class="p-2 bg-error-100 dark:bg-error-900/30 border border-error-300 dark:border-error-700 text-error-700 dark:text-error-300 rounded text-sm">
-			{error}
-		</div>
+		<ErrorBanner message={error} compact />
 	{/if}
 	<video bind:this={videoEl} class="w-full rounded border" style="max-height: 240px;">
 		<track kind="captions" />
