@@ -328,5 +328,13 @@
 	"invoice.notFound": "Invoice not found",
 	"invoice.stockEffects": "Stock effects",
 	"invoice.lineTotal": "Line total",
-	"invoice.rate": "Rate"
+	"invoice.rate": "Rate",
+	"invoice.qtyInvalid": "Quantity must be at least 1",
+	"invoice.productRequired": "Select a product",
+	"invoice.priceInvalid": "Price cannot be negative",
+	"invoice.percentInvalid": "Discount and tax must be between 0 and 100",
+	"invoice.inStock": "In stock: {qty}",
+	"invoice.insufficientStock": "Only {qty} in stock",
+	"invoice.fixErrors": "Fix the highlighted lines before saving",
+	"purchases.supplierRequired": "Select a supplier"
 }
