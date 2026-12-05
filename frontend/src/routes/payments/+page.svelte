@@ -41,7 +41,7 @@
 			showModal = false;
 			payments = await listPayments({ page: 1, page_size: 50 });
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Failed to create';
+			error = e instanceof Error ? e.message : t('payments.createFailed');
 		}
 	}
 </script>
@@ -49,7 +49,7 @@
 {#key $locale}
 <div class="max-w-5xl mx-auto space-y-6">
 	<div class="flex items-center justify-between">
-		<h1 class="text-2xl font-bold">{t('nav.payments') || 'Payments'}</h1>
+		<h1 class="text-2xl font-bold">{t('nav.payments')}</h1>
 		<button class="btn btn-primary" on:click={() => (showModal = true)}>{t('common.add')}</button>
 	</div>
 
@@ -67,12 +67,12 @@
 				<thead>
 					<tr>
 						<th>#</th>
-						<th>Ref Type</th>
-						<th>Ref ID</th>
-						<th>Amount</th>
-						<th>Method</th>
-						<th>Account</th>
-						<th>Date</th>
+						<th>{t('payments.refType')}</th>
+						<th>{t('payments.refId')}</th>
+						<th>{t('payments.amount')}</th>
+						<th>{t('payments.method')}</th>
+						<th>{t('payments.account')}</th>
+						<th>{t('payments.date')}</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -96,46 +96,46 @@
 {#if showModal}
 	<div class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
 		<div class="card p-6 w-full max-w-lg space-y-4">
-			<h2 class="text-xl font-semibold">Record Payment</h2>
+			<h2 class="text-xl font-semibold">{t('payments.add')}</h2>
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 				<label class="space-y-1">
-					<span class="text-sm font-medium">Reference Type</span>
+					<span class="text-sm font-medium">{t('payments.refType')}</span>
 					<select class="select w-full" bind:value={form.reference_type}>
-						<option value="SALE">Sale</option>
-						<option value="PURCHASE">Purchase</option>
+						<option value="SALE">{t('payments.sale')}</option>
+						<option value="PURCHASE">{t('payments.purchase')}</option>
 					</select>
 				</label>
 				<label class="space-y-1">
-					<span class="text-sm font-medium">Reference ID</span>
+					<span class="text-sm font-medium">{t('payments.refId')}</span>
 					<input class="input w-full" type="number" bind:value={form.reference_id} min="1" />
 				</label>
 				<label class="space-y-1">
-					<span class="text-sm font-medium">Amount</span>
+					<span class="text-sm font-medium">{t('payments.amount')}</span>
 					<input class="input w-full" type="number" bind:value={form.amount} min="0" step="1000" />
 				</label>
 				<label class="space-y-1">
-					<span class="text-sm font-medium">Method</span>
+					<span class="text-sm font-medium">{t('payments.method')}</span>
 					<select class="select w-full" bind:value={form.method}>
-						<option value="cash">Cash</option>
-						<option value="bank">Bank</option>
+						<option value="cash">{t('payments.cash')}</option>
+						<option value="bank">{t('payments.bank')}</option>
 					</select>
 				</label>
 				<label class="space-y-1">
-					<span class="text-sm font-medium">Bank Account</span>
+					<span class="text-sm font-medium">{t('payments.bankAccount')}</span>
 					<select class="select w-full" bind:value={form.bank_account_id}>
-						<option value={undefined}>None</option>
+						<option value={undefined}>{t('payments.none')}</option>
 						{#each accounts as a}
 							<option value={a.id}>{a.name}</option>
 						{/each}
 					</select>
 				</label>
 				<label class="space-y-1">
-					<span class="text-sm font-medium">Date</span>
+					<span class="text-sm font-medium">{t('payments.date')}</span>
 					<input class="input w-full" type="date" bind:value={form.date} required />
 				</label>
 			</div>
 			<label class="space-y-1">
-				<span class="text-sm font-medium">Note</span>
+				<span class="text-sm font-medium">{t('payments.note')}</span>
 				<textarea class="textarea w-full" bind:value={form.note}></textarea>
 			</label>
 			<div class="flex justify-end gap-2">
