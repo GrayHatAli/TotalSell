@@ -99,6 +99,56 @@ export const prerender = true;
 This produces plain static assets (no Vercel Functions, no cold starts), while the
 backend stays on a container host.
 
+## Backup, restore and migration rollback
+
+Backups are written to `backend/backups/` (git-ignored, bind-mounted into the
+backend container). PostgreSQL dumps use `pg_dump --format=custom`, with
+`postgresql-client-16` installed in the backend image so the client matches the
+`postgres:16` server — a newer client writes `SET transaction_timeout`, which
+the server rejects on restore. Bump the Dockerfile's `PG_MAJOR` with the compose
+image. SQLite uses the stdlib online backup API. The default name is
+`totalsell-<UTC timestamp>`.
+
+```bash
+# Compose PostgreSQL (runs inside the backend container, which can reach `db`)
+scripts/backup.sh
+scripts/backup.sh --output /app/backups/before-release.dump
+scripts/restore.sh totalsell-20261205-193000.dump --force
+
+# Local SQLite dev database (backend/.env)
+scripts/backup.sh --local
+scripts/restore.sh --local totalsell-20261205-193000.sqlite3 --force
+```
+
+Restore replaces the live database and refuses to run without `--force`. Stop the
+API first so no request writes while tables are dropped and recreated:
+
+```bash
+docker compose stop backend
+scripts/restore.sh totalsell-20261205-193000.dump --force
+docker compose start backend
+```
+
+Prove a backup is restorable before relying on it — restore into a scratch
+database and compare row counts:
+
+```bash
+docker compose exec -T db createdb -U totalsell totalsell_restore
+docker compose exec -T -e \
+  DATABASE_URL=postgresql+psycopg://totalsell:totalsell@db:5432/totalsell_restore \
+  backend python -m app.backup restore totalsell-20261205-193000.dump --force
+docker compose exec -T db psql -U totalsell -d totalsell -tAc 'select count(*) from sale_invoices'
+docker compose exec -T db psql -U totalsell -d totalsell_restore -tAc 'select count(*) from sale_invoices'
+docker compose exec -T db dropdb -U totalsell totalsell_restore
+```
+
+Migration rollback: `alembic upgrade head` runs on every container start, so a
+bad deploy is rolled back by restoring the pre-deploy dump. A single reversible
+revision can also be undone with
+`docker compose exec -T backend alembic downgrade -1`. Always take a backup
+before deploying migrations. There is no automatic retention — prune old files
+from `backend/backups/` yourself.
+
 ## Checklist before switching to production
 
 - [ ] `JWT_SECRET_KEY` replaced with a long random value

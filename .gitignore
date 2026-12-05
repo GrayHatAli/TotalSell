@@ -18,6 +18,7 @@ venv/
 htmlcov/
 .coverage
 test_totalsell.db
+backups/
 
 # Node / SvelteKit
 node_modules/
