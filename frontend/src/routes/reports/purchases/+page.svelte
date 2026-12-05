@@ -33,25 +33,25 @@
 			const endpoint = `/reports/purchases/excel?from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
 			await downloadExcel(endpoint, 'purchase-report.xlsx');
 		} catch (e) {
-			exportError = e instanceof Error ? e.message : 'Export failed';
+			exportError = e instanceof Error ? e.message : t('reports.exportFailed');
 		}
 	}
 </script>
 
 {#key $locale}
 <div class="max-w-5xl mx-auto space-y-6">
-	<h1 class="text-2xl font-bold">Purchase Report</h1>
+	<h1 class="text-2xl font-bold">{t('reports.purchases')}</h1>
 	<div class="flex gap-4">
 		<label class="space-y-1">
-			<span class="text-sm font-medium">From</span>
+			<span class="text-sm font-medium">{t('reports.from')}</span>
 			<input class="input" type="date" bind:value={fromDate} />
 		</label>
 		<label class="space-y-1">
-			<span class="text-sm font-medium">To</span>
+			<span class="text-sm font-medium">{t('reports.to')}</span>
 			<input class="input" type="date" bind:value={toDate} />
 		</label>
-		<button class="btn btn-primary mt-5" on:click={load}>Run</button>
-		<button class="btn btn-primary mt-5" on:click={exportExcel}>Export Excel</button>
+		<button class="btn btn-primary mt-5" on:click={load}>{t('reports.run')}</button>
+		<button class="btn btn-primary mt-5" on:click={exportExcel}>{t('reports.exportExcel')}</button>
 	</div>
 
 	{#if exportError}
@@ -63,19 +63,19 @@
 	{:else if data}
 		<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 			<div class="card p-4">
-				<h3 class="font-semibold mb-2">Total Purchases</h3>
+				<h3 class="font-semibold mb-2">{t('reports.totalPurchases')}</h3>
 				<p class="text-xl font-mono">{Number(data.total_purchases).toLocaleString()}</p>
 			</div>
 			<div class="card p-4">
-				<h3 class="font-semibold mb-2">Invoices</h3>
+				<h3 class="font-semibold mb-2">{t('reports.invoices')}</h3>
 				<p class="text-xl font-mono">{data.invoice_count}</p>
 			</div>
 		</div>
 
 		<div class="card overflow-x-auto mt-6">
-			<h3 class="font-semibold mb-4">By Supplier</h3>
+			<h3 class="font-semibold mb-4">{t('reports.bySupplier')}</h3>
 			<table class="table">
-				<thead><tr><th>Supplier</th><th>Total</th><th>Count</th></tr></thead>
+				<thead><tr><th>{t('purchases.supplier')}</th><th>{t('reports.total')}</th><th>{t('reports.count')}</th></tr></thead>
 				<tbody>
 					{#each data.by_supplier as row}
 						<tr><td>{row.name}</td><td>{Number(row.total).toLocaleString()}</td><td>{row.count}</td></tr>

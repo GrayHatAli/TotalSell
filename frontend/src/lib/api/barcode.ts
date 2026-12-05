@@ -1,4 +1,5 @@
 import { apiRequest } from './client';
+import { t } from '$lib/i18n';
 
 export interface BarcodeLookupResult {
 	id: number;
@@ -29,7 +30,7 @@ export interface OnlineBarcodeLookupResult {
 export async function barcodeLookup(code: string): Promise<BarcodeLookupResult> {
 	const qs = `?code=${encodeURIComponent(code)}`;
 	const body = await apiRequest<any>(`/products/barcode-lookup${qs}`);
-	if (!body?.data) throw new Error('Product not found');
+	if (!body?.data) throw new Error(t('barcode.notFound'));
 	return body.data;
 }
 

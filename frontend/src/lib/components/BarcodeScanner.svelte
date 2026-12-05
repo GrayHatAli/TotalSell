@@ -49,11 +49,11 @@
 			scanning = true;
 		} catch (e) {
 			if (e instanceof DOMException && e.name === 'NotAllowedError') {
-				error = "Camera permission was denied. Please allow camera access in your browser and macOS privacy settings, then try again.";
+				error = t('barcode.permissionDenied');
 			} else if (e instanceof DOMException && e.name === 'NotFoundError') {
-				error = 'No camera found — use manual entry instead.';
+				error = t('barcode.noCamera');
 			} else {
-				error = e instanceof Error ? e.message : 'Could not start the camera.';
+				error = e instanceof Error ? e.message : t('barcode.startFailed');
 			}
 		} finally {
 			starting = false;
@@ -92,7 +92,7 @@
 			{t('barcode.start')}
 		</button>
 		<button class="btn btn-sm variant-soft-error" on:click={stopScanning} disabled={!scanning}>
-			Cancel
+			{t('common.cancel')}
 		</button>
 	</div>
 </div>

@@ -15,9 +15,9 @@
 
 {#key $locale}
 <div class="max-w-5xl mx-auto space-y-6">
-	<h1 class="text-2xl font-bold">Trial Balance</h1>
+	<h1 class="text-2xl font-bold">{t('reports.trialBalance')}</h1>
 	<label class="space-y-1">
-		<span class="text-sm font-medium">As of date</span>
+		<span class="text-sm font-medium">{t('reports.asOfDate')}</span>
 		<input class="input" type="date" bind:value={date} on:change={() => { loading = true; getTrialBalance(date || undefined).then(r => { rows = r; loading = false; }); }} />
 	</label>
 
@@ -28,11 +28,11 @@
 			<table class="table">
 				<thead>
 					<tr>
-						<th>Code</th>
-						<th>Name</th>
-						<th>Debit</th>
-						<th>Credit</th>
-						<th>Balance</th>
+						<th>{t('reports.code')}</th>
+						<th>{t('reports.name')}</th>
+						<th>{t('accounting.debit')}</th>
+						<th>{t('accounting.credit')}</th>
+						<th>{t('reports.balance')}</th>
 					</tr>
 				</thead>
 				<tbody>

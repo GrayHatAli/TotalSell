@@ -29,17 +29,17 @@
 
 {#key $locale}
 <div class="max-w-5xl mx-auto space-y-6">
-	<h1 class="text-2xl font-bold">Profit & Loss</h1>
+	<h1 class="text-2xl font-bold">{t('reports.profitLoss')}</h1>
 	<div class="flex gap-4">
 		<label class="space-y-1">
-			<span class="text-sm font-medium">From</span>
+			<span class="text-sm font-medium">{t('reports.from')}</span>
 			<input class="input" type="date" bind:value={fromDate} />
 		</label>
 		<label class="space-y-1">
-			<span class="text-sm font-medium">To</span>
+			<span class="text-sm font-medium">{t('reports.to')}</span>
 			<input class="input" type="date" bind:value={toDate} />
 		</label>
-		<button class="btn btn-primary mt-5" on:click={load}>Run</button>
+		<button class="btn btn-primary mt-5" on:click={load}>{t('reports.run')}</button>
 	</div>
 
 	{#if loading}
@@ -47,15 +47,15 @@
 	{:else if result}
 		<div class="card p-6 space-y-4">
 			<div class="flex justify-between">
-				<span>Total Revenue</span>
+				<span>{t('reports.totalRevenue')}</span>
 				<span class="font-mono">{Number(result.total_revenue).toLocaleString()}</span>
 			</div>
 			<div class="flex justify-between">
-				<span>Total Expenses</span>
+				<span>{t('reports.totalExpenses')}</span>
 				<span class="font-mono">{Number(result.total_expenses).toLocaleString()}</span>
 			</div>
 			<div class="flex justify-between text-lg font-bold border-t pt-2">
-				<span>Net Profit</span>
+				<span>{t('reports.netProfit')}</span>
 				<span class="font-mono">{Number(result.net_profit).toLocaleString()}</span>
 			</div>
 		</div>

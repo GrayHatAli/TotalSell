@@ -26,9 +26,9 @@
 
 {#key $locale}
 <div class="max-w-5xl mx-auto space-y-6">
-	<h1 class="text-2xl font-bold">Balance Sheet</h1>
+	<h1 class="text-2xl font-bold">{t('reports.balanceSheet')}</h1>
 	<label class="space-y-1">
-		<span class="text-sm font-medium">As of date</span>
+		<span class="text-sm font-medium">{t('reports.asOfDate')}</span>
 		<input class="input" type="date" bind:value={date} on:change={load} />
 	</label>
 
@@ -37,27 +37,27 @@
 	{:else if data}
 		<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
 			<div class="card p-4">
-				<h3 class="font-semibold mb-2">Assets</h3>
+				<h3 class="font-semibold mb-2">{t('reports.assets')}</h3>
 				<p class="text-xl font-mono">{Number(data.total_assets).toLocaleString()}</p>
 			</div>
 			<div class="card p-4">
-				<h3 class="font-semibold mb-2">Liabilities</h3>
+				<h3 class="font-semibold mb-2">{t('reports.liabilities')}</h3>
 				<p class="text-xl font-mono">{Number(data.total_liabilities).toLocaleString()}</p>
 			</div>
 			<div class="card p-4">
-				<h3 class="font-semibold mb-2">Equity</h3>
+				<h3 class="font-semibold mb-2">{t('reports.equity')}</h3>
 				<p class="text-xl font-mono">{Number(data.total_equity).toLocaleString()}</p>
 			</div>
 		</div>
 		<div class="card p-4 mt-4">
 			<div class="flex justify-between">
-				<span>Liabilities + Equity</span>
+				<span>{t('reports.liabilitiesPlusEquity')}</span>
 				<span class="font-mono">{Number(data.liabilities_plus_equity).toLocaleString()}</span>
 			</div>
 			<div class="flex justify-between mt-2">
-				<span>Balanced</span>
+				<span>{t('reports.balanced')}</span>
 				<span class={data.is_balanced ? 'text-success-700 dark:text-success-300' : 'text-error-700 dark:text-error-300'}>
-					{data.is_balanced ? 'Yes' : 'No'}
+					{data.is_balanced ? t('reports.yes') : t('reports.no')}
 				</span>
 			</div>
 		</div>
