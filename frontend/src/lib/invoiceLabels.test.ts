@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { methodLabel, statusLabel } from './invoiceLabels';
+import { methodLabel, movementLabel, statusLabel } from './invoiceLabels';
 import { setLocale } from './i18n';
 
 describe('invoice labels', () => {
@@ -10,6 +10,9 @@ describe('invoice labels', () => {
 		setLocale('en');
 		expect(statusLabel('partial')).toBe('Partial');
 		expect(methodLabel('bank')).toBe('Bank');
+		expect(movementLabel('IN')).toBe('In');
+		expect(movementLabel('ADJ')).toBe('Adjustment');
+		expect(movementLabel('MOVE')).toBe('MOVE');
 	});
 
 	it('passes unknown codes through and shows a dash for empty values', () => {

@@ -62,11 +62,37 @@ def test_inventory_movements_list(client):
         "payment_method": "cash",
         "payment_status": "paid",
     }
-    client.post("/api/v1/sale-invoices", json=sale_payload, headers=headers)
+    sale_resp = client.post("/api/v1/sale-invoices", json=sale_payload, headers=headers)
+    invoice_id = sale_resp.json()["meta"]["id"]
 
     mov_resp = client.get(f"/api/v1/inventory-movements?product_id={product_id}", headers=headers)
     assert mov_resp.status_code == 200
     assert mov_resp.json()["meta"]["total"] >= 1
+
+    # The invoice detail view needs exactly this invoice's stock effect.
+    filtered = client.get(
+        f"/api/v1/inventory-movements?reference_type=SALE_INVOICE&reference_id={invoice_id}",
+        headers=headers,
+    )
+    assert filtered.status_code == 200
+    assert filtered.json()["meta"]["total"] == 1
+    assert filtered.json()["data"][0]["movement_type"] == "OUT"
+    other = client.get(
+        f"/api/v1/inventory-movements?reference_type=SALE_INVOICE&reference_id={invoice_id + 1}",
+        headers=headers,
+    )
+    assert other.json()["meta"]["total"] == 0
+
+    # ...and the journal lines posted by that invoice.
+    ledger = client.get(
+        f"/api/v1/accounting/journal-entries?reference_type=SALE_INVOICE&reference_id={invoice_id}",
+        headers=headers,
+    )
+    assert ledger.status_code == 200
+    lines = ledger.json()["data"]
+    assert lines
+    assert all(line["reference_type"] == "SALE_INVOICE" and line["reference_id"] == invoice_id for line in lines)
+    assert sum(line["debit"] for line in lines) == sum(line["credit"] for line in lines)
 
 
 def test_cash_sale_cannot_be_paid_twice(client):
