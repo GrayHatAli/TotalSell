@@ -1,3 +1,4 @@
+import { t } from '$lib/i18n';
 import { apiRequest } from './client';
 
 export interface JournalEntry {
@@ -30,6 +31,6 @@ export async function listJournalEntries(params: Record<string, string | number 
 
 export async function createJournalEntry(payload: { date: string; description?: string; lines: JournalLine[] }): Promise<{ id: number }> {
 	const body = await apiRequest<any>('/accounting/journal-entries', { method: 'POST', body: JSON.stringify(payload) });
-	if (!body?.data) throw new Error('Failed to create journal entry');
+	if (!body?.data) throw new Error(t('common.saveFailed'));
 	return body.data;
 }

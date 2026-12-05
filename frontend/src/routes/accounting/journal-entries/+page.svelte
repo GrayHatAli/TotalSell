@@ -12,7 +12,7 @@
 			const resp = await listJournalEntries({});
 			entries = resp.items;
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Failed to load';
+			error = e instanceof Error ? e.message : t('common.loadFailed');
 		} finally {
 			loading = false;
 		}
@@ -39,10 +39,10 @@
 				<thead>
 					<tr>
 						<th>#</th>
-						<th>Date</th>
-						<th>Description</th>
-						<th>Ref Type</th>
-						<th>Ref ID</th>
+						<th>{t('accounting.date')}</th>
+						<th>{t('accounting.description')}</th>
+						<th>{t('accounting.refType')}</th>
+						<th>{t('accounting.refId')}</th>
 					</tr>
 				</thead>
 				<tbody>

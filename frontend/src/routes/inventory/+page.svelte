@@ -21,11 +21,18 @@
 	});
 
 	$: filtered = productId ? movements.filter((m) => m.product_id === Number(productId)) : movements;
+
+	function movementLabel(type: string): string {
+		if (type === 'IN') return t('inventory.typeIn');
+		if (type === 'OUT') return t('inventory.typeOut');
+		if (type === 'ADJ') return t('inventory.typeAdjustment');
+		return type;
+	}
 </script>
 
 {#key $locale}
 <div class="max-w-5xl mx-auto space-y-6">
-	<h1 class="text-2xl font-bold">{t('nav.inventory')}</h1>
+	<h1 class="text-2xl font-bold">{t('inventory.title')}</h1>
 
 	{#if error}
 		<div class="p-3 bg-error-100 dark:bg-error-900/30 border border-error-300 dark:border-error-700 text-error-700 dark:text-error-300 rounded-lg text-sm">
@@ -35,9 +42,9 @@
 
 	<div class="flex items-center gap-4">
 		<label class="space-y-1">
-			<span class="text-sm font-medium">Filter by product</span>
+			<span class="text-sm font-medium">{t('inventory.filterProduct')}</span>
 			<select class="select" bind:value={productId}>
-				<option value="">All products</option>
+				<option value="">{t('inventory.allProducts')}</option>
 				{#each Object.entries(productsMap) as [id, name]}
 					<option value={id}>{name}</option>
 				{/each}
@@ -53,13 +60,13 @@
 				<thead>
 					<tr>
 						<th>#</th>
-						<th>Product</th>
-						<th>Type</th>
-						<th>Qty</th>
-						<th>Unit Cost</th>
-						<th>Reference</th>
-						<th>Note</th>
-						<th>Date</th>
+						<th>{t('inventory.product')}</th>
+						<th>{t('inventory.type')}</th>
+						<th>{t('inventory.qty')}</th>
+						<th>{t('inventory.unitCost')}</th>
+						<th>{t('inventory.reference')}</th>
+						<th>{t('inventory.note')}</th>
+						<th>{t('inventory.date')}</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -69,7 +76,7 @@
 							<td>{productsMap[m.product_id] || m.product_id}</td>
 							<td>
 								<span class="badge {m.movement_type === 'IN' ? 'variant-filled-success' : m.movement_type === 'OUT' ? 'variant-filled-error' : 'variant-filled-warning'}">
-									{m.movement_type}
+									{movementLabel(m.movement_type)}
 								</span>
 							</td>
 							<td>{Number(m.quantity).toLocaleString()}</td>

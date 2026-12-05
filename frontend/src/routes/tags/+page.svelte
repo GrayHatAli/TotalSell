@@ -299,7 +299,7 @@
 							<p class="text-error-700 dark:text-error-300">{t('tags.importFailed')}: {importResult.failed}</p>
 							<ul class="list-disc ps-5 text-xs">
 								{#each importResult.errors as err}
-									<li>Row {err.row}: {err.reason}</li>
+									<li>{t('common.row').replace('{row}', String(err.row))}: {err.reason}</li>
 								{/each}
 							</ul>
 						{/if}

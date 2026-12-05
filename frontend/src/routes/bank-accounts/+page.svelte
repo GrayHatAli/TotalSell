@@ -21,7 +21,7 @@
 		try {
 			accounts = await listBankAccounts();
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Failed to load';
+			error = e instanceof Error ? e.message : t('common.loadFailed');
 		} finally {
 			loading = false;
 		}
@@ -49,17 +49,17 @@
 			showModal = false;
 			await load();
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Save failed';
+			error = e instanceof Error ? e.message : t('common.saveFailed');
 		}
 	}
 
 	async function handleDelete(id: number) {
-		if (!confirm('Delete this bank account?')) return;
+		if (!confirm(t('bankAccounts.confirmDelete'))) return;
 		try {
 			await deleteBankAccount(id);
 			await load();
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Delete failed';
+			error = e instanceof Error ? e.message : t('common.deleteError');
 		}
 	}
 
@@ -68,7 +68,7 @@
 {#key $locale}
 <div class="max-w-5xl mx-auto space-y-6">
 	<div class="flex items-center justify-between">
-		<h1 class="text-2xl font-bold">{t('nav.banking') || 'Bank Accounts'}</h1>
+		<h1 class="text-2xl font-bold">{t('nav.bankAccounts')}</h1>
 		<button class="btn btn-primary" on:click={openCreate}>{t('common.add')}</button>
 	</div>
 
@@ -87,12 +87,12 @@
 			<table class="table">
 				<thead>
 					<tr>
-						<th>Name</th>
-						<th>Type</th>
-						<th>Bank</th>
-						<th>Balance</th>
-						<th>Active</th>
-						<th class="text-right">Actions</th>
+						<th>{t('bankAccounts.name')}</th>
+						<th>{t('bankAccounts.type')}</th>
+						<th>{t('bankAccounts.bank')}</th>
+						<th>{t('bankAccounts.balance')}</th>
+						<th>{t('common.active')}</th>
+						<th class="text-right">{t('common.actions')}</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -103,7 +103,7 @@
 							<td>{acc.bank_name || '—'}</td>
 							<td>{Number(acc.current_balance).toLocaleString()}</td>
 							<td>
-								<span class="badge {acc.active ? 'variant-filled-success' : 'variant-filled-error'}">{acc.active ? 'Active' : 'Inactive'}</span>
+								<span class="badge {acc.active ? 'variant-filled-success' : 'variant-filled-error'}">{acc.active ? t('common.active') : t('common.inactive')}</span>
 							</td>
 							<td class="text-right space-x-2">
 								<button class="btn btn-sm variant-soft" on:click={() => openEdit(acc)}>{t('common.edit')}</button>
@@ -120,39 +120,39 @@
 {#if showModal}
 	<div class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
 		<div class="card p-6 w-full max-w-lg space-y-4">
-			<h2 class="text-xl font-semibold">{editingId ? t('common.edit') : t('common.add')} Bank Account</h2>
+			<h2 class="text-xl font-semibold">{editingId ? t('bankAccounts.editTitle') : t('bankAccounts.addTitle')}</h2>
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 				<label class="space-y-1">
-					<span class="text-sm font-medium">Name</span>
+					<span class="text-sm font-medium">{t('bankAccounts.name')}</span>
 					<input class="input w-full" bind:value={form.name} required />
 				</label>
 				<label class="space-y-1">
-					<span class="text-sm font-medium">Type</span>
+					<span class="text-sm font-medium">{t('bankAccounts.type')}</span>
 					<select class="select w-full" bind:value={form.account_type}>
-						<option value="bank">Bank</option>
-						<option value="cash">Cash</option>
-						<option value="wallet">Wallet</option>
+						<option value="bank">{t('bankAccounts.typeBank')}</option>
+						<option value="cash">{t('bankAccounts.typeCash')}</option>
+						<option value="wallet">{t('bankAccounts.typeWallet')}</option>
 					</select>
 				</label>
 				<label class="space-y-1">
-					<span class="text-sm font-medium">Bank Name</span>
+					<span class="text-sm font-medium">{t('bankAccounts.bankName')}</span>
 					<input class="input w-full" bind:value={form.bank_name} />
 				</label>
 				<label class="space-y-1">
-					<span class="text-sm font-medium">Account Number</span>
+					<span class="text-sm font-medium">{t('bankAccounts.accountNumber')}</span>
 					<input class="input w-full" bind:value={form.account_number} />
 				</label>
 				<label class="space-y-1">
-					<span class="text-sm font-medium">IBAN</span>
+					<span class="text-sm font-medium">{t('bankAccounts.iban')}</span>
 					<input class="input w-full" bind:value={form.iban} />
 				</label>
 				<label class="space-y-1">
-					<span class="text-sm font-medium">Opening Balance</span>
+					<span class="text-sm font-medium">{t('bankAccounts.openingBalance')}</span>
 					<input class="input w-full" type="number" bind:value={form.opening_balance} />
 				</label>
 			</div>
 			<label class="space-y-1">
-				<span class="text-sm font-medium">Notes</span>
+				<span class="text-sm font-medium">{t('bankAccounts.notes')}</span>
 				<textarea class="textarea w-full" bind:value={form.notes}></textarea>
 			</label>
 			<div class="flex justify-end gap-2">

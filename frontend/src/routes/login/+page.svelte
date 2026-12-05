@@ -21,7 +21,7 @@
 	async function handleSubmit() {
 		error = '';
 		if (!email || !password) {
-			error = 'Please enter email and password';
+			error = t('auth.credentialsRequired');
 			return;
 		}
 

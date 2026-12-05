@@ -2,6 +2,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { createEventDispatcher } from 'svelte';
 	import type { Toast as ToastItem } from '$lib/stores/toast';
+	import { t } from '$lib/i18n';
 
 	export let id: string;
 	export let message: string;
@@ -63,7 +64,7 @@
 		<div class="flex-shrink-0 flex items-start">
 			<button
 				type="button"
-				aria-label="Dismiss notification"
+				aria-label={t('common.dismissNotification')}
 				on:click={() => dispatch('close', { id })}
 				class="rounded-md p-1.5 hover:bg-gray-200 dark:hover:bg-gray-600"
 			>

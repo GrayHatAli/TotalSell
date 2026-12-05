@@ -210,7 +210,7 @@
 						? 'Open Food Facts'
 						: p.source === 'barcodenest'
 							? 'BarcodeNest'
-							: (res.source || p.source || 'online');
+							: (res.source || p.source || t('products.sourceOnline'));
 				scanNote = t('products.lookupFound').replace('{source}', sourceLabel);
 				scanNoteType = 'success';
 				if (p.name && !formData.name.trim()) formData.name = p.name;

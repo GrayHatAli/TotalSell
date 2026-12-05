@@ -74,7 +74,7 @@
 	<div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
 		<section class="card overflow-hidden p-6 sm:p-8">
 			<div class="max-w-3xl">
-				<p class="text-sm font-black uppercase text-muted">{$currentUser?.email ? `Signed in as ${$currentUser.email}` : 'Owner workspace'}</p>
+				<p class="text-sm font-black uppercase text-muted">{$currentUser?.email ? t('dashboard.signedInAs').replace('{email}', $currentUser.email) : t('dashboard.ownerWorkspace')}</p>
 				<h1 class="mt-3 text-3xl font-black tracking-tight sm:text-4xl">{t('dashboard.welcome')}</h1>
 				<p class="mt-3 max-w-2xl text-base leading-7 text-muted">
 					{t('dashboard.description')}
