@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -9,11 +10,12 @@ from app.models.customer import Customer
 from app.models.payment import Payment
 from app.models.sale import SaleInvoice
 from app.services.reports import _d
-from app.schemas.common import ok
+from app.schemas.common import fail, ok
 from app.schemas.customer import CustomerCreate, CustomerResponse, CustomerUpdate
 from app.schemas.payment import PaymentResponse
 from app.schemas.sale import SaleInvoiceResponse
 from app.services.auth import get_current_user
+from app.services.excel import XLSX_MEDIA_TYPE, build_template, parse_active, parse_decimal, read_spreadsheet_rows
 
 router = APIRouter(prefix="/customers", tags=["customers"])
 
@@ -51,6 +53,112 @@ def create_customer(payload: CustomerCreate, db: Session = Depends(get_db), _use
     db.commit()
     db.refresh(customer)
     return ok(CustomerResponse.model_validate(customer).model_dump(mode="json"), meta={"id": customer.id})
+
+
+@router.get("/import-template")
+def customer_import_template(_user=Depends(get_current_user)):
+    rows = [
+        ["name", "phone", "email", "national_id", "customer_group", "credit_limit", "address", "notes", "active"],
+        ["Example customer", "+1 555 0100", "customer@example.com", "", "retail", 1000, "1 Main St", "", "yes"],
+    ]
+    return Response(
+        content=build_template(rows),
+        media_type=XLSX_MEDIA_TYPE,
+        headers={"Content-Disposition": 'attachment; filename="customers-template.xlsx"'},
+    )
+
+
+@router.post("/import")
+def import_customers(file: UploadFile = File(...), dry_run: bool = Query(default=False), db: Session = Depends(get_db), _user=Depends(get_current_user)):
+    """Import customers from an Excel file (see /customers/import-template).
+
+    The whole file is validated before anything is written: any invalid row
+    rejects the import with per-row errors and writes nothing. Rows whose
+    phone (or email, when there is no phone) already belongs to an active
+    customer are reported as skipped. ``dry_run=true`` validates and counts
+    without writing.
+    """
+    rows = read_spreadsheet_rows(file)
+    header = [str(c or "").strip().lower() if c is not None else "" for c in rows[0]]
+    columns: dict[str, int] = {}
+    for key, names in {
+        "name": ("name", "نام"),
+        "phone": ("phone", "تلفن"),
+        "email": ("email", "ایمیل"),
+        "national_id": ("national_id", "national code"),
+        "customer_group": ("customer_group", "group"),
+        "credit_limit": ("credit_limit", "credit"),
+        "address": ("address", "آدرس"),
+        "notes": ("notes", "توضیحات"),
+        "active": ("active", "فعال"),
+    }.items():
+        for i, h in enumerate(header):
+            if h in names:
+                columns[key] = i
+                break
+    if "name" not in columns:
+        raise HTTPException(status_code=400, detail='Missing required column "name"')
+
+    def cell(row: tuple, key: str) -> str | None:
+        i = columns.get(key)
+        if i is None or row[i] is None:
+            return None
+        return str(row[i]).strip() or None
+
+    created, skipped, errors = 0, 0, []
+    for row_num, row in enumerate(rows[1:], start=2):
+        name = cell(row, "name")
+        if not name:
+            errors.append({"row": row_num, "reason": "name is required"})
+            continue
+        phone = cell(row, "phone")
+        email = cell(row, "email")
+        existing = None
+        if phone:
+            existing = db.query(Customer.id).filter(Customer.phone == phone, Customer.deleted_at.is_(None)).first()
+        elif email:
+            existing = db.query(Customer.id).filter(Customer.email == email, Customer.deleted_at.is_(None)).first()
+        if existing:
+            skipped += 1
+            continue
+        try:
+            credit_limit = parse_decimal(cell(row, "credit_limit"), "credit_limit")
+        except ValueError as exc:
+            errors.append({"row": row_num, "reason": str(exc)})
+            continue
+        db.add(Customer(
+            name=name,
+            phone=phone,
+            email=email,
+            national_id=cell(row, "national_id"),
+            customer_group=cell(row, "customer_group"),
+            credit_limit=credit_limit,
+            address=cell(row, "address"),
+            notes=cell(row, "notes"),
+            active=parse_active(cell(row, "active")),
+        ))
+        # Flush so duplicate checks see earlier rows in this file.
+        db.flush()
+        created += 1
+
+    if errors:
+        db.rollback()
+        return JSONResponse(
+            status_code=400,
+            content=fail(
+                code="import_rejected",
+                message=f"{len(errors)} row(s) failed validation; nothing was imported",
+                details={"errors": errors, "total_rows": len(rows) - 1},
+            ),
+        )
+    if dry_run:
+        db.rollback()
+    else:
+        db.commit()
+    return ok(
+        {"created": created, "skipped": skipped, "failed": 0},
+        meta={"total_rows": len(rows) - 1, "dry_run": dry_run},
+    )
 
 
 @router.get("/{customer_id}")

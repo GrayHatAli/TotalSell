@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
@@ -9,11 +10,12 @@ from app.models.inventory import InventoryLot, InventoryMovement
 from app.models.product import Product
 from app.models.tag import Tag
 from app.services.reports import _d
-from app.schemas.common import ok
+from app.schemas.common import fail, ok
 from app.schemas.product import ProductCreate, ProductResponse, ProductUpdate
 from app.services.auth import get_current_user
 from app.services.barcode_lookup import lookup_barcode_online
 from app.services.category_codes import next_product_sku
+from app.services.excel import XLSX_MEDIA_TYPE, build_template, parse_active, parse_decimal, read_spreadsheet_rows
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -142,6 +144,118 @@ def create_product(payload: ProductCreate, db: Session = Depends(get_db), _user=
     db.refresh(product)
     data = _to_response(product)
     return ok(data, meta={"id": product.id})
+
+
+@router.get("/import-template")
+def product_import_template(_user=Depends(get_current_user)):
+    rows = [
+        ["name", "sku", "barcode", "brand", "category", "product_type", "unit", "cost_price", "sale_price", "min_stock", "active"],
+        ["Example product", "SKU-001", "1234567890123", "Acme", "Beverages", "physical", "pcs", 10, 15, 5, "yes"],
+    ]
+    return Response(
+        content=build_template(rows),
+        media_type=XLSX_MEDIA_TYPE,
+        headers={"Content-Disposition": 'attachment; filename="products-template.xlsx"'},
+    )
+
+
+@router.post("/import")
+def import_products(file: UploadFile = File(...), dry_run: bool = Query(default=False), db: Session = Depends(get_db), _user=Depends(get_current_user)):
+    """Import products from an Excel file (see /products/import-template).
+
+    The whole file is validated before anything is written: any invalid row
+    rejects the import with per-row errors and writes nothing. Rows whose SKU
+    already exists are reported as skipped. ``dry_run=true`` validates and
+    counts without writing.
+    """
+    rows = read_spreadsheet_rows(file)
+    header = [str(c or "").strip().lower() if c is not None else "" for c in rows[0]]
+    columns: dict[str, int] = {}
+    for key, names in {
+        "name": ("name", "نام"),
+        "sku": ("sku",),
+        "barcode": ("barcode",),
+        "brand": ("brand",),
+        "category": ("category", "category_name", "دسته"),
+        "product_type": ("product_type", "type"),
+        "unit": ("unit",),
+        "cost_price": ("cost_price", "cost"),
+        "sale_price": ("sale_price", "price"),
+        "min_stock": ("min_stock",),
+        "active": ("active", "فعال"),
+    }.items():
+        for i, h in enumerate(header):
+            if h in names:
+                columns[key] = i
+                break
+    if "name" not in columns:
+        raise HTTPException(status_code=400, detail='Missing required column "name"')
+
+    def cell(row: tuple, key: str) -> str | None:
+        i = columns.get(key)
+        if i is None or row[i] is None:
+            return None
+        return str(row[i]).strip() or None
+
+    created, skipped, errors = 0, 0, []
+    for row_num, row in enumerate(rows[1:], start=2):
+        name = cell(row, "name")
+        if not name:
+            errors.append({"row": row_num, "reason": "name is required"})
+            continue
+        sku = cell(row, "sku")
+        if sku and db.query(Product.id).filter(Product.sku == sku).first():
+            skipped += 1
+            continue
+        category = None
+        category_name = cell(row, "category")
+        if category_name:
+            category = db.query(Category).filter(Category.name == category_name, Category.deleted_at.is_(None)).first()
+            if category is None:
+                errors.append({"row": row_num, "reason": f'category "{category_name}" not found'})
+                continue
+        try:
+            cost_price = parse_decimal(cell(row, "cost_price"), "cost_price")
+            sale_price = parse_decimal(cell(row, "sale_price"), "sale_price")
+            min_stock = parse_decimal(cell(row, "min_stock"), "min_stock")
+        except ValueError as exc:
+            errors.append({"row": row_num, "reason": str(exc)})
+            continue
+        db.add(Product(
+            name=name,
+            sku=sku or (next_product_sku(db, category) if category else None),
+            barcode=cell(row, "barcode"),
+            brand=cell(row, "brand"),
+            category_id=category.id if category else None,
+            product_type=cell(row, "product_type") or "physical",
+            unit=cell(row, "unit"),
+            cost_price=cost_price,
+            sale_price=sale_price,
+            min_stock=min_stock,
+            active=parse_active(cell(row, "active")),
+        ))
+        # Flush so auto-SKUs and duplicate checks see earlier rows in this file.
+        db.flush()
+        created += 1
+
+    if errors:
+        db.rollback()
+        return JSONResponse(
+            status_code=400,
+            content=fail(
+                code="import_rejected",
+                message=f"{len(errors)} row(s) failed validation; nothing was imported",
+                details={"errors": errors, "total_rows": len(rows) - 1},
+            ),
+        )
+    if dry_run:
+        db.rollback()
+    else:
+        db.commit()
+    return ok(
+        {"created": created, "skipped": skipped, "failed": 0},
+        meta={"total_rows": len(rows) - 1, "dry_run": dry_run},
+    )
 
 
 @router.get("/{product_id}")
