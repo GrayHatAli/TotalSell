@@ -66,6 +66,8 @@ LABELS: dict[str, dict[str, str]] = {
 # installed on the host (fonts-noto-core in the Docker image).
 FONT_STACK = '"Vazirmatn", "Noto Sans Arabic", "Noto Sans", Tahoma, Arial, sans-serif'
 
+# WeasyPrint 63 has no logical margin properties, so the totals block is aligned
+# with physical margins per direction instead of margin-inline-start.
 STYLE = f"""
   @page {{ size: A4; margin: 18mm; }}
   body {{ font-family: {FONT_STACK}; font-size: 11pt; color: #111; }}
@@ -75,7 +77,8 @@ STYLE = f"""
   table.items {{ width: 100%; border-collapse: collapse; margin-top: 5mm; }}
   table.items th, table.items td {{ padding: 2mm 1mm; border-bottom: 1px solid #ddd; text-align: start; }}
   table.items .num {{ text-align: end; white-space: nowrap; }}
-  table.totals {{ width: 70mm; margin-inline-start: auto; margin-top: 4mm; border-collapse: collapse; }}
+  table.totals {{ width: 70mm; margin: 4mm 0 0 auto; border-collapse: collapse; }}
+  html[dir="rtl"] table.totals {{ margin: 4mm auto 0 0; }}
   table.totals td {{ padding: 1mm 0; border: 0; }}
   table.totals .amount {{ text-align: end; white-space: nowrap; }}
   table.totals tr.grand td {{ font-weight: bold; border-top: 1px solid #333; }}
