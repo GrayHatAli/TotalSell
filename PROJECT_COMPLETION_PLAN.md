@@ -175,7 +175,7 @@ Acceptance criteria:
 
 **Priority:** P1  
 **Goal:** Make all completed backend workflows usable, accessible, localized, and safe in the browser.  
-**Status:** Partially implemented on 2026-12-04: downloads are authenticated, the check gate is green, and the build receives its API URL. Shared components and bilingual coverage were closed on 2026-12-05 (backlog item 10), as were the invoice detail views and the invoice-form UX; mobile verification and browser smoke tests remain.
+**Status:** Partially implemented on 2026-12-04: downloads are authenticated, the check gate is green, and the build receives its API URL. Shared components and bilingual coverage were closed on 2026-12-05 (backlog item 10), as were the invoice detail views, the invoice-form UX and a Playwright smoke suite that runs the core flow at desktop and 375px. Remaining: the RTL audit, barcode resilience, and complete mobile verification of the remaining pages.
 
 Tasks:
 
@@ -188,7 +188,7 @@ Tasks:
 - [x] Improve invoice forms with searchable product/customer/supplier selection, per-line validation, stock feedback, totals preview, duplicate-submit protection, and clear transaction errors. (Closed 2026-12-05: `SearchSelect.svelte` replaces the plain pickers, `invoiceForm.ts` holds the line/header rules, stock check, payload builders and single-submit lock, and create failures now show inside the open modal.)
 - [ ] Make barcode scanning resilient: permission denial, no camera, unsupported device, repeated scans, unmatched code, and manual fallback.
 - [ ] Complete mobile checks at 375px, 768px, 1024px, and desktop widths, including tables, modals, sidebar, camera view, and touch targets.
-- [ ] Add component/unit tests for API helpers and critical form calculations; add browser smoke tests for login, master data, invoice posting, payment, reports, and barcode fallback. (The unit-test half is done in backlog item 9 (`f13e992`); browser smoke tests remain.)
+- [x] Add component/unit tests for API helpers and critical form calculations; add browser smoke tests for login, master data, invoice posting, payment, reports, and barcode fallback. (Unit tests were closed in backlog item 9 (`f13e992`). The Playwright suite added 2026-12-05 runs login, customer creation, purchase-invoice posting through the searchable form, payment posting and the sales report at 1280px and 375px, asserting the posted payload and that the page does not scroll sideways; the barcode-fallback step stays blocked on the barcode-resilience task below.)
 
 Acceptance criteria:
 
