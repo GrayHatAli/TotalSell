@@ -3,6 +3,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.account import Account
@@ -54,20 +55,34 @@ def _next_number(db: Session, series: str) -> str:
     prefix = {"purchase": "INV-P", "sale": "INV-S", "sale_return": "RET-S"}[series]
     year_month = datetime.now(UTC).strftime("%Y%m")
 
-    counter = (
-        db.query(InvoiceCounter)
-        .filter(InvoiceCounter.series == series)
-        .with_for_update()
-        .first()
-    )
+    def lock_counter() -> InvoiceCounter | None:
+        return (
+            db.query(InvoiceCounter)
+            .filter(InvoiceCounter.series == series)
+            .with_for_update()
+            .first()
+        )
+
+    counter = lock_counter()
     if counter is None:
-        counter = InvoiceCounter(series=series, current_value=1)
-        db.add(counter)
-        next_value = 1
+        # First invoice for this series: concurrent workers can all miss the row
+        # and race to insert it. The savepoint lets the losers recover from the
+        # unique violation and take a lock on the winner's row instead.
+        try:
+            with db.begin_nested():
+                db.add(InvoiceCounter(series=series, current_value=1))
+                db.flush()
+            next_value = 1
+        except IntegrityError:
+            counter = lock_counter()
+            assert counter is not None, "counter row vanished after unique violation"
+            counter.current_value += 1
+            next_value = counter.current_value
+            db.flush()
     else:
         counter.current_value += 1
         next_value = counter.current_value
-    db.flush()
+        db.flush()
 
     return f"{prefix}-{year_month}-{next_value:04d}"
 
