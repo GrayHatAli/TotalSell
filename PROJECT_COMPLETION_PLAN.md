@@ -24,11 +24,10 @@ TotalSell is no longer at the Phase 0 foundation described by `README.md`. The r
 The open work is operational and product hardening rather than financial correctness. It is ranked in the [Follow-up backlog](#follow-up-backlog-ranked-2026-12-04):
 
 - Backend tests run against PostgreSQL 16 in CI as of 2026-12-05; local runs still default to SQLite for speed. That pass exposed and fixed a first-invoice counter race.
-- No backup, restore or migration-rollback procedure has been written or exercised.
 - Reports aggregate in SQL now; the balance-sheet join chains in `accounting.py` are still unreviewed (no query plan available on SQLite).
 - There is no product/customer import for onboarding, and frontend patterns and i18n coverage remain incomplete.
 
-Closed on 2026-12-04: application logging with request IDs and logged tracebacks on 500s, login throttling with a one-hour access token, `is_admin` enforced on privileged mutations with login/logout auditing, single-flight frontend refresh, a frontend Vitest runner with tested invoice totals shared by both invoice forms, and the inventory report N+1. Closed on 2026-12-05: the backend suite runs on PostgreSQL 16 in CI, and a clean `docker compose up` on PostgreSQL applies every migration and serves invoice PDFs in both locales. See the [Follow-up backlog](#follow-up-backlog-ranked-2026-12-04) for what each change covers.
+Closed on 2026-12-04: application logging with request IDs and logged tracebacks on 500s, login throttling with a one-hour access token, `is_admin` enforced on privileged mutations with login/logout auditing, single-flight frontend refresh, a frontend Vitest runner with tested invoice totals shared by both invoice forms, and the inventory report N+1. Closed on 2026-12-05: the backend suite runs on PostgreSQL 16 in CI, a clean `docker compose up` on PostgreSQL applies every migration and serves invoice PDFs in both locales, and the database can be backed up and restored against both PostgreSQL and SQLite with a tested round-trip. See the [Follow-up backlog](#follow-up-backlog-ranked-2026-12-04) for what each change covers.
 
 This plan treats “complete” as a reliable single-company back-office MVP. The future storefront, payment gateways, CRM, logistics, multi-user roles, and native app remain post-MVP scope.
 
@@ -202,7 +201,7 @@ Acceptance criteria:
 
 **Priority:** P1  
 **Goal:** Verify the application under its intended PostgreSQL/Docker runtime and prepare a safe release.  
-**Status:** Not started, aside from production secret validation (`app/config.py`), `/health` and `/health/db` endpoints, and the deployment guide. This phase now holds backlog items 1–4; item 1 is closed.
+**Status:** Not started, aside from production secret validation (`app/config.py`), `/health` and `/health/db` endpoints, and the deployment guide. This phase now holds backlog items 1–4; items 1 and 2 are closed.
 
 Tasks:
 
@@ -210,7 +209,7 @@ Tasks:
 - [ ] Add migration upgrade tests from a fresh database and from a representative existing database. (CI validates a fresh upgrade only.)
 - [x] Validate production settings: no development JWT/admin defaults, explicit CORS origins, secure deployment configuration, HTTPS guidance, and secret rotation. (Defaults are rejected at startup in production; CORS, HTTPS and secret handling are documented in `DEPLOYMENT.md`.)
 - [ ] Add readiness/liveness checks for API and database, structured logs, request correlation, and actionable startup failures. (Liveness and DB checks exist; there is no application logging or request correlation.) (Backlog item 3.)
-- [ ] Add backup/restore documentation and a release rollback procedure for database migrations. (Backlog item 2.)
+- [x] Add backup/restore documentation and a release rollback procedure for database migrations. (Backlog item 2, closed 2026-12-05.)
 - [ ] Add rate limiting for login and protected file/PDF endpoints, and review authorization on every route. (Backlog items 4 and 5.)
 - [ ] Verify audit logs cover login, master-data changes, invoice/payment posting, stock adjustments, reversals, and administrative actions. (Posting, adjustments, returns and reversals are audited; login and master-data changes are not.)
 - [ ] Define PWA behavior precisely: cached shell only, no offline financial writes, visible offline state, and login redirect behavior when API access is unavailable.
@@ -232,7 +231,7 @@ This section also absorbs the retired `BUGFIX_PLAN.md` (deleted 2026-12-04). Its
 | # | Item | Size | Phase | Status |
 |---|---|---|---|---|
 | 1 | Run the money-path tests against PostgreSQL in CI | M | 5 | ✅ closed 2026-12-05 (`9dde34c`, `ee85e8b`) |
-| 2 | Backup, restore and migration rollback that have been exercised | S–M | 5 |
+| 2 | Backup, restore and migration rollback that have been exercised | S–M | 5 | ✅ closed 2026-12-05 (`018793d`, `d154c01`) |
 | 3 | Application logging, request IDs, unhidden 500s | S | 5 | ✅ closed 2026-12-04 |
 | 4 | Login rate limiting and the remaining auth gaps | S–M | 5 | ✅ closed 2026-12-04 |
 | 5 | Single-flight token refresh and a route guard | S | 4 | ✅ closed 2026-12-04 |
@@ -251,6 +250,8 @@ CI runs `pytest -q` with no database service and `conftest.py` points at a SQLit
 ### 2. Backup, restore and migration rollback that have actually been run — S–M
 
 The stack has a `postgres_data` volume and nothing else: no `pg_dump` script, no restore path, no rollback procedure, while `docker-entrypoint.sh` applies `alembic upgrade head` on every boot. For a system holding a shop's books, an unrehearsed restore is the largest single risk in this list. Work: `scripts/backup.sh` and `scripts/restore.sh`, a one-page procedure, and one real restore into a scratch volume.
+
+**Closed 2026-12-05 (`018793d`, `d154c01`):** `python -m app.backup backup|restore` copies the database configured by `DATABASE_URL` — pg_dump/pg_restore custom format for PostgreSQL, the stdlib online backup API for SQLite — and `scripts/backup.sh` / `scripts/restore.sh` drive it inside the backend container for compose or with `--local` for the SQLite dev database. Restore requires `--force`, validates the archive, and refuses a SQLite file without the users table; a backup is refused over an existing file or from an empty database. The backend image installs `postgresql-client-16` from PGDG because Debian's client 17 writes `SET transaction_timeout`, which a `postgres:16` server rejects — the first real restore failed on exactly that. Verified against the compose stack: a 97 KB dump restored into a scratch `totalsell_restore` database with identical counts (3 sales, 3 products, 1 user) and Alembic revision, `alembic downgrade -1` and `upgrade head` round-tripped there, and both a missing `--force` and a non-archive file exit 1. Five tests round-trip a populated SQLite database and cover the refusal paths using `tmp_path`. There is no automatic retention: old files are pruned by hand.
 
 ### 3. Application logging, request IDs, unhidden 500s — S
 
@@ -316,7 +317,7 @@ Phase 5 PostgreSQL/Docker/release verification
 
 Phase 1 must precede FIFO and report expansion because inventory, accounting, and payment correctness depend on a single reliable transaction boundary. Phase 4 can proceed in parallel with the backend work after the API contracts are frozen, but protected downloads and invoice UX should wait for the final API contract.
 
-The 2026-12-04 backlog cuts across these phases: items 1–4 are Phase 5 gates, item 5 is a Phase 4 bug, and items 6–10 are Phase 1/3/4 work. Only item 1 is unusual in that it conditions an existing completion claim — Phases 1 and 2 are marked complete, but concurrent posting has never run against PostgreSQL in CI.
+The 2026-12-04 backlog cuts across these phases: items 1–4 are Phase 5 gates, item 5 is a Phase 4 bug, and items 6–10 are Phase 1/3/4 work. Only item 1 was unusual in that it conditioned an existing completion claim — Phases 1 and 2 were marked complete while concurrent posting had never run against PostgreSQL in CI; that was closed on 2026-12-05.
 
 ## Definition of MVP complete
 
@@ -330,4 +331,4 @@ TotalSell can be called MVP-complete when all of the following are true:
 - Docker/PostgreSQL setup, migrations, backups, security settings, and release procedures are verified.
 - Remaining deferred features are explicitly listed as post-MVP rather than silently treated as complete.
 
-As of 2026-12-05 the gaps against this definition are backlog items 2 (backup/restore), 7 (imports) and 10 (frontend deduplication and i18n) plus the unchecked Phase 4/5 tasks.
+As of 2026-12-05 the gaps against this definition are backlog items 7 (imports) and 10 (frontend deduplication and i18n) plus the unchecked Phase 4/5 tasks.
