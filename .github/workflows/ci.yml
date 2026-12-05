@@ -13,6 +13,23 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: totalsell
+          POSTGRES_USER: totalsell
+          POSTGRES_PASSWORD: totalsell
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U totalsell -d totalsell"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # conftest.py defaults to SQLite; CI runs the shipped engine instead.
+      DATABASE_URL: postgresql+psycopg://totalsell:totalsell@localhost:5432/totalsell
     steps:
       - name: Check out repository
         uses: actions/checkout@v4

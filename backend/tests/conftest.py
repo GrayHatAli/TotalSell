@@ -4,11 +4,13 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-os.environ["ENVIRONMENT"] = "test"
-os.environ["DATABASE_URL"] = "sqlite:///./test_totalsell.db"
-os.environ["JWT_SECRET_KEY"] = "test-secret-key-for-local-test-suite"
-os.environ["ADMIN_EMAIL"] = "admin@example.com"
-os.environ["ADMIN_PASSWORD"] = "ChangeMe123!"
+# SQLite is the default for fast local runs; set DATABASE_URL to a PostgreSQL
+# URL (as CI does) to exercise the shipped engine, including row locks.
+os.environ.setdefault("ENVIRONMENT", "test")
+os.environ.setdefault("DATABASE_URL", "sqlite:///./test_totalsell.db")
+os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-for-local-test-suite")
+os.environ.setdefault("ADMIN_EMAIL", "admin@example.com")
+os.environ.setdefault("ADMIN_PASSWORD", "ChangeMe123!")
 
 from app.database import engine  # noqa: E402
 from app.main import app  # noqa: E402
