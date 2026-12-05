@@ -1,7 +1,7 @@
 # TotalSell Project Completion Plan
 
 **Date:** 2026-08-24  
-**Last updated:** 2026-12-04  
+**Last updated:** 2026-12-05  
 **Purpose:** Reconcile the repository with its existing implementation plans and define the shortest safe path to a production-ready MVP.
 
 ## Executive summary
@@ -25,9 +25,9 @@ The open work is operational and product hardening rather than financial correct
 
 - Backend tests run against PostgreSQL 16 in CI as of 2026-12-05; local runs still default to SQLite for speed. That pass exposed and fixed a first-invoice counter race.
 - Reports aggregate in SQL now; the balance-sheet join chains in `accounting.py` are still unreviewed (no query plan available on SQLite).
-- There is no product/customer import for onboarding, and frontend patterns and i18n coverage remain incomplete.
+- Frontend patterns and i18n coverage remain incomplete.
 
-Closed on 2026-12-04: application logging with request IDs and logged tracebacks on 500s, login throttling with a one-hour access token, `is_admin` enforced on privileged mutations with login/logout auditing, single-flight frontend refresh, a frontend Vitest runner with tested invoice totals shared by both invoice forms, and the inventory report N+1. Closed on 2026-12-05: the backend suite runs on PostgreSQL 16 in CI, a clean `docker compose up` on PostgreSQL applies every migration and serves invoice PDFs in both locales, and the database can be backed up and restored against both PostgreSQL and SQLite with a tested round-trip. See the [Follow-up backlog](#follow-up-backlog-ranked-2026-12-04) for what each change covers.
+Closed on 2026-12-04: application logging with request IDs and logged tracebacks on 500s, login throttling with a one-hour access token, `is_admin` enforced on privileged mutations with login/logout auditing, single-flight frontend refresh, a frontend Vitest runner with tested invoice totals shared by both invoice forms, and the inventory report N+1. Closed on 2026-12-05: the backend suite runs on PostgreSQL 16 in CI, a clean `docker compose up` on PostgreSQL applies every migration and serves invoice PDFs in both locales, the database can be backed up and restored against both PostgreSQL and SQLite with a tested round-trip, and products and customers can be bulk-imported from Excel with whole-file validation. See the [Follow-up backlog](#follow-up-backlog-ranked-2026-12-04) for what each change covers.
 
 This plan treats “complete” as a reliable single-company back-office MVP. The future storefront, payment gateways, CRM, logistics, multi-user roles, and native app remain post-MVP scope.
 
@@ -55,7 +55,7 @@ Current validation (2026-12-05):
 | Planned area | Repository state | Assessment |
 |---|---|---|
 | Phase 0 foundation | FastAPI, SvelteKit shell, JWT auth, migrations, Docker, shared response envelope, bilingual shell | Implemented; check gate green, documentation reconciled |
-| Phase 1 master data | Customers, suppliers, categories, tags, products, soft deletes, pagination, category parent links, product custom JSON, category Excel import | Implemented to the deliberately reduced scope; recursive category UI, variants, images, and product/customer import remain deferred (product/customer import is backlog item 7) |
+| Phase 1 master data | Customers, suppliers, categories, tags, products, soft deletes, pagination, category parent links, product custom JSON, category Excel import | Implemented to the deliberately reduced scope; recursive category UI, variants and images remain deferred (product/customer import closed as backlog item 7 on 2026-12-05) |
 | Phase 2 transaction core | Bank accounts, purchase/sale invoices, payments, FIFO lots and allocations, controlled adjustments, sale returns, seeded accounts, automatic journals, counters, idempotency keys | Implemented; purchase returns, batch/expiry workflow, and PostgreSQL-verified concurrency remain |
 | Phase 3 accounting core | Manual journals, reversal workflow, general ledger, trial balance, P&L, balance sheet, customer/supplier statements | Implemented; journal detail view, approval/fiscal-period controls, opening balances, and the wider report set remain |
 | Phase 4 reports/exports | Sales, purchases, inventory, return netting, PDF, Excel, report pages | Minimal implementation exists; Python-side aggregation, a placeholder invoice PDF, CSV, and the broader financial/aged/tax/cash-flow report set are absent |
@@ -236,7 +236,7 @@ This section also absorbs the retired `BUGFIX_PLAN.md` (deleted 2026-12-04). Its
 | 4 | Login rate limiting and the remaining auth gaps | S–M | 5 | ✅ closed 2026-12-04 |
 | 5 | Single-flight token refresh and a route guard | S | 4 | ✅ closed 2026-12-04 |
 | 6 | SQL aggregation for reports; inventory report N+1 | S–M | 3 | ✅ closed 2026-12-04 (`8b878c0`) |
-| 7 | Bulk import for products and customers | M | 1 |
+| 7 | Bulk import for products and customers | M | 1 | ✅ closed 2026-12-05 (`00267e3`, `75e03a9`) |
 | 8 | A real invoice PDF template | M | 4 | ✅ closed 2026-12-04 (`68a53fc`) |
 | 9 | Frontend test runner, starting with money calculations | M | 4 | ✅ closed 2026-12-04 (`f13e992`) |
 | 10 | Frontend deduplication and bilingual completeness | L | 4 |
@@ -274,6 +274,8 @@ There is no `logging` or `logger` call anywhere in `backend/app`, and `main.py` 
 ### 7. Bulk import for products and customers — M
 
 Only categories can be imported (Excel, with a per-row error report). Nobody adopting a back-office hand-types 800 products; without product and customer import they stay on their spreadsheet. `categories.import_categories` already establishes the pattern — parsing, validation, row-level errors — so this is two more endpoints, a template download, and a dry-run count.
+
+**Closed 2026-12-05 (`00267e3`, `75e03a9`):** `POST /products/import` and `POST /customers/import` accept .xlsx/.xlsm with the columns shown by `GET /products/import-template` and `GET /customers/import-template`; both take `?dry_run=true`, which validates and counts without writing. The file is validated as a whole — one invalid row returns 400 with `error.details.errors` (row number and reason) and writes nothing, rather than leaving a half-imported catalogue. Existing product SKUs (and customer phones, or email when there is no phone) are reported as skipped, blank product SKUs are allocated from the category like the create endpoints, and Persian header aliases and active values match the category importer. Seven tests cover the populated round trip, skips, dry run, both templates and atomic rejection.
 
 ### 8. A real invoice PDF template — M
 
@@ -331,4 +333,4 @@ TotalSell can be called MVP-complete when all of the following are true:
 - Docker/PostgreSQL setup, migrations, backups, security settings, and release procedures are verified.
 - Remaining deferred features are explicitly listed as post-MVP rather than silently treated as complete.
 
-As of 2026-12-05 the gaps against this definition are backlog items 7 (imports) and 10 (frontend deduplication and i18n) plus the unchecked Phase 4/5 tasks.
+As of 2026-12-05 the only open backlog item is 10 (frontend deduplication and i18n), plus the unchecked Phase 4/5 tasks.
