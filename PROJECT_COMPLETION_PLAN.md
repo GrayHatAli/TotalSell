@@ -56,7 +56,7 @@ Current validation (2026-12-05):
 |---|---|---|
 | Phase 0 foundation | FastAPI, SvelteKit shell, JWT auth, migrations, Docker, shared response envelope, bilingual shell | Implemented; check gate green, documentation reconciled |
 | Phase 1 master data | Customers, suppliers, categories, tags, products, soft deletes, pagination, category parent links, product custom JSON, category Excel import | Implemented to the deliberately reduced scope; recursive category UI, variants and images remain deferred (product/customer import closed as backlog item 7 on 2026-12-05) |
-| Phase 2 transaction core | Bank accounts, purchase/sale invoices, payments, FIFO lots and allocations, controlled adjustments, sale returns, seeded accounts, automatic journals, counters, idempotency keys | Implemented; purchase returns, batch/expiry workflow, and PostgreSQL-verified concurrency remain |
+| Phase 2 transaction core | Bank accounts, purchase/sale invoices, payments, FIFO lots and allocations, controlled adjustments, sale returns, seeded accounts, automatic journals, counters, idempotency keys | Implemented; batch/expiry workflow and report-facing lot views remain |
 | Phase 3 accounting core | Manual journals, reversal workflow, general ledger, trial balance, P&L, balance sheet, customer/supplier statements | Implemented; journal detail view, approval/fiscal-period controls, opening balances, and the wider report set remain |
 | Phase 4 reports/exports | Sales, purchases, inventory, return netting, PDF, Excel, report pages | Minimal implementation exists; Python-side aggregation, a placeholder invoice PDF, CSV, and the broader financial/aged/tax/cash-flow report set are absent |
 | Phase 5 mobile/workflow | ZXing scanner, barcode lookup, manifest, service worker/PWA plugin, authenticated blob downloads, responsive shell | Scaffolding exists; mobile verification, offline behavior, and frontend tests still need work |
@@ -123,7 +123,7 @@ Acceptance criteria:
 
 **Priority:** P0  
 **Goal:** Replace aggregate movement arithmetic with auditable stock and cost-layer behavior.  
-**Status:** Substantially implemented on 2026-08-31: `inventory_lots` FIFO cost layers created on purchase, consumed FIFO on sales and adjustments with persisted `lot_allocations` (COGS reproducible from allocations, not `cost_price`), lot-based availability so negative stock is impossible, and sale returns (credit notes, `RET-S` series) that reverse revenue/tax/settlement/COGS and restock goods as new lots. Legacy movement history is backfilled into aggregate opening lots by the migration. Covered by FIFO, adjustment, and return tests in `tests/test_transaction_integrity.py`. Remaining: purchase returns/supplier credit notes, batch/expiry UI, and report-facing lot views.
+**Status:** Substantially implemented on 2026-08-31: `inventory_lots` FIFO cost layers created on purchase, consumed FIFO on sales and adjustments with persisted `lot_allocations` (COGS reproducible from allocations, not `cost_price`), lot-based availability so negative stock is impossible, and sale returns (credit notes, `RET-S` series) that reverse revenue/tax/settlement/COGS and restock goods as new lots. Legacy movement history is backfilled into aggregate opening lots by the migration. Covered by FIFO, adjustment, and return tests in `tests/test_transaction_integrity.py`. Purchase returns (supplier credit notes, `RET-P`) were added on 2026-12-06 in `app/services/purchase_return.py`. Remaining: batch/expiry UI and report-facing lot views.
 
 Tasks:
 
@@ -132,7 +132,7 @@ Tasks:
 - [x] On sale, reserve and consume lots using FIFO; persist the allocation so COGS is reproducible later.
 - [x] Reject sales that exceed available stock for physical products. Services and digital products must bypass stock checks intentionally.
 - [x] Calculate sale-item unit cost and journal COGS from FIFO allocations, not the product’s current `cost_price`.
-- [x] Define and implement returns/refunds/credit notes as reversing workflows for inventory, payment, and accounting. (Sale returns are complete; purchase returns and supplier credit notes remain.)
+- [x] Define and implement returns/refunds/credit notes as reversing workflows for inventory, payment, and accounting. (Closed 2026-12-06: sale returns were already in place; purchase returns / supplier credit notes now reverse the purchase's inventory, tax, discounts and settlement legs from the original invoice's FIFO lots.)
 - [x] Replace the current unrestricted inventory POST with a controlled adjustment service requiring a reason, actor, and audit record; or remove the endpoint from the MVP surface.
 - [x] Support stock adjustments and inventory counts without allowing arbitrary historical references. (Adjustments are supported; physical count workflow remains.)
 - [ ] Update product inventory and inventory reports to show on-hand quantity, valuation, lots, low stock, and movement traceability without N+1 queries. (Valuation and lot state are correct; the inventory report still resolves a category per row — backlog item 6.)
