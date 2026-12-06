@@ -158,7 +158,7 @@ Tasks:
 - [ ] Add opening balances and a documented retained-earnings treatment so the balance sheet remains meaningful across periods. (Unposted net profit now counts toward equity; explicit opening balances remain.)
 - [ ] Add account hierarchy/parent support and safe chart-of-accounts administration, including protection for system account codes used by invoice posting.
 - [ ] Expand reports to match the design scope: cash-flow summary, tax/VAT summary, receivables/payables aging, top products, sales by category, customer purchase history, stock valuation, and movement history.
-- [ ] Add CSV export in addition to PDF and Excel where specified.
+- [x] Add CSV export in addition to PDF and Excel where specified. (Closed 2026-12-06: `/reports/{sales,purchases,inventory}/csv` shares one table builder with the Excel export, writes a UTF-8 BOM for Excel, and the three report pages have an Export CSV button with bilingual labels.)
 - [x] Make report date boundaries timezone-safe and consistent between frontend, API, and database.
 - [ ] Move expensive report aggregation to grouped SQL queries and add indexes based on query plans; avoid one query per product. (Backlog item 6.)
 - [ ] Review the balance-sheet join chains in `backend/app/services/accounting.py` and optimise where the plans justify it. (The only unfinished task inherited from the retired `BUGFIX_PLAN.md`; backlog item 6.)
