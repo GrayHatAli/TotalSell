@@ -107,7 +107,7 @@ Backend tasks:
 - [x] Add idempotency keys for invoice and payment creation. A retried request must return the original result and must not duplicate inventory, journal, payment, or invoice records.
 - [x] Add a unique reference from a payment to its source request and implement payment posting as a transaction: payment record, invoice balance/status update, and balanced journal entry.
 - [x] Validate payment amount against the remaining invoice balance unless overpayments are explicitly supported.
-- [ ] Decide and document the canonical report/API paths. Keep frontend helpers and backend routes aligned, including journal entry detail endpoints and pagination metadata. (Report paths are aligned; a journal-entry detail endpoint and pagination on report collections remain.)
+- [ ] Decide and document the canonical report/API paths. Keep frontend helpers and backend routes aligned, including journal entry detail endpoints and pagination metadata. (Report paths are aligned and the journal-entry detail endpoint landed on 2026-12-06; pagination on report collections remains.)
 - [x] Make automatic journal entries immutable and add reversal/correction operations instead of update/delete paths.
 - [ ] Wire the existing audit-log model into authentication and financial mutations. (Financial mutations are audited; login, logout and master-data changes are not.)
 
@@ -153,7 +153,7 @@ Acceptance criteria:
 
 Tasks:
 
-- [ ] Add journal entry detail retrieval with nested lines, account validation, date filtering, and consistent pagination. (A single-entry detail endpoint is still missing.)
+- [x] Add journal entry detail retrieval with nested lines, account validation, date filtering, and consistent pagination. (Closed 2026-12-06: `GET /accounting/journal-entries/{id}` returns the entry with nested lines carrying account code and name plus a balance check, and the ledger list paginates with `meta`.)
 - [x] Add reversal-entry workflows and prevent mutation/deletion of posted entries.
 - [ ] Add opening balances and a documented retained-earnings treatment so the balance sheet remains meaningful across periods. (Unposted net profit now counts toward equity; explicit opening balances remain.)
 - [ ] Add account hierarchy/parent support and safe chart-of-accounts administration, including protection for system account codes used by invoice posting.
