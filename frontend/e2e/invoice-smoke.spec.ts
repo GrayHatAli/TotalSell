@@ -45,6 +45,8 @@ test.beforeAll(async () => {
 });
 
 test('creates a purchase invoice through the form and opens its detail', async ({ page }) => {
+	// One long workflow: login, purchase, payment, return and reports.
+	test.setTimeout(150_000);
 	await page.goto('/login');
 	await page.locator('#email').fill(EMAIL);
 	await page.locator('#password').fill(PASSWORD);
@@ -122,6 +124,48 @@ test('creates a purchase invoice through the form and opens its detail', async (
 	await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
 	const payments = await api(`/payments?reference_type=PURCHASE&reference_id=${invoice.id}`);
 	expect(payments.data.some((row: any) => row.amount === 100)).toBe(true);
+
+	// Returning one unit posts a supplier credit note and reduces stock.
+	await page.goto(`/purchases/${invoice.id}`);
+	await page.waitForLoadState('networkidle');
+	await page.getByRole('button', { name: 'New return' }).click();
+	await page.locator('.modal-panel input[type="number"]').first().fill('1');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	// The modal closes only after the return posts and the detail reloads.
+	await expect(page.getByRole('cell', { name: /^RET-P-/ })).toBeVisible();
+	await expect(page.locator('.modal-panel')).toHaveCount(0);
+	const returns = await api(`/purchase-invoices/${invoice.id}/returns`);
+	expect(returns.data).toHaveLength(1);
+	expect(returns.data[0].number.startsWith('RET-P')).toBe(true);
+
+	// Sell the remaining unit through the sales form, then return it.
+	await page.goto('/sales');
+	await page.waitForLoadState('networkidle');
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await page.getByPlaceholder('Walk-in').fill(customerName);
+	await page.getByRole('button', { name: customerName }).click();
+	await page.getByRole('button', { name: 'Add Item' }).click();
+	await page.getByPlaceholder('Select product').fill(productName);
+	await page.getByRole('button', { name: productName }).click();
+	await page.getByPlaceholder('Qty').fill('1');
+	await page.getByPlaceholder('Price').fill('400');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Add Item' })).toHaveCount(0);
+
+	const sales = await api('/sale-invoices?page=1&page_size=50');
+	const sale = sales.data.find((row: any) =>
+		row.items?.some((item: any) => item.quantity === 1 && item.unit_price === 400)
+	);
+	expect(sale, 'sale invoice with the posted line').toBeTruthy();
+
+	await page.goto(`/sales/${sale.id}`);
+	await page.getByRole('button', { name: 'New return' }).click();
+	await page.locator('.modal-panel input[type="number"]').first().fill('1');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByRole('cell', { name: /^RET-S-/ })).toBeVisible();
+
+	const saleReturns = await api(`/sale-invoices/${sale.id}/returns`);
+	expect(saleReturns.data).toHaveLength(1);
 
 	// Reports render against the same data.
 	await page.goto('/reports/sales');

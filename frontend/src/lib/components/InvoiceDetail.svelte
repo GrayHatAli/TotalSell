@@ -4,24 +4,38 @@
 	import { downloadInvoicePdf } from '$lib/api/reports';
 	import { methodLabel, movementLabel, statusLabel } from '$lib/invoiceLabels';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
+	import Modal from '$lib/components/Modal.svelte';
 	import TableEmptyRow from '$lib/components/TableEmptyRow.svelte';
+	import { createInvoiceReturn, listInvoiceReturns, type InvoiceReturn } from '$lib/api/returns';
 
 	export let kind: InvoiceKind;
 	export let id: number;
 
 	let detail: InvoiceDetail | null = null;
+	let returns: InvoiceReturn[] = [];
 	let loading = true;
 	let error = '';
 	let pdfError = '';
 	let request = 0;
+	let showReturn = false;
+	let returnQty: Record<number, string> = {};
+	let returnReason = '';
+	let returnError = '';
+	let returning = false;
 
 	async function load(invoiceId: number) {
 		const token = ++request;
 		loading = true;
 		error = '';
 		try {
-			const result = await loadInvoiceDetail(kind, invoiceId);
-			if (token === request) detail = result;
+			const [result, returnList] = await Promise.all([
+				loadInvoiceDetail(kind, invoiceId),
+				listInvoiceReturns(kind, invoiceId)
+			]);
+			if (token === request) {
+				detail = result;
+				returns = returnList;
+			}
 		} catch (e) {
 			if (token === request) {
 				detail = null;
@@ -34,6 +48,38 @@
 
 	// Re-runs when the route moves from one invoice to another.
 	$: if (id) load(id);
+
+	function openReturn() {
+		returnQty = Object.fromEntries(
+			(detail?.items ?? []).filter((item) => item.product_id).map((item) => [item.product_id, '0'])
+		);
+		returnReason = '';
+		returnError = '';
+		showReturn = true;
+	}
+
+	async function submitReturn() {
+		if (!detail) return;
+		const items = detail.items
+			.filter((item) => item.product_id)
+			.map((item) => ({ product_id: item.product_id as number, quantity: Number(returnQty[item.product_id as number] || 0) }))
+			.filter((item) => item.quantity > 0);
+		if (items.length === 0) {
+			returnError = t('invoice.returnEmpty');
+			return;
+		}
+		returning = true;
+		returnError = '';
+		try {
+			await createInvoiceReturn(kind, detail.invoice.id, { reason: returnReason || undefined, items });
+			showReturn = false;
+			await load(detail.invoice.id);
+		} catch (e) {
+			returnError = e instanceof Error ? e.message : t('invoice.returnFailed');
+		} finally {
+			returning = false;
+		}
+	}
 
 	async function exportPdf() {
 		if (!detail) return;
@@ -193,6 +239,69 @@
 					</table>
 				</div>
 			</div>
+
+			<div class="space-y-2">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<h2 class="text-lg font-semibold">{t('invoice.returns')}</h2>
+					<button class="btn" on:click={openReturn}>{t('invoice.newReturn')}</button>
+				</div>
+				<div class="card overflow-x-auto">
+					<table class="table">
+						<thead>
+							<tr>
+								<th>{t('invoice.number')}</th>
+								<th>{t('invoice.date')}</th>
+								<th>{t('invoice.total')}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#if returns.length === 0}
+								<TableEmptyRow columns={3} />
+							{:else}
+								{#each returns as entry}
+									<tr>
+										<td class="font-semibold">{entry.number}</td>
+										<td>{entry.date ? entry.date.slice(0, 10) : '—'}</td>
+										<td>{Number(entry.total).toLocaleString()}</td>
+									</tr>
+								{/each}
+							{/if}
+						</tbody>
+					</table>
+				</div>
+			</div>
+
+			{#if showReturn}
+				<Modal
+					title={t('invoice.newReturn')}
+					busy={returning}
+					onCancel={() => (showReturn = false)}
+					onConfirm={submitReturn}
+				>
+					{#if returnError}
+						<ErrorBanner message={returnError} />
+					{/if}
+					{#each detail.items as item}
+						{#if item.product_id}
+							<label class="flex items-center justify-between gap-3 text-sm">
+								<span>{item.name} <span class="text-muted">({item.quantity.toLocaleString()})</span></span>
+								<input
+									class="input w-24"
+									type="number"
+									min="0"
+									max={item.quantity}
+									step="0.01"
+									bind:value={returnQty[item.product_id]}
+								/>
+							</label>
+						{/if}
+					{/each}
+					<label class="block space-y-1 text-sm">
+						<span>{t('invoice.returnReason')}</span>
+						<textarea class="input" rows="2" bind:value={returnReason}></textarea>
+					</label>
+				</Modal>
+			{/if}
 
 			<div class="space-y-2">
 				<h2 class="text-lg font-semibold">{t('invoice.stockEffects')}</h2>
