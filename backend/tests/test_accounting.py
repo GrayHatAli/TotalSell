@@ -109,3 +109,58 @@ def test_general_ledger(client):
     body = resp.json()
     assert body["success"] is True
     assert len(body["data"]) > 0
+
+
+def _manual_entry(client, headers, amount=1000, description="Manual"):
+    return client.post(
+        "/api/v1/accounting/journal-entries",
+        json={
+            "date": "2026-06-30T00:00:00",
+            "description": description,
+            "lines": [
+                {"account_id": 1, "debit": amount, "credit": 0},
+                {"account_id": 2, "debit": 0, "credit": amount},
+            ],
+        },
+        headers=headers,
+    )
+
+
+def test_journal_entry_detail_returns_nested_lines(client):
+    headers = login(client)
+    entry_id = _manual_entry(client, headers).json()["data"]["id"]
+
+    resp = client.get(f"/api/v1/accounting/journal-entries/{entry_id}", headers=headers)
+    assert resp.status_code == 200
+    data = resp.json()["data"]
+    assert data["id"] == entry_id
+    assert data["is_balanced"] is True
+    assert data["total_debit"] == 1000
+    assert data["total_credit"] == 1000
+    assert len(data["lines"]) == 2
+    # Lines carry the account code and name, not just a foreign key.
+    assert all(line["account_code"] for line in data["lines"])
+    assert len({line["account_name"] for line in data["lines"]}) == 2
+
+
+def test_journal_entry_detail_missing_entry_is_404(client):
+    headers = login(client)
+    resp = client.get("/api/v1/accounting/journal-entries/999999", headers=headers)
+    assert resp.status_code == 404
+
+
+def test_journal_entries_list_is_paginated(client):
+    headers = login(client)
+    for i in range(3):
+        assert _manual_entry(client, headers, description=f"Entry {i}").status_code == 200
+
+    first = client.get("/api/v1/accounting/journal-entries?page=1&page_size=2", headers=headers)
+    assert first.status_code == 200
+    body = first.json()
+    # Two ledger lines per manual entry.
+    assert body["meta"] == {"page": 1, "page_size": 2, "total": 6}
+    assert len(body["data"]) == 2
+
+    last = client.get("/api/v1/accounting/journal-entries?page=3&page_size=2", headers=headers)
+    assert last.status_code == 200
+    assert len(last.json()["data"]) == 2

@@ -10,7 +10,7 @@
 
 	onMount(async () => {
 		try {
-			const resp = await listJournalEntries({});
+			const resp = await listJournalEntries({ page: 1, page_size: 200 });
 			entries = resp.items;
 		} catch (e) {
 			error = e instanceof Error ? e.message : t('common.loadFailed');

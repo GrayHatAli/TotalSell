@@ -1,10 +1,10 @@
 from datetime import UTC, datetime
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.schemas.common import ok
-from app.services.accounting import create_manual_journal_entry, create_reversal_entry, get_balance_sheet, get_general_ledger, get_profit_loss, get_trial_balance
+from app.services.accounting import create_manual_journal_entry, create_reversal_entry, get_balance_sheet, get_general_ledger, get_journal_entry, get_profit_loss, get_trial_balance
 from app.services.auth import get_current_admin, get_current_user
 
 router = APIRouter(prefix="/accounting", tags=["accounting"])
@@ -40,9 +40,19 @@ def reverse_journal_entry(entry_id: int, db: Session = Depends(get_db), _user = 
 
 
 @router.get("/journal-entries")
-def list_journal_entries(db: Session = Depends(get_db), _user=Depends(get_current_user), account_id: int | None = None, from_date: str | None = None, to_date: str | None = None, reference_type: str | None = None, reference_id: int | None = None):
+def list_journal_entries(db: Session = Depends(get_db), _user=Depends(get_current_user), account_id: int | None = None, from_date: str | None = None, to_date: str | None = None, reference_type: str | None = None, reference_id: int | None = None, page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=200)):
     ledger = get_general_ledger(db, account_id=account_id, from_date=_parse_dt(from_date), to_date=_parse_dt(to_date), reference_type=reference_type, reference_id=reference_id)
-    return ok(ledger)
+    total = len(ledger)
+    start = (page - 1) * page_size
+    return ok(ledger[start:start + page_size], meta={"page": page, "page_size": page_size, "total": total})
+
+
+@router.get("/journal-entries/{entry_id}")
+def journal_entry_detail(entry_id: int, db: Session = Depends(get_db), _user=Depends(get_current_user)):
+    data = get_journal_entry(db, entry_id)
+    if data is None:
+        raise HTTPException(status_code=404, detail="Journal entry not found")
+    return ok(data)
 
 
 @router.get("/general-ledger")

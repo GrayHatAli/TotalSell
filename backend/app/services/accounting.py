@@ -175,6 +175,48 @@ def get_balance_sheet(db: Session, as_of_date: datetime | None = None) -> dict:
     }
 
 
+def get_journal_entry(db: Session, entry_id: int) -> dict | None:
+    """One posted entry with its nested lines and an explicit balance check."""
+    entry = db.get(JournalEntry, entry_id)
+    if entry is None:
+        return None
+
+    rows = (
+        db.query(JournalLine, Account)
+        .outerjoin(Account, Account.id == JournalLine.account_id)
+        .filter(JournalLine.entry_id == entry_id)
+        .order_by(JournalLine.id)
+        .all()
+    )
+    lines = [
+        {
+            "id": line.id,
+            "account_id": line.account_id,
+            "account_code": account.code if account else None,
+            "account_name": account.name if account else None,
+            "debit": float(_d(line.debit)),
+            "credit": float(_d(line.credit)),
+            "note": line.note,
+        }
+        for line, account in rows
+    ]
+    total_debit = sum((_d(line.debit) for line, _ in rows), Decimal("0"))
+    total_credit = sum((_d(line.credit) for line, _ in rows), Decimal("0"))
+
+    return {
+        "id": entry.id,
+        "date": entry.date.isoformat() if entry.date else None,
+        "description": entry.description,
+        "reference_type": entry.reference_type,
+        "reference_id": entry.reference_id,
+        "created_by": entry.created_by,
+        "total_debit": float(_round(total_debit)),
+        "total_credit": float(_round(total_credit)),
+        "is_balanced": _round(total_debit) == _round(total_credit),
+        "lines": lines,
+    }
+
+
 def get_general_ledger(db: Session, account_id: int | None = None, from_date: datetime | None = None, to_date: datetime | None = None, reference_type: str | None = None, reference_id: int | None = None) -> list[dict]:
     query = db.query(JournalLine, JournalEntry, Account).join(JournalEntry, JournalEntry.id == JournalLine.entry_id).join(Account, Account.id == JournalLine.account_id)
     if account_id is not None:
