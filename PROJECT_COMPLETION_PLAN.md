@@ -175,7 +175,7 @@ Acceptance criteria:
 
 **Priority:** P1  
 **Goal:** Make all completed backend workflows usable, accessible, localized, and safe in the browser.  
-**Status:** Partially implemented on 2026-12-04: downloads are authenticated, the check gate is green, and the build receives its API URL. Shared components and bilingual coverage were closed on 2026-12-05 (backlog item 10), as were the invoice detail views, the invoice-form UX, a Playwright smoke suite that runs the core flow at desktop and 375px, and the barcode resilience work. Remaining: the RTL audit, complete mobile verification of the remaining pages, and smoke coverage for sales invoices and returns.
+**Status:** Partially implemented on 2026-12-04: downloads are authenticated, the check gate is green, and the build receives its API URL. Shared components and bilingual coverage were closed on 2026-12-05 (backlog item 10), as were the invoice detail views, the invoice-form UX, a Playwright smoke suite that runs the core flow at desktop and 375px, and the barcode resilience work. Returns are now reachable from the invoice detail view for both sales and purchases (2026-12-06), and the smoke suite posts a sale, a purchase, and a return of each. Remaining: the RTL audit and complete mobile verification of the remaining pages.
 
 Tasks:
 
@@ -195,7 +195,7 @@ Acceptance criteria:
 - [x] `npm run check` and `npm run build` pass.
 - [ ] All primary workflows are available in English and Persian with correct RTL behavior.
 - [x] Authenticated users can view/download protected reports and invoices.
-- [ ] Critical workflows pass browser smoke tests on desktop and mobile viewport sizes.
+- [x] Critical workflows pass browser smoke tests on desktop and mobile viewport sizes. (`e2e/invoice-smoke.spec.ts` now runs login, customer creation, a purchase invoice through the form, a payment, a purchase return, a sale invoice, a sale return and the sales report at 1280px and 375px; the barcode fallback has its own spec.)
 
 ### Phase 5 — Production hardening and release readiness
 
