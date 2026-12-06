@@ -109,7 +109,7 @@ Backend tasks:
 - [x] Validate payment amount against the remaining invoice balance unless overpayments are explicitly supported.
 - [ ] Decide and document the canonical report/API paths. Keep frontend helpers and backend routes aligned, including journal entry detail endpoints and pagination metadata. (Report paths are aligned and the journal-entry detail endpoint landed on 2026-12-06; pagination on report collections remains.)
 - [x] Make automatic journal entries immutable and add reversal/correction operations instead of update/delete paths.
-- [ ] Wire the existing audit-log model into authentication and financial mutations. (Financial mutations are audited; login, logout and master-data changes are not.)
+- [x] Wire the existing audit-log model into authentication and financial mutations. (Closed 2026-12-06: login/logout were already audited; create, update, delete and import now write audit rows for customers, suppliers, products, categories, tags and bank accounts, and manual journal entries are audited too.)
 
 Acceptance criteria:
 
@@ -211,7 +211,7 @@ Tasks:
 - [ ] Add readiness/liveness checks for API and database, structured logs, request correlation, and actionable startup failures. (Liveness and DB checks exist; there is no application logging or request correlation.) (Backlog item 3.)
 - [x] Add backup/restore documentation and a release rollback procedure for database migrations. (Backlog item 2, closed 2026-12-05.)
 - [ ] Add rate limiting for login and protected file/PDF endpoints, and review authorization on every route. (Backlog items 4 and 5.)
-- [ ] Verify audit logs cover login, master-data changes, invoice/payment posting, stock adjustments, reversals, and administrative actions. (Posting, adjustments, returns and reversals are audited; login and master-data changes are not.)
+- [x] Verify audit logs cover login, master-data changes, invoice/payment posting, stock adjustments, reversals, and administrative actions. (Closed 2026-12-06: `tests/test_audit.py` asserts the master-data and manual-journal actions alongside the existing posting, adjustment, return and reversal records.)
 - [ ] Define PWA behavior precisely: cached shell only, no offline financial writes, visible offline state, and login redirect behavior when API access is unavailable.
 - [x] Add a release checklist covering dependency lockfiles, database migrations, Docker images, accessibility, security, and documentation. (In `DEPLOYMENT.md`.)
 
