@@ -206,7 +206,7 @@ Acceptance criteria:
 Tasks:
 
 - [x] Run migrations and the full integration suite against PostgreSQL 16 in Docker; keep SQLite only for fast unit tests where behavior is portable. (Backlog item 1, closed 2026-12-05.)
-- [ ] Add migration upgrade tests from a fresh database and from a representative existing database. (CI validates a fresh upgrade only.)
+- [x] Add migration upgrade tests from a fresh database and from a representative existing database. (Closed 2026-12-06: CI validates the fresh upgrade, and `tests/test_migrations.py` upgrades a populated database from the Phase 2 revision to head and asserts the rows survive and the newer tables exist.)
 - [x] Validate production settings: no development JWT/admin defaults, explicit CORS origins, secure deployment configuration, HTTPS guidance, and secret rotation. (Defaults are rejected at startup in production; CORS, HTTPS and secret handling are documented in `DEPLOYMENT.md`.)
 - [ ] Add readiness/liveness checks for API and database, structured logs, request correlation, and actionable startup failures. (Liveness and DB checks exist; there is no application logging or request correlation.) (Backlog item 3.)
 - [x] Add backup/restore documentation and a release rollback procedure for database migrations. (Backlog item 2, closed 2026-12-05.)
