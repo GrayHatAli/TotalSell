@@ -34,6 +34,14 @@ def create_manual_journal_entry(db: Session, payload: dict, user_id: int | None 
     for line in lines_data:
         db.add(JournalLine(entry_id=entry.id, account_id=line["account_id"], debit=_d(line.get("debit", 0)), credit=_d(line.get("credit", 0)), note=line.get("note")))
 
+    db.add(
+        AuditLog(
+            actor_user_id=user_id,
+            action="manual_journal_entry_created",
+            details=f"entry_id={entry.id} total_debit={_round(total_debit)}",
+            created_at=datetime.now(UTC),
+        )
+    )
     db.commit()
     db.refresh(entry)
     return entry

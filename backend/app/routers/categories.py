@@ -8,7 +8,7 @@ from app.models.category import Category
 from app.models.product import Product
 from app.schemas.category import CategoryCreate, CategoryResponse, CategoryUpdate
 from app.schemas.common import ok
-from app.services.auth import get_current_user
+from app.services.auth import audit_event, get_current_user
 from app.services.category_codes import next_category_code
 from app.services.excel import read_spreadsheet_rows
 
@@ -61,6 +61,7 @@ def create_category(payload: CategoryCreate, db: Session = Depends(get_db), _use
     db.add(category)
     db.commit()
     db.refresh(category)
+    audit_event(db, "category_created", actor_user_id=getattr(_user, "id", None), details=f"category_id={category.id} code={category.code}")
     return ok(CategoryResponse.model_validate(category).model_dump(mode="json"), meta={"id": category.id})
 
 
@@ -135,6 +136,7 @@ def import_categories(file: UploadFile = File(...), db: Session = Depends(get_db
         db.flush()
         created += 1
     db.commit()
+    audit_event(db, "categories_imported", actor_user_id=getattr(_user, "id", None), details=f"created={created} skipped={skipped} failed={failed}")
     return ok(
         {"created": created, "skipped": skipped, "failed": failed, "errors": errors},
         meta={"total_rows": len(rows) - 1},
@@ -176,6 +178,7 @@ def update_category(category_id: int, payload: CategoryUpdate, db: Session = Dep
         setattr(category, key, value)
     db.commit()
     db.refresh(category)
+    audit_event(db, "category_updated", actor_user_id=getattr(_user, "id", None), details=f"category_id={category_id} fields={','.join(sorted(data))}")
     return ok(CategoryResponse.model_validate(category).model_dump(mode="json"))
 
 
@@ -189,12 +192,15 @@ def delete_category(category_id: int, db: Session = Depends(get_db), _user=Depen
     # FKs still point here and hard-deleting would silently detach them.
     has_products = db.query(Product.id).filter(Product.category_id == category_id).first() is not None
     has_children = db.query(Category.id).filter(Category.parent_id == category_id).first() is not None
+    name = category.name
     if has_products or has_children:
         category.deleted_at = datetime.now(UTC)
         db.add(category)
         db.commit()
+        audit_event(db, "category_deleted", actor_user_id=getattr(_user, "id", None), details=f"category_id={category_id} name={name}")
         return ok({"status": "deleted"})
     # Nothing references it: remove the row so its code goes back into the pool.
     db.delete(category)
     db.commit()
+    audit_event(db, "category_deleted", actor_user_id=getattr(_user, "id", None), details=f"category_id={category_id} name={name} permanently=true")
     return ok({"status": "deleted_permanently"})

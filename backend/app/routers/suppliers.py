@@ -13,7 +13,7 @@ from app.schemas.common import ok
 from app.schemas.payment import PaymentResponse
 from app.schemas.purchase import PurchaseInvoiceResponse
 from app.schemas.supplier import SupplierCreate, SupplierResponse, SupplierUpdate
-from app.services.auth import get_current_user
+from app.services.auth import audit_event, get_current_user
 
 router = APIRouter(prefix="/suppliers", tags=["suppliers"])
 
@@ -50,6 +50,7 @@ def create_supplier(payload: SupplierCreate, db: Session = Depends(get_db), _use
     db.add(supplier)
     db.commit()
     db.refresh(supplier)
+    audit_event(db, "supplier_created", actor_user_id=getattr(_user, "id", None), details=f"supplier_id={supplier.id} name={supplier.name}")
     return ok(SupplierResponse.model_validate(supplier).model_dump(mode="json"), meta={"id": supplier.id})
 
 
@@ -109,6 +110,7 @@ def update_supplier(supplier_id: int, payload: SupplierUpdate, db: Session = Dep
         setattr(supplier, key, value)
     db.commit()
     db.refresh(supplier)
+    audit_event(db, "supplier_updated", actor_user_id=getattr(_user, "id", None), details=f"supplier_id={supplier_id} fields={','.join(sorted(data))}")
     return ok(SupplierResponse.model_validate(supplier).model_dump(mode="json"))
 
 
@@ -120,4 +122,5 @@ def delete_supplier(supplier_id: int, db: Session = Depends(get_db), _user=Depen
     supplier.deleted_at = datetime.now(UTC)
     db.add(supplier)
     db.commit()
+    audit_event(db, "supplier_deleted", actor_user_id=getattr(_user, "id", None), details=f"supplier_id={supplier_id} name={supplier.name}")
     return ok({"status": "deleted"})

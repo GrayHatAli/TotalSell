@@ -5,7 +5,7 @@ from app.database import get_db
 from app.models.tag import Tag
 from app.schemas.common import ok
 from app.schemas.tag import TagCreate, TagResponse, TagUpdate
-from app.services.auth import get_current_user
+from app.services.auth import audit_event, get_current_user
 from app.services.excel import read_spreadsheet_rows
 
 router = APIRouter(prefix="/tags", tags=["tags"])
@@ -34,6 +34,7 @@ def create_tag(payload: TagCreate, db: Session = Depends(get_db), _user=Depends(
     db.add(tag)
     db.commit()
     db.refresh(tag)
+    audit_event(db, "tag_created", actor_user_id=getattr(_user, "id", None), details=f"tag_id={tag.id} name={tag.name}")
     return ok(TagResponse.model_validate(tag).model_dump(mode="json"), meta={"id": tag.id})
 
 
@@ -87,6 +88,7 @@ def import_tags(file: UploadFile = File(...), db: Session = Depends(get_db), _us
         db.flush()
         created += 1
     db.commit()
+    audit_event(db, "tags_imported", actor_user_id=getattr(_user, "id", None), details=f"created={created} skipped={skipped} failed={failed}")
     return ok(
         {"created": created, "skipped": skipped, "failed": failed, "errors": errors},
         meta={"total_rows": len(rows) - 1},
@@ -115,6 +117,7 @@ def update_tag(tag_id: int, payload: TagUpdate, db: Session = Depends(get_db), _
         setattr(tag, key, value)
     db.commit()
     db.refresh(tag)
+    audit_event(db, "tag_updated", actor_user_id=getattr(_user, "id", None), details=f"tag_id={tag_id} fields={','.join(sorted(data))}")
     return ok(TagResponse.model_validate(tag))
 
 
@@ -125,4 +128,5 @@ def delete_tag(tag_id: int, db: Session = Depends(get_db), _user=Depends(get_cur
         raise HTTPException(status_code=404, detail="Tag not found")
     db.delete(tag)
     db.commit()
+    audit_event(db, "tag_deleted", actor_user_id=getattr(_user, "id", None), details=f"tag_id={tag_id}")
     return ok({"status": "deleted"})

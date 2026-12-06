@@ -6,7 +6,7 @@ from app.database import get_db
 from app.models.bank_account import BankAccount
 from app.schemas.bank_account import BankAccountCreate, BankAccountResponse, BankAccountUpdate
 from app.schemas.common import ok
-from app.services.auth import get_current_user
+from app.services.auth import audit_event, get_current_user
 
 router = APIRouter(prefix="/bank-accounts", tags=["bank-accounts"])
 
@@ -34,6 +34,7 @@ def create_bank_account(payload: BankAccountCreate, db: Session = Depends(get_db
     db.add(account)
     db.commit()
     db.refresh(account)
+    audit_event(db, "bank_account_created", actor_user_id=getattr(_user, "id", None), details=f"bank_account_id={account.id} name={account.name}")
     return ok(BankAccountResponse.model_validate(account).model_dump(mode="json"), meta={"id": account.id})
 
 
@@ -55,6 +56,7 @@ def update_bank_account(account_id: int, payload: BankAccountUpdate, db: Session
         setattr(account, key, value)
     db.commit()
     db.refresh(account)
+    audit_event(db, "bank_account_updated", actor_user_id=getattr(_user, "id", None), details=f"bank_account_id={account_id} fields={','.join(sorted(data))}")
     return ok(BankAccountResponse.model_validate(account).model_dump(mode="json"))
 
 
@@ -67,4 +69,5 @@ def delete_bank_account(account_id: int, db: Session = Depends(get_db), _user=De
     account.deleted_at = datetime.now(UTC)
     db.add(account)
     db.commit()
+    audit_event(db, "bank_account_deleted", actor_user_id=getattr(_user, "id", None), details=f"bank_account_id={account_id} name={account.name}")
     return ok({"status": "deleted"})

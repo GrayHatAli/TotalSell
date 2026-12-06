@@ -12,7 +12,7 @@ from app.models.tag import Tag
 from app.services.reports import _d
 from app.schemas.common import fail, ok
 from app.schemas.product import ProductCreate, ProductResponse, ProductUpdate
-from app.services.auth import get_current_user
+from app.services.auth import audit_event, get_current_user
 from app.services.barcode_lookup import lookup_barcode_online
 from app.services.category_codes import next_product_sku
 from app.services.excel import XLSX_MEDIA_TYPE, build_template, parse_active, parse_decimal, read_spreadsheet_rows
@@ -142,6 +142,7 @@ def create_product(payload: ProductCreate, db: Session = Depends(get_db), _user=
     db.add(product)
     db.commit()
     db.refresh(product)
+    audit_event(db, "product_created", actor_user_id=getattr(_user, "id", None), details=f"product_id={product.id} sku={product.sku}")
     data = _to_response(product)
     return ok(data, meta={"id": product.id})
 
@@ -252,6 +253,7 @@ def import_products(file: UploadFile = File(...), dry_run: bool = Query(default=
         db.rollback()
     else:
         db.commit()
+        audit_event(db, "products_imported", actor_user_id=getattr(_user, "id", None), details=f"created={created} skipped={skipped}")
     return ok(
         {"created": created, "skipped": skipped, "failed": 0},
         meta={"total_rows": len(rows) - 1, "dry_run": dry_run},
@@ -339,6 +341,7 @@ def update_product(product_id: int, payload: ProductUpdate, db: Session = Depend
         product.tags = tags
     db.commit()
     db.refresh(product)
+    audit_event(db, "product_updated", actor_user_id=getattr(_user, "id", None), details=f"product_id={product_id} fields={','.join(sorted(data))}")
     resp = _to_response(product)
     return ok(resp)
 
@@ -351,4 +354,5 @@ def delete_product(product_id: int, db: Session = Depends(get_db), _user=Depends
     product.deleted_at = datetime.now(UTC)
     db.add(product)
     db.commit()
+    audit_event(db, "product_deleted", actor_user_id=getattr(_user, "id", None), details=f"product_id={product_id} sku={product.sku}")
     return ok({"status": "deleted"})

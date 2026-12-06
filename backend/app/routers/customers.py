@@ -14,7 +14,7 @@ from app.schemas.common import fail, ok
 from app.schemas.customer import CustomerCreate, CustomerResponse, CustomerUpdate
 from app.schemas.payment import PaymentResponse
 from app.schemas.sale import SaleInvoiceResponse
-from app.services.auth import get_current_user
+from app.services.auth import audit_event, get_current_user
 from app.services.excel import XLSX_MEDIA_TYPE, build_template, parse_active, parse_decimal, read_spreadsheet_rows
 
 router = APIRouter(prefix="/customers", tags=["customers"])
@@ -52,6 +52,7 @@ def create_customer(payload: CustomerCreate, db: Session = Depends(get_db), _use
     db.add(customer)
     db.commit()
     db.refresh(customer)
+    audit_event(db, "customer_created", actor_user_id=getattr(_user, "id", None), details=f"customer_id={customer.id} name={customer.name}")
     return ok(CustomerResponse.model_validate(customer).model_dump(mode="json"), meta={"id": customer.id})
 
 
@@ -155,6 +156,7 @@ def import_customers(file: UploadFile = File(...), dry_run: bool = Query(default
         db.rollback()
     else:
         db.commit()
+        audit_event(db, "customers_imported", actor_user_id=getattr(_user, "id", None), details=f"created={created} skipped={skipped}")
     return ok(
         {"created": created, "skipped": skipped, "failed": 0},
         meta={"total_rows": len(rows) - 1, "dry_run": dry_run},
@@ -217,6 +219,7 @@ def update_customer(customer_id: int, payload: CustomerUpdate, db: Session = Dep
         setattr(customer, key, value)
     db.commit()
     db.refresh(customer)
+    audit_event(db, "customer_updated", actor_user_id=getattr(_user, "id", None), details=f"customer_id={customer.id} fields={','.join(sorted(data))}")
     return ok(CustomerResponse.model_validate(customer).model_dump(mode="json"))
 
 
@@ -228,4 +231,5 @@ def delete_customer(customer_id: int, db: Session = Depends(get_db), _user=Depen
     customer.deleted_at = datetime.now(UTC)
     db.add(customer)
     db.commit()
+    audit_event(db, "customer_deleted", actor_user_id=getattr(_user, "id", None), details=f"customer_id={customer_id} name={customer.name}")
     return ok({"status": "deleted"})
