@@ -3,6 +3,7 @@
 	import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser';
 	import { createEventDispatcher } from 'svelte';
 	import { t } from '$lib/i18n';
+	import { cameraErrorKey, normalizeBarcode } from '$lib/barcode';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 
 	const dispatch = createEventDispatcher();
@@ -13,6 +14,7 @@
 	let scanning = false;
 	let starting = false;
 	let error = '';
+	let manualCode = '';
 
 	/**
 	 * Scanning requires a user gesture: browsers are far more willing to show
@@ -21,6 +23,10 @@
 	 */
 	async function startScanning() {
 		error = '';
+		if (!navigator.mediaDevices?.getUserMedia) {
+			error = t('barcode.unsupported');
+			return;
+		}
 		starting = true;
 		try {
 			reader = new BrowserMultiFormatReader();
@@ -43,19 +49,14 @@
 
 			controls = await reader.decodeFromVideoDevice(deviceId, videoEl, (result) => {
 				if (result) {
-					dispatch('scanned', result.getText());
+					dispatch('scanned', normalizeBarcode(result.getText()));
 					stopScanning();
 				}
 			});
 			scanning = true;
 		} catch (e) {
-			if (e instanceof DOMException && e.name === 'NotAllowedError') {
-				error = t('barcode.permissionDenied');
-			} else if (e instanceof DOMException && e.name === 'NotFoundError') {
-				error = t('barcode.noCamera');
-			} else {
-				error = e instanceof Error ? e.message : t('barcode.startFailed');
-			}
+			error = t(`barcode.${cameraErrorKey(e)}`);
+			stopScanning();
 		} finally {
 			starting = false;
 		}
@@ -73,12 +74,25 @@
 		starting = false;
 	}
 
+	/** The fallback for denied cameras, missing hardware and damaged labels. */
+	function submitManual() {
+		const code = normalizeBarcode(manualCode);
+		if (!code) {
+			error = t('barcode.manualEmpty');
+			return;
+		}
+		error = '';
+		manualCode = '';
+		stopScanning();
+		dispatch('scanned', code);
+	}
+
 	onDestroy(() => {
 		stopScanning();
 	});
 </script>
 
-<div class="space-y-2">
+<div class="space-y-3">
 	{#if error}
 		<ErrorBanner message={error} compact />
 	{/if}
@@ -94,4 +108,19 @@
 			{t('common.cancel')}
 		</button>
 	</div>
+	<form class="flex items-end gap-2" on:submit|preventDefault={submitManual}>
+		<label class="flex-1 space-y-1">
+			<span class="text-sm font-medium">{t('barcode.manualLabel')}</span>
+			<input
+				class="input w-full"
+				bind:value={manualCode}
+				placeholder={t('barcode.manualPlaceholder')}
+				autocomplete="off"
+				inputmode="numeric"
+			/>
+		</label>
+		<button class="btn btn-sm btn-primary" type="submit" disabled={!manualCode.trim()}>
+			{t('barcode.manualSubmit')}
+		</button>
+	</form>
 </div>
