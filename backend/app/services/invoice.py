@@ -52,7 +52,12 @@ def _next_number(db: Session, series: str) -> str:
     PostgreSQL workers cannot allocate the same value. SQLite ignores the lock
     hint, which is acceptable for the local test suite.
     """
-    prefix = {"purchase": "INV-P", "sale": "INV-S", "sale_return": "RET-S"}[series]
+    prefix = {
+        "purchase": "INV-P",
+        "sale": "INV-S",
+        "sale_return": "RET-S",
+        "purchase_return": "RET-P",
+    }[series]
     year_month = datetime.now(UTC).strftime("%Y%m")
 
     def lock_counter() -> InvoiceCounter | None:

@@ -553,6 +553,147 @@ def test_sale_return_cannot_exceed_sold(client):
     assert "returnable" in again.json()["error"]["message"]
 
 
+def _purchase_return(client, headers, invoice_id, product_id, quantity, extra=None):
+    payload = {"items": [{"product_id": product_id, "quantity": quantity}], "reason": "Damaged goods"}
+    if extra:
+        payload.update(extra)
+    return client.post(f"/api/v1/purchase-invoices/{invoice_id}/returns", json=payload, headers=headers)
+
+
+def test_purchase_return_reverses_and_reduces_stock(client):
+    headers = login(client)
+    prod, sup, _ = _seed(client, headers)
+    purchase = client.post(
+        "/api/v1/purchase-invoices",
+        json=_purchase_payload(prod, sup, quantity=3, unit_cost=50),
+        headers=headers,
+    )
+    inv_id = purchase.json()["meta"]["id"]
+
+    ret = _purchase_return(client, headers, inv_id, prod, 1)
+    assert ret.status_code == 200, ret.text
+    body = ret.json()["data"]
+    assert body["number"].startswith("RET-P")
+    assert Decimal(str(body["total"])) == Decimal("50.00")
+    assert body["journal_entry_id"] is not None
+    assert body["items"][0]["unit_cost"] == 50
+
+    # Inventory leaves at the purchase cost and the supplier is debited.
+    totals = _journal_totals_by_code(body["journal_entry_id"])
+    assert totals["1140"] == (Decimal("0"), Decimal("50.00"))
+    assert totals["2110"] == (Decimal("50.00"), Decimal("0"))
+    debits = sum(debit for debit, _ in totals.values())
+    credits = sum(credit for _, credit in totals.values())
+    assert debits == credits
+
+    db = SessionLocal()
+    try:
+        remaining = sum(
+            Decimal(str(l.remaining_quantity))
+            for l in db.query(InventoryLot).filter(InventoryLot.product_id == prod).all()
+        )
+        assert remaining == Decimal("2")
+    finally:
+        db.close()
+
+    listed = client.get(f"/api/v1/purchase-invoices/{inv_id}/returns", headers=headers)
+    assert listed.status_code == 200
+    assert [r["number"] for r in listed.json()["data"]] == [body["number"]]
+
+
+def test_purchase_return_reverses_tax_and_discounts(client):
+    headers = login(client)
+    prod, sup, _ = _seed(client, headers)
+    payload = {
+        "supplier_id": sup,
+        "date": "2026-07-01",
+        "discount_pct": 10,
+        "items": [
+            {"product_id": prod, "quantity": 10, "unit_cost": 100, "discount_pct": 5, "tax_pct": 9}
+        ],
+        "payment_method": "credit",
+        "payment_status": "unpaid",
+    }
+    inv_id = client.post("/api/v1/purchase-invoices", json=payload, headers=headers).json()["meta"]["id"]
+
+    ret = _purchase_return(client, headers, inv_id, prod, 2)
+    assert ret.status_code == 200, ret.text
+    body = ret.json()["data"]
+    # 200 gross - 10 line discount = 190; invoice discount 19; tax 9% of 190.
+    assert Decimal(str(body["subtotal"])) == Decimal("171.00")
+    assert Decimal(str(body["tax_amount"])) == Decimal("17.10")
+    assert Decimal(str(body["total"])) == Decimal("188.10")
+
+    totals = _journal_totals_by_code(body["journal_entry_id"])
+    assert totals["1140"] == (Decimal("0"), Decimal("200.00"))
+    assert totals["1150"] == (Decimal("0"), Decimal("17.10"))
+    assert totals["5300"] == (Decimal("29.00"), Decimal("0"))
+    assert totals["2110"] == (Decimal("188.10"), Decimal("0"))
+    debits = sum(debit for debit, _ in totals.values())
+    credits = sum(credit for _, credit in totals.values())
+    assert debits == credits
+
+    db = SessionLocal()
+    try:
+        remaining = sum(
+            Decimal(str(l.remaining_quantity))
+            for l in db.query(InventoryLot).filter(InventoryLot.product_id == prod).all()
+        )
+        assert remaining == Decimal("8")
+    finally:
+        db.close()
+
+
+def test_purchase_return_cannot_exceed_purchased(client):
+    headers = login(client)
+    prod, sup, _ = _seed(client, headers)
+    inv_id = client.post(
+        "/api/v1/purchase-invoices",
+        json=_purchase_payload(prod, sup, quantity=2),
+        headers=headers,
+    ).json()["meta"]["id"]
+
+    assert _purchase_return(client, headers, inv_id, prod, 2).status_code == 200
+    again = _purchase_return(client, headers, inv_id, prod, 1)
+    assert again.status_code == 422
+    assert "returnable" in again.json()["error"]["message"]
+
+
+def test_purchase_return_cannot_return_goods_already_sold(client):
+    headers = login(client)
+    prod, sup, cust = _seed(client, headers)
+    inv_id = client.post(
+        "/api/v1/purchase-invoices",
+        json=_purchase_payload(prod, sup, quantity=3, unit_cost=50),
+        headers=headers,
+    ).json()["meta"]["id"]
+    assert client.post("/api/v1/sale-invoices", json=_sale_payload(prod, cust, quantity=2), headers=headers).status_code == 200
+
+    # Two of the three units are gone; only one is physically returnable.
+    resp = _purchase_return(client, headers, inv_id, prod, 2)
+    assert resp.status_code == 422
+    assert "returnable" in resp.json()["error"]["message"]
+
+
+def test_purchase_return_rejects_product_not_on_invoice(client):
+    headers = login(client)
+    prod, sup, _ = _seed(client, headers)
+    other = client.post(
+        "/api/v1/products",
+        json={"name": "P2", "sale_price": 10, "cost_price": 5, "product_type": "physical"},
+        headers=headers,
+    ).json()["meta"]["id"]
+    inv_id = client.post(
+        "/api/v1/purchase-invoices",
+        json=_purchase_payload(prod, sup, quantity=1),
+        headers=headers,
+    ).json()["meta"]["id"]
+
+    resp = _purchase_return(client, headers, inv_id, other, 1)
+    assert resp.status_code == 422
+    assert "not on invoice" in resp.json()["error"]["message"]
+
+
 def test_journal_reversal_endpoint(client):
     headers = login(client)
     payload = {

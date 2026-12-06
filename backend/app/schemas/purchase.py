@@ -18,6 +18,44 @@ class PurchaseInvoiceBase(BaseModel):
     idempotency_key: str | None = Field(default=None, max_length=100)
 
 
+class PurchaseReturnItemCreate(BaseModel):
+    product_id: int = Field(..., ge=1)
+    quantity: float = Field(..., gt=0)
+
+
+class PurchaseReturnCreate(BaseModel):
+    date: datetime | None = None
+    reason: str | None = Field(default=None, max_length=1000)
+    items: list[PurchaseReturnItemCreate] = Field(..., min_length=1)
+
+
+class PurchaseReturnItemResponse(BaseModel):
+    id: int
+    product_id: int | None = None
+    quantity: float
+    unit_cost: float
+    tax_pct: float
+    line_total: float
+
+    model_config = {"from_attributes": True}
+
+
+class PurchaseReturnResponse(BaseModel):
+    id: int
+    number: str
+    purchase_invoice_id: int
+    date: datetime
+    reason: str | None = None
+    subtotal: float
+    tax_amount: float
+    total: float
+    journal_entry_id: int | None = None
+    created_at: datetime
+    items: list[PurchaseReturnItemResponse] = Field(default_factory=list)
+
+    model_config = {"from_attributes": True}
+
+
 class PurchaseInvoiceCreate(PurchaseInvoiceBase):
     items: list[PurchaseItemCreate] = Field(default_factory=list, min_length=1)
 

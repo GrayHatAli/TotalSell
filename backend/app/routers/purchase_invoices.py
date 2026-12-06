@@ -3,12 +3,18 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.purchase import PurchaseInvoice
+from app.models.purchase import PurchaseInvoice, PurchaseReturn
 from app.schemas.common import ok
 from app.schemas.invoice import PurchaseItemResponse
-from app.schemas.purchase import PurchaseInvoiceCreate, PurchaseInvoiceResponse
+from app.schemas.purchase import (
+    PurchaseInvoiceCreate,
+    PurchaseInvoiceResponse,
+    PurchaseReturnCreate,
+    PurchaseReturnResponse,
+)
 from app.services.auth import get_current_user
 from app.services.invoice import create_purchase_invoice
+from app.services.purchase_return import create_purchase_return
 
 router = APIRouter(prefix="/purchase-invoices", tags=["purchase-invoices"])
 
@@ -71,3 +77,30 @@ def get_purchase_invoice(invoice_id: int, db: Session = Depends(get_db), _user=D
     if invoice is None:
         raise HTTPException(status_code=404, detail="Purchase invoice not found")
     return ok(_to_response(invoice))
+
+
+@router.post("/{invoice_id}/returns")
+def create_purchase_return_endpoint(
+    invoice_id: int,
+    payload: PurchaseReturnCreate,
+    db: Session = Depends(get_db),
+    _user=Depends(get_current_user),
+):
+    """Supplier credit note: reverse the purchase and return goods to the supplier."""
+    try:
+        ret = create_purchase_return(db, invoice_id, payload, user_id=getattr(_user, "id", None))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    data = PurchaseReturnResponse.model_validate(ret).model_dump(mode="json")
+    return ok(data, meta={"id": ret.id})
+
+
+@router.get("/{invoice_id}/returns")
+def list_purchase_returns(invoice_id: int, db: Session = Depends(get_db), _user=Depends(get_current_user)):
+    returns = (
+        db.query(PurchaseReturn)
+        .filter(PurchaseReturn.purchase_invoice_id == invoice_id)
+        .order_by(PurchaseReturn.id)
+        .all()
+    )
+    return ok([PurchaseReturnResponse.model_validate(r).model_dump(mode="json") for r in returns])

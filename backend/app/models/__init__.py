@@ -9,7 +9,7 @@ from app.models.journal import JournalEntry, JournalLine
 from app.models.payment import Payment
 from app.models.product import Product
 from app.models.product_tag import ProductTag
-from app.models.purchase import PurchaseInvoice, PurchaseItem
+from app.models.purchase import PurchaseInvoice, PurchaseItem, PurchaseReturn, PurchaseReturnItem
 from app.models.sale import SaleInvoice, SaleItem, SaleReturn, SaleReturnItem
 from app.models.supplier import Supplier
 from app.models.tag import Tag
@@ -33,6 +33,8 @@ __all__ = [
     "ProductTag",
     "PurchaseInvoice",
     "PurchaseItem",
+    "PurchaseReturn",
+    "PurchaseReturnItem",
     "RefreshToken",
     "SaleInvoice",
     "SaleItem",
