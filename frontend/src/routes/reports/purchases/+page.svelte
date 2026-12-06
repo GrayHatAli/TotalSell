@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { getPurchaseReport, downloadExcel } from '$lib/api/reports';
+	import { getPurchaseReport, downloadExcel, downloadCsv } from '$lib/api/reports';
 	import { t, locale } from '$lib/i18n';
 
 	let fromDate = '';
@@ -36,6 +36,16 @@
 			exportError = e instanceof Error ? e.message : t('reports.exportFailed');
 		}
 	}
+
+	async function exportCsv() {
+		exportError = '';
+		try {
+			const endpoint = `/reports/purchases/csv?from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
+			await downloadCsv(endpoint, 'purchase-report.csv');
+		} catch (e) {
+			exportError = e instanceof Error ? e.message : t('reports.exportFailed');
+		}
+	}
 </script>
 
 {#key $locale}
@@ -52,6 +62,7 @@
 		</label>
 		<button class="btn btn-primary mt-5" on:click={load}>{t('reports.run')}</button>
 		<button class="btn btn-primary mt-5" on:click={exportExcel}>{t('reports.exportExcel')}</button>
+		<button class="btn btn-primary mt-5" on:click={exportCsv}>{t('reports.exportCsv')}</button>
 	</div>
 
 	{#if exportError}

@@ -115,3 +115,27 @@ def test_report_excel(client):
     assert "spreadsheetml" in resp.headers["content-type"]
     assert "attachment" in resp.headers["content-disposition"]
     assert resp.content.startswith(b"PK")  # xlsx is a zip archive
+
+
+def test_report_csv(client):
+    headers = login(client)
+    _seed_sale(client, headers)
+    resp = client.get(
+        "/api/v1/reports/sales/csv?from_date=2026-01-01&to_date=2026-12-31", headers=headers
+    )
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/csv")
+    assert "sales-report.csv" in resp.headers["content-disposition"]
+    lines = resp.content.decode("utf-8-sig").splitlines()
+    assert lines[0] == "Product,Total,Quantity"
+    assert len(lines) > 1
+
+
+def test_report_csv_inventory_and_invalid_type(client):
+    headers = login(client)
+    inv = client.get("/api/v1/reports/inventory/csv", headers=headers)
+    assert inv.status_code == 200
+    assert inv.content.decode("utf-8-sig").splitlines()[0] == "Product,SKU,Stock,Min Stock,Low Stock"
+
+    bad = client.get("/api/v1/reports/nonsense/csv", headers=headers)
+    assert bad.status_code == 400

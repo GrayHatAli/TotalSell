@@ -171,6 +171,7 @@
 	"reports.bySupplier": "By Supplier",
 	"reports.lowStock": "Low Stock Items",
 	"reports.exportExcel": "Export Excel",
+	"reports.exportCsv": "Export CSV",
 	"reports.totalPurchases": "Total Purchases",
 	"reports.invoiceCount": "Invoice Count",
 	"reports.stock": "Stock",

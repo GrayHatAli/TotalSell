@@ -1,3 +1,5 @@
+import csv
+import io
 from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
@@ -88,40 +90,45 @@ def invoice_pdf(invoice_id: int, db: Session = Depends(get_db), _user=Depends(ge
     )
 
 
+def _report_table(
+    report_type: str, db: Session, from_date: str | None, to_date: str | None
+) -> tuple[list[str], list[list]]:
+    """Header and rows shared by the Excel and CSV exports."""
+    if report_type in ("sales", "purchases"):
+        f = _parse_dt(from_date)
+        t = _parse_dt(to_date)
+        if not f or not t:
+            raise HTTPException(status_code=400, detail="from_date and to_date are required")
+        if report_type == "sales":
+            data = get_sales_report(db, f, t)
+            return ["Product", "Total", "Quantity"], [
+                [row["name"], row["total"], row["quantity"]] for row in data["by_product"]
+            ]
+        data = get_purchase_report(db, f, t)
+        return ["Supplier", "Total", "Count"], [
+            [row["name"], row["total"], row["count"]] for row in data["by_supplier"]
+        ]
+    if report_type == "inventory":
+        data = get_inventory_report(db)
+        return ["Product", "SKU", "Stock", "Min Stock", "Low Stock"], [
+            [row["name"], row["sku"], row["stock"], row["min_stock"], "Yes" if row["low_stock"] else "No"]
+            for row in data["items"]
+        ]
+    raise HTTPException(status_code=400, detail="Invalid report type")
+
+
 @router.get("/{report_type}/excel")
 def report_excel(report_type: str, db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None):
     from openpyxl import Workbook
     from io import BytesIO
 
+    header, rows = _report_table(report_type, db, from_date, to_date)
     wb = Workbook()
     ws = wb.active if wb.active is not None else wb.create_sheet()
     ws.title = report_type.capitalize()
-
-    if report_type == "sales":
-        f = _parse_dt(from_date)
-        t = _parse_dt(to_date)
-        if not f or not t:
-            raise HTTPException(status_code=400, detail="from_date and to_date are required")
-        data = get_sales_report(db, f, t)
-        ws.append(["Product", "Total", "Quantity"])
-        for row in data["by_product"]:
-            ws.append([row["name"], row["total"], row["quantity"]])
-    elif report_type == "purchases":
-        f = _parse_dt(from_date)
-        t = _parse_dt(to_date)
-        if not f or not t:
-            raise HTTPException(status_code=400, detail="from_date and to_date are required")
-        data = get_purchase_report(db, f, t)
-        ws.append(["Supplier", "Total", "Count"])
-        for row in data["by_supplier"]:
-            ws.append([row["name"], row["total"], row["count"]])
-    elif report_type == "inventory":
-        data = get_inventory_report(db)
-        ws.append(["Product", "SKU", "Stock", "Min Stock", "Low Stock"])
-        for row in data["items"]:
-            ws.append([row["name"], row["sku"], row["stock"], row["min_stock"], "Yes" if row["low_stock"] else "No"])
-    else:
-        raise HTTPException(status_code=400, detail="Invalid report type")
+    ws.append(header)
+    for row in rows:
+        ws.append(row)
 
     buf = BytesIO()
     wb.save(buf)
@@ -130,4 +137,19 @@ def report_excel(report_type: str, db: Session = Depends(get_db), _user=Depends(
         content=buf.read(),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{report_type}-report.xlsx"'},
+    )
+
+
+@router.get("/{report_type}/csv")
+def report_csv(report_type: str, db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None):
+    header, rows = _report_table(report_type, db, from_date, to_date)
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(header)
+    writer.writerows(rows)
+    # BOM so Excel opens Persian text as UTF-8 instead of mojibake.
+    return Response(
+        content="\ufeff" + buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{report_type}-report.csv"'},
     )

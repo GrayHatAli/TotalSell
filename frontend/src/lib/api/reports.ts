@@ -106,6 +106,10 @@ export async function downloadExcel(endpoint: string, filename = 'report.xlsx'):
 	await apiDownload(endpoint, filename);
 }
 
+export async function downloadCsv(endpoint: string, filename = 'report.csv'): Promise<void> {
+	await apiDownload(endpoint, filename);
+}
+
 export async function downloadInvoicePdf(
 	invoiceId: number,
 	type: 'sale' | 'purchase',

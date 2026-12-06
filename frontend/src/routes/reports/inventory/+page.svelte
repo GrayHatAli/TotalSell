@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { getInventoryReport, downloadExcel } from '$lib/api/reports';
+	import { getInventoryReport, downloadExcel, downloadCsv } from '$lib/api/reports';
 	import { t, locale } from '$lib/i18n';
 
 	let data: any = null;
@@ -21,6 +21,15 @@
 		exportError = '';
 		try {
 			await downloadExcel('/reports/inventory/excel', 'inventory-report.xlsx');
+		} catch (e) {
+			exportError = e instanceof Error ? e.message : t('reports.exportFailed');
+		}
+	}
+
+	async function exportCsv() {
+		exportError = '';
+		try {
+			await downloadCsv('/reports/inventory/csv', 'inventory-report.csv');
 		} catch (e) {
 			exportError = e instanceof Error ? e.message : t('reports.exportFailed');
 		}
@@ -69,6 +78,7 @@
 
 		<div class="mt-4">
 			<button class="btn btn-primary" on:click={exportExcel}>{t('reports.exportExcel')}</button>
+			<button class="btn btn-primary" on:click={exportCsv}>{t('reports.exportCsv')}</button>
 			{#if exportError}
 				<p class="mt-2 text-sm text-error-700 dark:text-error-300">{exportError}</p>
 			{/if}
