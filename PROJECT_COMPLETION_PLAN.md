@@ -175,7 +175,7 @@ Acceptance criteria:
 
 **Priority:** P1  
 **Goal:** Make all completed backend workflows usable, accessible, localized, and safe in the browser.  
-**Status:** Partially implemented on 2026-12-04: downloads are authenticated, the check gate is green, and the build receives its API URL. Shared components and bilingual coverage were closed on 2026-12-05 (backlog item 10), as were the invoice detail views, the invoice-form UX and a Playwright smoke suite that runs the core flow at desktop and 375px. Remaining: the RTL audit, barcode resilience, and complete mobile verification of the remaining pages.
+**Status:** Partially implemented on 2026-12-04: downloads are authenticated, the check gate is green, and the build receives its API URL. Shared components and bilingual coverage were closed on 2026-12-05 (backlog item 10), as were the invoice detail views, the invoice-form UX, a Playwright smoke suite that runs the core flow at desktop and 375px, and the barcode resilience work. Remaining: the RTL audit, complete mobile verification of the remaining pages, and smoke coverage for sales invoices and returns.
 
 Tasks:
 
@@ -186,9 +186,9 @@ Tasks:
 - [x] Add invoice detail views with printable/PDF actions, payment history, stock effects, and journal references. (Closed 2026-12-05: `/sales/[id]` and `/purchases/[id]` render from the existing invoice, payment and stock endpoints, and the journal lines come from the general-ledger reference filter.)
 - [x] Make report/PDF/Excel downloads use the authenticated API client or a token-safe download mechanism; direct unauthenticated `window.open`/anchor URLs must not be relied on. (`apiDownload` fetches as a blob with the bearer header and saves it.)
 - [x] Improve invoice forms with searchable product/customer/supplier selection, per-line validation, stock feedback, totals preview, duplicate-submit protection, and clear transaction errors. (Closed 2026-12-05: `SearchSelect.svelte` replaces the plain pickers, `invoiceForm.ts` holds the line/header rules, stock check, payload builders and single-submit lock, and create failures now show inside the open modal.)
-- [ ] Make barcode scanning resilient: permission denial, no camera, unsupported device, repeated scans, unmatched code, and manual fallback.
+- [x] Make barcode scanning resilient: permission denial, no camera, unsupported device, repeated scans, unmatched code, and manual fallback. (Closed 2026-12-06: the scanner maps `NotAllowedError`/`NotFoundError`/other failures to localized messages, reports a browser without `mediaDevices`, stops after a successful decode, and always offers manual code entry, which trims scanner padding. `src/lib/barcode.test.ts` covers the mapping and trimming; `e2e/barcode-fallback.spec.ts` resolves a typed code into an invoice line and checks the unknown-code message at desktop and 375px.)
 - [ ] Complete mobile checks at 375px, 768px, 1024px, and desktop widths, including tables, modals, sidebar, camera view, and touch targets.
-- [x] Add component/unit tests for API helpers and critical form calculations; add browser smoke tests for login, master data, invoice posting, payment, reports, and barcode fallback. (Unit tests were closed in backlog item 9 (`f13e992`). The Playwright suite added 2026-12-05 runs login, customer creation, purchase-invoice posting through the searchable form, payment posting and the sales report at 1280px and 375px, asserting the posted payload and that the page does not scroll sideways; the barcode-fallback step stays blocked on the barcode-resilience task below.)
+- [x] Add component/unit tests for API helpers and critical form calculations; add browser smoke tests for login, master data, invoice posting, payment, reports, and barcode fallback. (Unit tests were closed in backlog item 9 (`f13e992`). The Playwright suite added 2026-12-05 runs login, customer creation, purchase-invoice posting through the searchable form, payment posting and the sales report at 1280px and 375px, asserting the posted payload and that the page does not scroll sideways; the barcode fallback is covered by `e2e/barcode-fallback.spec.ts`.)
 
 Acceptance criteria:
 
