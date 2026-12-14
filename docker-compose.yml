@@ -30,6 +30,32 @@ services:
       db:
         condition: service_healthy
 
+  # Scheduled backups: one dump on start, then every BACKUP_INTERVAL_SECONDS.
+  # The backend image already carries pg_dump 16 for the server, and ./backend is
+  # bind-mounted so the dumps appear in backend/backups (git-ignored).
+  backup:
+    build:
+      context: ./backend
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while :; do
+          python -m app.backup backup --keep "$${BACKUP_KEEP}" || echo "backup failed" >&2
+          sleep "$${BACKUP_INTERVAL_SECONDS}"
+        done
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://totalsell:totalsell@db:5432/totalsell}
+      BACKUP_KEEP: ${BACKUP_KEEP:-7}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
   frontend:
     build:
       context: ./frontend

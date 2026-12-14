@@ -121,6 +121,20 @@ def restore(source: Path, *, force: bool = False) -> None:
         )
 
 
+def prune(directory: Path, keep: int, suffix: str) -> list[Path]:
+    """Delete the oldest ``totalsell-*`` backups so at most ``keep`` with ``suffix`` remain."""
+    if keep < 1:
+        raise BackupError("--keep must be at least 1; refusing to delete every backup")
+    files = sorted(
+        (path for path in directory.glob(f"totalsell-*{suffix}") if path.is_file()),
+        key=lambda path: path.stat().st_mtime,
+    )
+    stale = files[:-keep]
+    for path in stale:
+        path.unlink()
+    return stale
+
+
 def _default_dest() -> Path:
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     suffix = ".sqlite3" if _is_sqlite(_database_url()) else ".dump"
@@ -132,6 +146,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     backup_parser = sub.add_parser("backup", help="write a backup into backend/backups")
     backup_parser.add_argument("--output", type=Path, help="file to write (default: backups/totalsell-<timestamp>)")
+    backup_parser.add_argument("--keep", type=int, help="keep only this many backups in the output folder, oldest deleted")
     restore_parser = sub.add_parser("restore", help="replace the live database with a backup")
     restore_parser.add_argument("file", help="backup path, or a file name inside backend/backups")
     restore_parser.add_argument("--force", action="store_true", help="required: confirms the live database is replaced")
@@ -139,7 +154,10 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.command == "backup":
-            print(backup(args.output or _default_dest()))
+            written = backup(args.output or _default_dest())
+            print(written)
+            if args.keep is not None:
+                print(f"pruned {len(prune(written.parent, args.keep, written.suffix))} old backup(s)")
         else:
             path = Path(args.file)
             restore(path if path.is_file() else BACKUPS_DIR / path, force=args.force)
