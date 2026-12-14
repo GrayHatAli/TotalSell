@@ -150,15 +150,15 @@ Acceptance criteria:
 
 **Priority:** P1  
 **Goal:** Turn the current basic accounting/reporting implementation into a dependable management layer.  
-**Status:** Mostly implemented on 2026-12-03: reversal workflow, customer/supplier statements, and accounting tests are in place; journal entry detail, opening balances, account hierarchy and the wider report set remain.
+**Status:** Mostly implemented on 2026-12-03: reversal workflow, customer/supplier statements, and accounting tests are in place. On 2026-12-14 opening balances, a two-level account hierarchy and a fiscal-year lock landed; the wider report set is partially done (aging, stock valuation). Journal entry detail and CSV export were closed earlier.
 
 Tasks:
 
 - [x] Add journal entry detail retrieval with nested lines, account validation, date filtering, and consistent pagination. (Closed 2026-12-06: `GET /accounting/journal-entries/{id}` returns the entry with nested lines carrying account code and name plus a balance check, and the ledger list paginates with `meta`.)
 - [x] Add reversal-entry workflows and prevent mutation/deletion of posted entries.
-- [ ] Add opening balances and a documented retained-earnings treatment so the balance sheet remains meaningful across periods. (Unposted net profit now counts toward equity; explicit opening balances remain.)
-- [ ] Add account hierarchy/parent support and safe chart-of-accounts administration, including protection for system account codes used by invoice posting.
-- [ ] Expand reports to match the design scope: cash-flow summary, tax/VAT summary, receivables/payables aging, top products, sales by category, customer purchase history, stock valuation, and movement history.
+- [x] Add opening balances and a documented retained-earnings treatment so the balance sheet remains meaningful across periods. (Closed 2026-12-14: `POST /accounting/opening-balances` writes one balanced `OPENING` entry per year, dated at the year start; the trial balance and every report read it as a normal entry. Unposted net profit still counts toward equity, which is the documented retained-earnings treatment, and a year can be closed with the fiscal-year lock.)
+- [x] Add account hierarchy/parent support and safe chart-of-accounts administration, including protection for system account codes used by invoice posting. (Closed 2026-12-14: admin-only create and patch endpoints enforce two levels and a matching parent type, and the seeded codes used by invoice and payment posting cannot be moved or deactivated.)
+- [ ] Expand reports to match the design scope: cash-flow summary, tax/VAT summary, receivables/payables aging, top products, sales by category, customer purchase history, stock valuation, and movement history. (Aging and stock valuation landed 2026-12-14; top products is the sales report's product table. Cash-flow, tax/VAT summary, sales by category, customer purchase history and movement history remain.)
 - [x] Add CSV export in addition to PDF and Excel where specified. (Closed 2026-12-06: `/reports/{sales,purchases,inventory}/csv` shares one table builder with the Excel export, writes a UTF-8 BOM for Excel, and the three report pages have an Export CSV button with bilingual labels.)
 - [x] Make report date boundaries timezone-safe and consistent between frontend, API, and database.
 - [ ] Move expensive report aggregation to grouped SQL queries and add indexes based on query plans; avoid one query per product. (Backlog item 6.)
@@ -194,7 +194,7 @@ Tasks:
 Acceptance criteria:
 
 - [x] `npm run check` and `npm run build` pass.
-- [ ] All primary workflows are available in English and Persian with correct RTL behavior.
+- [ ] All primary workflows are available in English and Persian with correct RTL behavior. (Displayed dates now use the Persian calendar with Persian digits when the locale is `fa`; storage and filters stay Gregorian.)
 - [x] Authenticated users can view/download protected reports and invoices.
 - [x] Critical workflows pass browser smoke tests on desktop and mobile viewport sizes. (`e2e/invoice-smoke.spec.ts` now runs login, customer creation, a purchase invoice through the form, a payment, a purchase return, a sale invoice, a sale return and the sales report at 1280px and 375px; the barcode fallback has its own spec.)
 
@@ -211,9 +211,9 @@ Tasks:
 - [x] Validate production settings: no development JWT/admin defaults, explicit CORS origins, secure deployment configuration, HTTPS guidance, and secret rotation. (Defaults are rejected at startup in production; CORS, HTTPS and secret handling are documented in `DEPLOYMENT.md`.)
 - [ ] Add readiness/liveness checks for API and database, structured logs, request correlation, and actionable startup failures. (Liveness and DB checks exist; there is no application logging or request correlation.) (Backlog item 3.)
 - [x] Add backup/restore documentation and a release rollback procedure for database migrations. (Backlog item 2, closed 2026-12-05.)
-- [ ] Add rate limiting for login and protected file/PDF endpoints, and review authorization on every route. (Backlog items 4 and 5.)
-- [x] Verify audit logs cover login, master-data changes, invoice/payment posting, stock adjustments, reversals, and administrative actions. (Closed 2026-12-06: `tests/test_audit.py` asserts the master-data and manual-journal actions alongside the existing posting, adjustment, return and reversal records.)
-- [ ] Define PWA behavior precisely: cached shell only, no offline financial writes, visible offline state, and login redirect behavior when API access is unavailable.
+- [ ] Add rate limiting for login and protected file/PDF endpoints, and review authorization on every route. (Backlog items 4 and 5. Login is throttled at 5 failures per minute per email and client address; export and PDF endpoints have no limit yet.)
+- [x] Verify audit logs cover login, master-data changes, invoice/payment posting, stock adjustments, reversals, and administrative actions. (Closed 2026-12-06: `tests/test_audit.py` asserts the master-data and manual-journal actions alongside the existing posting, adjustment, return and reversal records. 2026-12-14: administrators can read the log at `GET /audit/logs` and in Settings with filters, and rows older than `AUDIT_RETENTION_DAYS` (90) are deleted at startup and once a day.)
+- [x] Define PWA behavior precisely: cached shell only, no offline financial writes, visible offline state, and login redirect behavior when API access is unavailable. (Closed 2026-12-14: API requests are `NetworkOnly`, the navigation fallback refuses `/api/`, and an offline banner replaces the old silent failure. No offline write queue exists by design.)
 - [x] Add a release checklist covering dependency lockfiles, database migrations, Docker images, accessibility, security, and documentation. (In `DEPLOYMENT.md`.)
 
 Acceptance criteria:

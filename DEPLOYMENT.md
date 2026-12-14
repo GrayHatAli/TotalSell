@@ -23,6 +23,19 @@ deploys to Vercel with caveats (see "Option B: everything on Vercel" below).
 | `BARCODENEST_API_KEY` | backend | Optional. Online barcode lookup fallback. |
 | `BACKUP_INTERVAL_SECONDS` | backup | Seconds between dumps in the compose `backup` service (default 86400). |
 | `BACKUP_KEEP` | backup | Dumps to keep in `backend/backups/`; older ones are deleted after each dump (default 7). |
+| `AUDIT_RETENTION_DAYS` | backend | Days an audit row is kept (default 90). Older rows are deleted at startup and once a day. |
+
+### Audit log and fiscal year lock
+
+Administrators read the audit log in **Settings → Audit log** (or
+`GET /api/v1/audit/logs`). The pass that deletes rows older than
+`AUDIT_RETENTION_DAYS` runs when the API starts and every 24 hours after that,
+so a restart is never required to apply a shorter window.
+
+To close a year, lock it in **Settings → Fiscal year lock**. A locked year
+rejects manual entries, reversals, invoices, payments, returns and stock
+adjustments dated inside it; unlock it to correct a mistake. Lock the year only
+after opening balances and the last period entries are posted.
 
 ### Frontend environment variable gotcha
 
