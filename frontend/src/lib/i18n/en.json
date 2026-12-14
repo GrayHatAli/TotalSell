@@ -376,5 +376,10 @@
 	"settings.fiscalLock": "Lock year",
 	"settings.fiscalUnlock": "Unlock",
 	"settings.fiscalHint": "A locked year rejects new journal entries, invoices and payments.",
-	"settings.fiscalEmpty": "No year is locked."
+	"settings.fiscalEmpty": "No year is locked.",
+	"openingBalances.title": "Opening balances",
+	"openingBalances.description": "Enter the starting balance for each account. Debits and credits must match. A year has one opening entry.",
+	"openingBalances.year": "Fiscal year",
+	"openingBalances.save": "Post opening balances",
+	"openingBalances.saved": "Opening balances posted"
 }

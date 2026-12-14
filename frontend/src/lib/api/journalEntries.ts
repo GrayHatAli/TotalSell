@@ -34,3 +34,15 @@ export async function createJournalEntry(payload: { date: string; description?: 
 	if (!body?.data) throw new Error(t('common.saveFailed'));
 	return body.data;
 }
+
+export async function createOpeningBalance(payload: {
+	year: number;
+	lines: { account_id: number; debit: number; credit: number }[];
+}): Promise<{ id: number }> {
+	const body = await apiRequest<any>('/accounting/opening-balances', {
+		method: 'POST',
+		body: JSON.stringify(payload)
+	});
+	if (!body?.data) throw new Error(t('common.saveFailed'));
+	return body.data;
+}

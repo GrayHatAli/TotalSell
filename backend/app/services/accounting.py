@@ -21,7 +21,9 @@ def _round(v: Decimal) -> Decimal:
     return v.quantize(Q, rounding=ROUND_HALF_UP)
 
 
-def create_manual_journal_entry(db: Session, payload: dict, user_id: int | None = None) -> JournalEntry:
+def create_manual_journal_entry(
+    db: Session, payload: dict, user_id: int | None = None, reference_type: str = "MANUAL"
+) -> JournalEntry:
     ensure_period_open(db, payload["date"])
     lines_data = payload.pop("lines", [])
     total_debit = sum(_d(line.get("debit", 0)) for line in lines_data)
@@ -29,7 +31,7 @@ def create_manual_journal_entry(db: Session, payload: dict, user_id: int | None 
     if total_debit != total_credit:
         raise ValueError(f"Debits ({total_debit}) do not equal credits ({total_credit})")
 
-    entry = JournalEntry(date=payload["date"], description=payload.get("description"), reference_type="MANUAL", reference_id=None, created_by=user_id)
+    entry = JournalEntry(date=payload["date"], description=payload.get("description"), reference_type=reference_type, reference_id=None, created_by=user_id)
     db.add(entry)
     db.flush()
 
@@ -47,6 +49,28 @@ def create_manual_journal_entry(db: Session, payload: dict, user_id: int | None 
     db.commit()
     db.refresh(entry)
     return entry
+
+
+def create_opening_balance(
+    db: Session, year: int, date: datetime, lines: list[dict], user_id: int | None = None
+) -> JournalEntry:
+    """Post the one opening-balance entry for a year.
+
+    The entry is a normal journal entry, so the trial balance, balance sheet
+    and every report read it like any other posting. A year keeps exactly one
+    opening entry; posting again is a mistake, not an edit.
+    """
+    existing = (
+        db.query(JournalEntry)
+        .filter(JournalEntry.reference_type == "OPENING")
+        .filter(func.extract("year", JournalEntry.date) == year)
+        .first()
+    )
+    if existing is not None:
+        raise ValueError(f"Fiscal year {year} already has an opening balance entry ({existing.id})")
+
+    payload = {"date": date, "description": f"Opening balances {year}", "lines": lines}
+    return create_manual_journal_entry(db, payload, user_id=user_id, reference_type="OPENING")
 
 
 def create_reversal_entry(db: Session, entry_id: int, user_id: int | None = None, reason: str | None = None) -> JournalEntry:

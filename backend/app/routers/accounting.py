@@ -3,8 +3,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.schemas.accounting import OpeningBalanceCreate
 from app.schemas.common import ok
-from app.services.accounting import create_manual_journal_entry, create_reversal_entry, get_balance_sheet, get_general_ledger, get_journal_entry, get_profit_loss, get_trial_balance
+from app.services.accounting import create_manual_journal_entry, create_opening_balance, create_reversal_entry, get_balance_sheet, get_general_ledger, get_journal_entry, get_profit_loss, get_trial_balance
 from app.services.auth import get_current_admin, get_current_user
 from app.services.periods import list_locked_years, lock_year, unlock_year
 
@@ -60,6 +61,24 @@ def journal_entry_detail(entry_id: int, db: Session = Depends(get_db), _user=Dep
 def general_ledger(db: Session = Depends(get_db), _user = Depends(get_current_user), account_id: int | None = None, from_date: str | None = None, to_date: str | None = None):
     ledger = get_general_ledger(db, account_id=account_id, from_date=_parse_dt(from_date), to_date=_parse_dt(to_date))
     return ok(ledger)
+
+
+@router.post("/opening-balances")
+def opening_balances(payload: OpeningBalanceCreate, db: Session = Depends(get_db), _user=Depends(get_current_admin)):
+    date = payload.date or datetime(payload.year, 1, 1, tzinfo=UTC)
+    if date.year != payload.year:
+        raise HTTPException(status_code=400, detail="date must fall in the requested year")
+    try:
+        entry = create_opening_balance(
+            db,
+            payload.year,
+            date,
+            [line.model_dump() for line in payload.lines],
+            user_id=getattr(_user, "id", None),
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return ok({"id": entry.id, "date": entry.date.isoformat(), "description": entry.description})
 
 
 @router.get("/fiscal-years")

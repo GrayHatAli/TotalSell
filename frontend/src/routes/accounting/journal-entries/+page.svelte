@@ -22,7 +22,10 @@
 
 {#key $locale}
 <div class="max-w-5xl mx-auto space-y-6">
-	<h1 class="text-2xl font-bold">{t('nav.accounting')}</h1>
+	<div class="flex flex-wrap items-center justify-between gap-3">
+		<h1 class="text-2xl font-bold">{t('nav.accounting')}</h1>
+		<a class="btn" href="/accounting/opening-balances">{t('openingBalances.title')}</a>
+	</div>
 
 	{#if error}
 		<ErrorBanner message={error} />
