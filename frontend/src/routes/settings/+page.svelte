@@ -7,6 +7,7 @@
 	import { t, locale } from '$lib/i18n';
 	import { formatDateTime } from '$lib/dates';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
+	import DateInput from '$lib/components/DateInput.svelte';
 
 	let users: UserResponse[] = [];
 	let usersLoaded = false;
@@ -247,11 +248,11 @@
 				</label>
 				<label class="space-y-1">
 					<span class="text-sm font-medium">{t('settings.auditFrom')}</span>
-					<input class="input w-full" type="date" bind:value={auditFilters.from_date} />
+					<DateInput bind:value={auditFilters.from_date} />
 				</label>
 				<label class="space-y-1">
 					<span class="text-sm font-medium">{t('settings.auditTo')}</span>
-					<input class="input w-full" type="date" bind:value={auditFilters.to_date} />
+					<DateInput bind:value={auditFilters.to_date} />
 				</label>
 				<div class="sm:col-span-3">
 					<button class="btn btn-primary" type="submit">{t('settings.auditFilter')}</button>

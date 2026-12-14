@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { getProfitLoss } from '$lib/api/reports';
 	import { t, locale } from '$lib/i18n';
+	import DateInput from '$lib/components/DateInput.svelte';
 
 	let fromDate = '';
 	let toDate = '';
@@ -33,11 +34,11 @@
 	<div class="flex gap-4">
 		<label class="space-y-1">
 			<span class="text-sm font-medium">{t('reports.from')}</span>
-			<input class="input" type="date" bind:value={fromDate} />
+			<DateInput bind:value={fromDate} />
 		</label>
 		<label class="space-y-1">
 			<span class="text-sm font-medium">{t('reports.to')}</span>
-			<input class="input" type="date" bind:value={toDate} />
+			<DateInput bind:value={toDate} />
 		</label>
 		<button class="btn btn-primary mt-5" on:click={load}>{t('reports.run')}</button>
 	</div>

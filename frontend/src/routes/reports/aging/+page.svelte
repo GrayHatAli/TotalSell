@@ -3,6 +3,7 @@
 	import { getAgingReport, type AgingReport } from '$lib/api/reports';
 	import { t, locale } from '$lib/i18n';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
+	import DateInput from '$lib/components/DateInput.svelte';
 
 	let asOf = new Date().toISOString().slice(0, 10);
 	let data: AgingReport | null = null;
@@ -46,7 +47,7 @@
 	<div class="flex flex-wrap items-end gap-4">
 		<label class="space-y-1">
 			<span class="text-sm font-medium">{t('reports.asOfDate')}</span>
-			<input class="input" type="date" bind:value={asOf} />
+			<DateInput bind:value={asOf} />
 		</label>
 		<button class="btn btn-primary" on:click={load}>{t('reports.run')}</button>
 	</div>
