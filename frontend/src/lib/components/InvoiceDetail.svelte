@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t, locale } from '$lib/i18n';
+	import { formatDate } from '$lib/dates';
 	import { loadInvoiceDetail, detailErrorMessage, type InvoiceDetail, type InvoiceKind } from '$lib/invoiceDetail';
 	import { downloadInvoicePdf } from '$lib/api/reports';
 	import { methodLabel, movementLabel, statusLabel } from '$lib/invoiceLabels';
@@ -122,7 +123,7 @@
 			<div class="card grid grid-cols-1 gap-4 p-4 text-sm sm:grid-cols-3">
 				<div>
 					<span class="text-muted">{t('invoice.date')}</span>
-					<p>{detail.invoice.date ? detail.invoice.date.slice(0, 10) : '—'}</p>
+					<p>{formatDate(detail.invoice.date, $locale)}</p>
 				</div>
 				<div>
 					<span class="text-muted">{kind === 'sale' ? t('sales.customer') : t('purchases.supplier')}</span>
@@ -229,7 +230,7 @@
 							{:else}
 								{#each detail.payments as payment}
 									<tr>
-										<td>{payment.date ? payment.date.slice(0, 10) : '—'}</td>
+										<td>{formatDate(payment.date, $locale)}</td>
 										<td>{methodLabel(payment.method)}</td>
 										<td>{Number(payment.amount).toLocaleString()}</td>
 									</tr>
@@ -261,7 +262,7 @@
 								{#each returns as entry}
 									<tr>
 										<td class="font-semibold">{entry.number}</td>
-										<td>{entry.date ? entry.date.slice(0, 10) : '—'}</td>
+										<td>{formatDate(entry.date, $locale)}</td>
 										<td>{Number(entry.total).toLocaleString()}</td>
 									</tr>
 								{/each}

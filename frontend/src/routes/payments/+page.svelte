@@ -3,6 +3,7 @@
 	import { listPayments, createPayment } from '$lib/api/payments';
 	import { listBankAccounts } from '$lib/api/bankAccounts';
 	import { t, locale } from '$lib/i18n';
+	import { formatDate } from '$lib/dates';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 
 	let payments: { items: any[]; total: number; page: number; page_size: number } = { items: [], total: 0, page: 1, page_size: 20 };
@@ -83,7 +84,7 @@
 						<td>{Number(p.amount).toLocaleString()}</td>
 						<td>{p.method}</td>
 						<td>{accounts.find((a) => a.id === p.bank_account_id)?.name || '—'}</td>
-						<td>{p.date ? p.date.slice(0, 10) : ''}</td>
+						<td>{formatDate(p.date, $locale)}</td>
 					</tr>
 				{/each}
 				</tbody>

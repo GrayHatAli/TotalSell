@@ -4,7 +4,8 @@
 	import { listAuditLogs, type AuditLogRow } from '$lib/api/audit';
 	import { listFiscalYearLocks, lockFiscalYear, unlockFiscalYear, type FiscalYearLock } from '$lib/api/periods';
 	import { createAccount, listAccounts, type Account } from '$lib/api/accounts';
-	import { t } from '$lib/i18n';
+	import { t, locale } from '$lib/i18n';
+	import { formatDateTime } from '$lib/dates';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 
 	let users: UserResponse[] = [];
@@ -270,7 +271,7 @@
 					<tbody>
 						{#each auditLogs as row (row.id)}
 							<tr>
-								<td class="whitespace-nowrap">{row.created_at ? row.created_at.slice(0, 16).replace('T', ' ') : '—'}</td>
+								<td class="whitespace-nowrap">{formatDateTime(row.created_at, $locale)}</td>
 								<td>{row.action}</td>
 								<td>{row.actor_email || t('settings.auditSystem')}</td>
 								<td class="text-sm">{row.details || '—'}</td>

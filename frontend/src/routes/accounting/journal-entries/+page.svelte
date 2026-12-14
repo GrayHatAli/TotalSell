@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { listJournalEntries } from '$lib/api/journalEntries';
 	import { t, locale } from '$lib/i18n';
+	import { formatDate } from '$lib/dates';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 
 	let entries: any[] = [];
@@ -51,7 +52,7 @@
 					{#each entries as e}
 						<tr>
 							<td>{e.entry_id || e.id}</td>
-							<td>{e.date ? e.date.slice(0, 10) : ''}</td>
+							<td>{formatDate(e.date, $locale)}</td>
 							<td>{e.description || '—'}</td>
 							<td>{e.reference_type || '—'}</td>
 							<td>{e.reference_id || '—'}</td>

@@ -6,6 +6,7 @@
 	import { listProducts } from '$lib/api/products';
 	import { barcodeLookup } from '$lib/api/barcode';
 	import { t, locale } from '$lib/i18n';
+	import { formatDate } from '$lib/dates';
 	import { methodLabel, statusLabel } from '$lib/invoiceLabels';
 	import { invoiceTotals } from '$lib/money';
 	import BarcodeScanner from '$lib/components/BarcodeScanner.svelte';
@@ -163,7 +164,7 @@
 					{#each invoices.items as inv}
 						<tr>
 							<td class="font-medium"><a class="hover:underline" href={`/purchases/${inv.id}`}>{inv.number}</a></td>
-							<td>{inv.date ? inv.date.slice(0, 10) : ''}</td>
+							<td>{formatDate(inv.date, $locale)}</td>
 							<td>{suppliersList.find(s => s.id === inv.supplier_id)?.name || '—'}</td>
 							<td>{Number(inv.total).toLocaleString()}</td>
 							<td>
