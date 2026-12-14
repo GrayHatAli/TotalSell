@@ -28,3 +28,28 @@ export async function fetchMe(): Promise<UserResponse> {
 	if (!body.data) throw new Error('Failed to fetch user');
 	return body.data;
 }
+
+export async function listUsers(): Promise<UserResponse[]> {
+	const body = await apiRequest<UserResponse[]>('/auth/users');
+	return body.data ?? [];
+}
+
+export async function createUser(payload: {
+	email: string;
+	password: string;
+	is_admin: boolean;
+}): Promise<UserResponse> {
+	const body = await apiRequest<UserResponse>('/auth/users', {
+		method: 'POST',
+		body: JSON.stringify(payload)
+	});
+	if (!body.data) throw new Error('Failed to create user');
+	return body.data;
+}
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+	await apiRequest('/auth/me/password', {
+		method: 'POST',
+		body: JSON.stringify({ current_password: currentPassword, new_password: newPassword })
+	});
+}

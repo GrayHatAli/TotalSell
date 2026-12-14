@@ -347,5 +347,16 @@
 	"invoice.inStock": "In stock: {qty}",
 	"invoice.insufficientStock": "Only {qty} in stock",
 	"invoice.fixErrors": "Fix the highlighted lines before saving",
-	"purchases.supplierRequired": "Select a supplier"
+	"purchases.supplierRequired": "Select a supplier",
+	"settings.title": "Settings",
+	"settings.users": "Users",
+	"settings.addUser": "Add user",
+	"settings.role": "Role",
+	"settings.roleAdmin": "Administrator",
+	"settings.roleStaff": "Staff",
+	"settings.changePassword": "Change password",
+	"settings.currentPassword": "Current password",
+	"settings.newPassword": "New password",
+	"settings.passwordChanged": "Password changed",
+	"settings.userCreated": "User created"
 }

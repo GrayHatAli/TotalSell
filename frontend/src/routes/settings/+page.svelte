@@ -1,0 +1,144 @@
+<script lang="ts">
+	import { currentUser } from '$lib/stores/auth';
+	import { changePassword, createUser, listUsers, type UserResponse } from '$lib/api/auth';
+	import { t } from '$lib/i18n';
+	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
+
+	let users: UserResponse[] = [];
+	let usersLoaded = false;
+	let usersError = '';
+	let createError = '';
+	let createdEmail = '';
+	let passwordError = '';
+	let passwordSaved = false;
+	let saving = false;
+	let newUser = { email: '', password: '', is_admin: false };
+	let passwords = { current: '', next: '' };
+
+	// The layout fills currentUser after mount, so wait for it before the admin call.
+	// The list request itself is admin-only; staff never sends it.
+	$: if ($currentUser && !usersLoaded) {
+		usersLoaded = true;
+		if ($currentUser.is_admin) loadUsers();
+	}
+
+	async function loadUsers() {
+		usersError = '';
+		try {
+			users = await listUsers();
+		} catch (e) {
+			usersError = e instanceof Error ? e.message : t('common.loadFailed');
+		}
+	}
+
+	async function handleCreateUser() {
+		createError = '';
+		createdEmail = '';
+		saving = true;
+		try {
+			const user = await createUser(newUser);
+			createdEmail = user.email;
+			newUser = { email: '', password: '', is_admin: false };
+			await loadUsers();
+		} catch (e) {
+			createError = e instanceof Error ? e.message : t('common.saveFailed');
+		} finally {
+			saving = false;
+		}
+	}
+
+	async function handleChangePassword() {
+		passwordError = '';
+		passwordSaved = false;
+		saving = true;
+		try {
+			await changePassword(passwords.current, passwords.next);
+			passwords = { current: '', next: '' };
+			passwordSaved = true;
+		} catch (e) {
+			passwordError = e instanceof Error ? e.message : t('common.saveFailed');
+		} finally {
+			saving = false;
+		}
+	}
+</script>
+
+<div class="max-w-5xl mx-auto space-y-6">
+	<h1 class="text-2xl font-bold">{t('settings.title')}</h1>
+
+	<div class="card p-6 space-y-4">
+		<h2 class="text-xl font-semibold">{t('settings.changePassword')}</h2>
+		<form class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end" on:submit|preventDefault={handleChangePassword}>
+			<label class="space-y-1">
+				<span class="text-sm font-medium">{t('settings.currentPassword')}</span>
+				<input class="input w-full" type="password" autocomplete="current-password" bind:value={passwords.current} required />
+			</label>
+			<label class="space-y-1">
+				<span class="text-sm font-medium">{t('settings.newPassword')}</span>
+				<input class="input w-full" type="password" autocomplete="new-password" minlength="8" bind:value={passwords.next} required />
+			</label>
+			<div class="sm:col-span-2">
+				{#if passwordError}
+					<ErrorBanner message={passwordError} />
+				{:else if passwordSaved}
+					<p class="text-sm font-medium text-emerald-700">{t('settings.passwordChanged')}</p>
+				{/if}
+			</div>
+			<div>
+				<button class="btn btn-primary" type="submit" disabled={saving}>{t('common.save')}</button>
+			</div>
+		</form>
+	</div>
+
+	{#if $currentUser?.is_admin}
+		<div class="card p-6 space-y-4">
+			<h2 class="text-xl font-semibold">{t('settings.users')}</h2>
+
+			{#if usersError}
+				<ErrorBanner message={usersError} />
+			{/if}
+
+			<div class="overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th>{t('auth.email')}</th>
+							<th>{t('settings.role')}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each users as user (user.id)}
+							<tr>
+								<td class="font-medium">{user.email}</td>
+								<td>{user.is_admin ? t('settings.roleAdmin') : t('settings.roleStaff')}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+
+			<form class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end" on:submit|preventDefault={handleCreateUser}>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('auth.email')}</span>
+					<input class="input w-full" type="email" autocomplete="off" bind:value={newUser.email} required />
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('auth.password')}</span>
+					<input class="input w-full" type="password" autocomplete="new-password" minlength="8" bind:value={newUser.password} required />
+				</label>
+				<label class="flex items-center gap-2 pb-3">
+					<input class="checkbox" type="checkbox" bind:checked={newUser.is_admin} />
+					<span class="text-sm font-medium">{t('settings.roleAdmin')}</span>
+				</label>
+				<div class="sm:col-span-3 space-y-2">
+					{#if createError}
+						<ErrorBanner message={createError} />
+					{:else if createdEmail}
+						<p class="text-sm font-medium text-emerald-700">{t('settings.userCreated')}: {createdEmail}</p>
+					{/if}
+					<button class="btn btn-primary" type="submit" disabled={saving}>{t('settings.addUser')}</button>
+				</div>
+			</form>
+		</div>
+	{/if}
+</div>

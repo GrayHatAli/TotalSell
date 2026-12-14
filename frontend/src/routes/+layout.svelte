@@ -84,7 +84,8 @@
 		{ label: 'nav.inventory', href: '/inventory', icon: 'M16.5 9.4 7.55 4.24M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z' },
 		{ label: 'nav.bankAccounts', href: '/bank-accounts', icon: 'M3 10l9-6 9 6M5 10v8m4-8v8m6-8v8m4-8v8M3 20h18' },
 		{ label: 'nav.accounting', href: '/accounting/journal-entries', icon: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 19.5A2.5 2.5 0 0 1 6.5 22H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15Z' },
-		{ label: 'nav.reports', href: '/reports', icon: 'M3 3v18h18M7 15l4-4 3 3 5-6' }
+		{ label: 'nav.reports', href: '/reports', icon: 'M3 3v18h18M7 15l4-4 3 3 5-6' },
+		{ label: 'nav.settings', href: '/settings', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2.1-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L14.6 3h-4l-.4 2.6a7.6 7.6 0 0 0-2 1.2l-2.4-1-2 3.4 2.1 1.6a7.4 7.4 0 0 0 0 2.4L3.8 14.8l2 3.4 2.4-1a7.6 7.6 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 2-1.2l2.4 1 2-3.4-2.1-1.6c.1-.4.1-.8.1-1.2Z' }
 	];
 </script>
 
@@ -196,7 +197,7 @@
 						<div class="card absolute {$dir === 'rtl' ? 'left-0' : 'right-0'} z-20 mt-2 w-56 overflow-hidden">
 							<div class="border-b px-4 py-3" style="border-color: var(--app-border);">
 								<p class="truncate text-sm font-bold">{$currentUser?.email || ''}</p>
-								<p class="text-xs text-muted">{t('auth.adminRole')}</p>
+								<p class="text-xs text-muted">{$currentUser?.is_admin ? t('auth.adminRole') : t('settings.roleStaff')}</p>
 							</div>
 							<button
 								on:click={handleLogout}
