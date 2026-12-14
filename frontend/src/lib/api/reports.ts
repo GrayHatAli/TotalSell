@@ -53,9 +53,38 @@ export interface InventoryReport {
 		min_stock: number;
 		cost_price: number;
 		sale_price: number;
+		stock_value: number;
 		low_stock: boolean;
 	}[];
 	low_stock_count: number;
+	total_stock_value: number;
+}
+
+export interface AgingSide {
+	total: number;
+	buckets: {
+		current: number;
+		days_1_30: number;
+		days_31_60: number;
+		days_61_90: number;
+		days_over_90: number;
+	};
+	parties: {
+		party_id: number | null;
+		name: string;
+		total: number;
+		current: number;
+		days_1_30: number;
+		days_31_60: number;
+		days_61_90: number;
+		days_over_90: number;
+	}[];
+}
+
+export interface AgingReport {
+	as_of: string;
+	receivable: AgingSide;
+	payable: AgingSide;
 }
 
 export async function getTrialBalance(date?: string): Promise<TrialBalanceRow[]> {
@@ -89,6 +118,13 @@ export async function getPurchaseReport(fromDate: string, toDate: string): Promi
 	const qs = `?from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
 	const body = await apiRequest<any>(`/reports/purchases${qs}`);
 	if (!body?.data) throw new Error('Failed to fetch purchases report');
+	return body.data;
+}
+
+export async function getAgingReport(asOf: string): Promise<AgingReport> {
+	const qs = `?as_of=${encodeURIComponent(asOf)}`;
+	const body = await apiRequest<any>(`/reports/aging${qs}`);
+	if (!body?.data) throw new Error('Failed to fetch aging report');
 	return body.data;
 }
 

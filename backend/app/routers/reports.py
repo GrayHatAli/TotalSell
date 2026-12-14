@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.schemas.common import ok
 from app.services.auth import get_current_user
-from app.services.reports import get_inventory_report, get_purchase_report, get_sales_report
+from app.services.reports import get_aging_report, get_inventory_report, get_purchase_report, get_sales_report
 from app.models.purchase import PurchaseInvoice
 from app.models.sale import SaleInvoice
 
@@ -52,6 +52,12 @@ def purchase_report(db: Session = Depends(get_db), _user=Depends(get_current_use
 def inventory_report(db: Session = Depends(get_db), _user=Depends(get_current_user)):
     data = get_inventory_report(db)
     return ok(data)
+
+
+@router.get("/aging")
+def aging_report(db: Session = Depends(get_db), _user=Depends(get_current_user), as_of: str | None = None):
+    return ok(get_aging_report(db, _parse_dt(as_of) or datetime.now(UTC)))
+
 
 
 @router.get("/invoices/{invoice_id}/pdf")

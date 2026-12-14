@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.customer import Customer
 from app.models.inventory import InventoryLot
+from app.models.payment import Payment
 from app.models.product import Product
 from app.models.purchase import PurchaseInvoice
 from app.models.sale import SaleInvoice, SaleItem, SaleReturn, SaleReturnItem
@@ -178,11 +179,79 @@ def get_purchase_report(db: Session, from_date: datetime, to_date: datetime) -> 
     }
 
 
+def _aging_side(db: Session, as_of: datetime, invoice_model, party_model, reference_type: str) -> dict:
+    """Outstanding invoices for one side, bucketed by how old they are."""
+    paid = (
+        db.query(Payment.reference_id, func.sum(Payment.amount).label("paid"))
+        .filter(Payment.reference_type == reference_type)
+        .group_by(Payment.reference_id)
+        .subquery()
+    )
+    rows = (
+        db.query(invoice_model, party_model.name, func.coalesce(paid.c.paid, 0))
+        .outerjoin(party_model, party_model.id == invoice_model.customer_id if reference_type == "SALE" else party_model.id == invoice_model.supplier_id)
+        .outerjoin(paid, paid.c.reference_id == invoice_model.id)
+        # Cash and bank sales settle at posting, so only credit invoices owe money.
+        .filter(invoice_model.date <= as_of, invoice_model.payment_method == "credit")
+        .all()
+    )
+
+    parties: dict[int, dict] = {}
+    for invoice, party_name, paid_amount in rows:
+        outstanding = _rounded(_d(invoice.total) - _d(paid_amount))
+        if outstanding <= 0:
+            continue
+        age = (as_of - invoice.date.replace(tzinfo=as_of.tzinfo) if invoice.date.tzinfo is None else as_of - invoice.date).days
+        bucket = "current" if age <= 0 else "days_1_30" if age <= 30 else "days_31_60" if age <= 60 else "days_61_90" if age <= 90 else "days_over_90"
+        party_id = invoice.customer_id if reference_type == "SALE" else invoice.supplier_id
+        row = parties.setdefault(party_id or 0, {
+            "party_id": party_id,
+            "name": party_name or "Walk-in",
+            "total": Decimal("0"),
+            "current": Decimal("0"),
+            "days_1_30": Decimal("0"),
+            "days_31_60": Decimal("0"),
+            "days_61_90": Decimal("0"),
+            "days_over_90": Decimal("0"),
+        })
+        if party_name:
+            row["name"] = party_name
+        row["total"] += outstanding
+        row[bucket] += outstanding
+
+    ordered = sorted(parties.values(), key=lambda p: p["total"], reverse=True)
+    buckets = ["current", "days_1_30", "days_31_60", "days_61_90", "days_over_90"]
+    return {
+        "total": float(sum((p["total"] for p in ordered), Decimal("0"))),
+        "buckets": {name: float(sum((p[name] for p in ordered), Decimal("0"))) for name in buckets},
+        "parties": [
+            {**{k: v for k, v in p.items() if k != "total"}, "total": float(p["total"]), **{b: float(p[b]) for b in buckets}}
+            for p in ordered
+        ],
+    }
+
+
+def get_aging_report(db: Session, as_of: datetime) -> dict:
+    return {
+        "as_of": as_of.isoformat(),
+        "receivable": _aging_side(db, as_of, SaleInvoice, Customer, "SALE"),
+        "payable": _aging_side(db, as_of, PurchaseInvoice, Supplier, "PURCHASE"),
+    }
+
+
 def get_inventory_report(db: Session) -> dict:
     # Lots are the authoritative on-hand quantity: they include sale returns
     # and stock adjustments that a plain IN/OUT movement sum misses.
     stock_by_product = dict(
         db.query(InventoryLot.product_id, func.coalesce(func.sum(InventoryLot.remaining_quantity), 0))
+        .group_by(InventoryLot.product_id)
+        .all()
+    )
+    value_by_product = dict(
+        db.query(
+            InventoryLot.product_id,
+            func.coalesce(func.sum(InventoryLot.remaining_quantity * InventoryLot.unit_cost), 0),
+        )
         .group_by(InventoryLot.product_id)
         .all()
     )
@@ -206,6 +275,11 @@ def get_inventory_report(db: Session) -> dict:
             "min_stock": float(_d(p.min_stock)),
             "cost_price": float(_d(p.cost_price)),
             "sale_price": float(_d(p.sale_price)),
+            "stock_value": float(_rounded(value_by_product.get(p.id, 0))),
             "low_stock": p.min_stock is not None and stock < float(_d(p.min_stock)),
         })
-    return {"items": items, "low_stock_count": sum(1 for i in items if i["low_stock"])}
+    return {
+        "items": items,
+        "low_stock_count": sum(1 for i in items if i["low_stock"]),
+        "total_stock_value": float(sum((_d(i["stock_value"]) for i in items), Decimal("0"))),
+    }

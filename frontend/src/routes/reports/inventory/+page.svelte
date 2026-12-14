@@ -43,8 +43,9 @@
 	{#if loading}
 		<p>{t('common.loading')}</p>
 	{:else if data}
-		<div class="card p-4 mb-4">
+		<div class="card p-4 mb-4 flex flex-wrap gap-6">
 			<p>{t('reports.lowStockItems')} <strong class={data.low_stock_count > 0 ? 'text-error-700 dark:text-error-300' : ''}>{data.low_stock_count}</strong></p>
+			<p>{t('reports.totalStockValue')} <strong>{Number(data.total_stock_value).toLocaleString()}</strong></p>
 		</div>
 
 		<div class="card overflow-x-auto">
@@ -54,6 +55,7 @@
 						<th>{t('reports.product')}</th>
 						<th>{t('reports.sku')}</th>
 						<th>{t('reports.stock')}</th>
+						<th>{t('reports.stockValue')}</th>
 						<th>{t('reports.minStock')}</th>
 						<th>{t('reports.lowStock')}</th>
 					</tr>
@@ -64,6 +66,7 @@
 							<td>{item.name}</td>
 							<td>{item.sku || '—'}</td>
 							<td>{Number(item.stock).toLocaleString()}</td>
+							<td>{Number(item.stock_value).toLocaleString()}</td>
 							<td>{Number(item.min_stock).toLocaleString()}</td>
 							<td>
 								<span class="badge {item.low_stock ? 'variant-filled-error' : 'variant-filled-success'}">

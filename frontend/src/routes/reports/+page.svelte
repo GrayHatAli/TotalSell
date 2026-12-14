@@ -18,6 +18,10 @@
 			<h2 class="text-lg font-semibold">{t('reports.balanceSheet')}</h2>
 			<p class="text-sm text-gray-500 dark:text-gray-400 mt-2">{t('reports.descriptionBalanceSheet')}</p>
 		</a>
+		<a href="/reports/aging" class="card p-6 hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors">
+			<h2 class="text-lg font-semibold">{t('reports.aging')}</h2>
+			<p class="text-sm text-gray-500 dark:text-gray-400 mt-2">{t('reports.descriptionAging')}</p>
+		</a>
 	</div>
 </div>
 {/key}
