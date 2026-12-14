@@ -14,6 +14,7 @@ from app.models.user import AuditLog
 from app.schemas.common import ok
 from app.services.auth import get_current_admin, get_current_user
 from app.services.invoice import InvoiceError, _consume_lots_fifo, _get_account, _round
+from app.services.periods import PeriodLockedError, ensure_period_open
 
 
 class InventoryAdjustmentCreate(BaseModel):
@@ -86,8 +87,9 @@ def create_inventory_adjustment(
     # Consume the adjustment FIFO from cost layers so lots stay authoritative;
     # the movement and journal carry the actual FIFO cost, not a typed guess.
     try:
+        ensure_period_open(db, datetime.now(UTC))
         total_cost = _consume_lots_fifo(db, product.id, adjustment, "ADJUSTMENT", None)
-    except InvoiceError as exc:
+    except (InvoiceError, PeriodLockedError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     movement = InventoryMovement(

@@ -6,6 +6,7 @@ from app.database import get_db
 from app.schemas.common import ok
 from app.services.accounting import create_manual_journal_entry, create_reversal_entry, get_balance_sheet, get_general_ledger, get_journal_entry, get_profit_loss, get_trial_balance
 from app.services.auth import get_current_admin, get_current_user
+from app.services.periods import list_locked_years, lock_year, unlock_year
 
 router = APIRouter(prefix="/accounting", tags=["accounting"])
 
@@ -59,6 +60,29 @@ def journal_entry_detail(entry_id: int, db: Session = Depends(get_db), _user=Dep
 def general_ledger(db: Session = Depends(get_db), _user = Depends(get_current_user), account_id: int | None = None, from_date: str | None = None, to_date: str | None = None):
     ledger = get_general_ledger(db, account_id=account_id, from_date=_parse_dt(from_date), to_date=_parse_dt(to_date))
     return ok(ledger)
+
+
+@router.get("/fiscal-years")
+def fiscal_years(db: Session = Depends(get_db), _user=Depends(get_current_user)):
+    return ok([
+        {
+            "year": lock.year,
+            "locked_by": lock.locked_by,
+            "locked_at": lock.created_at.isoformat() if lock.created_at else None,
+        }
+        for lock in list_locked_years(db)
+    ])
+
+
+@router.post("/fiscal-years/{year}/lock")
+def lock_fiscal_year(year: int, db: Session = Depends(get_db), _user=Depends(get_current_admin)):
+    lock = lock_year(db, year, user_id=getattr(_user, "id", None))
+    return ok({"year": lock.year, "locked": True})
+
+
+@router.delete("/fiscal-years/{year}/lock")
+def unlock_fiscal_year(year: int, db: Session = Depends(get_db), _user=Depends(get_current_admin)):
+    return ok({"year": year, "locked": False, "unlocked": unlock_year(db, year)})
 
 
 @router.get("/trial-balance")

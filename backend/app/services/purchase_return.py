@@ -17,6 +17,7 @@ from app.models.purchase import PurchaseInvoice, PurchaseItem, PurchaseReturn, P
 from app.models.user import AuditLog
 from app.schemas.purchase import PurchaseReturnCreate
 from app.services.invoice import InvoiceError, _d, _get_account, _next_number, _round
+from app.services.periods import ensure_period_open
 
 
 def _consume_invoice_lots(
@@ -74,6 +75,7 @@ def create_purchase_return(
     invoice = db.get(PurchaseInvoice, invoice_id)
     if invoice is None:
         raise InvoiceError(f"Purchase invoice {invoice_id} not found")
+    ensure_period_open(db, payload.date or datetime.now(UTC))
 
     purchase_items = db.query(PurchaseItem).filter(PurchaseItem.invoice_id == invoice_id).all()
     received: dict[int, Decimal] = {}

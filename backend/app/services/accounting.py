@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.models.account import Account
 from app.models.journal import JournalEntry, JournalLine
 from app.models.user import AuditLog
+from app.services.periods import ensure_period_open
 
 Q = Decimal("0.01")
 
@@ -21,6 +22,7 @@ def _round(v: Decimal) -> Decimal:
 
 
 def create_manual_journal_entry(db: Session, payload: dict, user_id: int | None = None) -> JournalEntry:
+    ensure_period_open(db, payload["date"])
     lines_data = payload.pop("lines", [])
     total_debit = sum(_d(line.get("debit", 0)) for line in lines_data)
     total_credit = sum(_d(line.get("credit", 0)) for line in lines_data)
@@ -56,6 +58,7 @@ def create_reversal_entry(db: Session, entry_id: int, user_id: int | None = None
     original = db.get(JournalEntry, entry_id)
     if original is None:
         raise ValueError(f"Journal entry {entry_id} not found")
+    ensure_period_open(db, original.date)
 
     existing = (
         db.query(JournalEntry)

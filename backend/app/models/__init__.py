@@ -6,6 +6,7 @@ from app.models.customer import Customer
 from app.models.inventory import InventoryLot, InventoryMovement, LotAllocation
 from app.models.invoice_counter import InvoiceCounter
 from app.models.journal import JournalEntry, JournalLine
+from app.models.period import FiscalYearLock
 from app.models.payment import Payment
 from app.models.product import Product
 from app.models.product_tag import ProductTag
@@ -23,6 +24,7 @@ __all__ = [
     "Category",
     "Customer",
     "InventoryLot",
+    "FiscalYearLock",
     "InventoryMovement",
     "InvoiceCounter",
     "JournalEntry",

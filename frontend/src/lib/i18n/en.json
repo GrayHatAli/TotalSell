@@ -370,5 +370,11 @@
 	"settings.auditFilter": "Show",
 	"settings.auditRetention": "Logs older than 90 days are deleted automatically.",
 	"settings.auditEmpty": "No events found.",
-	"settings.auditSystem": "System"
+	"settings.auditSystem": "System",
+	"settings.fiscalYears": "Fiscal year lock",
+	"settings.fiscalYear": "Year",
+	"settings.fiscalLock": "Lock year",
+	"settings.fiscalUnlock": "Unlock",
+	"settings.fiscalHint": "A locked year rejects new journal entries, invoices and payments.",
+	"settings.fiscalEmpty": "No year is locked."
 }

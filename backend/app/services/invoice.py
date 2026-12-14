@@ -15,6 +15,7 @@ from app.models.product import Product
 from app.models.purchase import PurchaseInvoice, PurchaseItem
 from app.models.sale import SaleInvoice, SaleItem
 from app.models.supplier import Supplier
+from app.services.periods import ensure_period_open
 from app.models.user import AuditLog
 from app.schemas.purchase import PurchaseInvoiceCreate
 from app.schemas.sale import SaleInvoiceCreate
@@ -455,6 +456,7 @@ def create_purchase_invoice(db: Session, payload: PurchaseInvoiceCreate, user_id
     if existing is not None:
         return existing
 
+    ensure_period_open(db, payload.date)
     _validate_active(db, Supplier, payload.supplier_id, "Supplier")
 
     invoice_data = payload.model_dump(exclude={"items"})
@@ -485,6 +487,7 @@ def create_sale_invoice(db: Session, payload: SaleInvoiceCreate, user_id: int | 
     if existing is not None:
         return existing
 
+    ensure_period_open(db, payload.date)
     _validate_active(db, Customer, payload.customer_id, "Customer")
 
     items_data = [_line_data(item, "unit_price") for item in payload.items]

@@ -11,6 +11,7 @@ from app.models.purchase import PurchaseInvoice
 from app.models.sale import SaleInvoice
 from app.models.user import AuditLog
 from app.schemas.payment import PaymentCreate
+from app.services.periods import ensure_period_open
 
 Q = Decimal("0.01")
 
@@ -57,6 +58,8 @@ def create_payment(db: Session, payload: PaymentCreate, user_id: int | None = No
         existing = db.query(Payment).filter(Payment.idempotency_key == payload.idempotency_key).first()
         if existing is not None:
             return existing
+
+    ensure_period_open(db, payload.date)
 
     reference_type = (payload.reference_type or "").upper()
     model = SUPPORTED_REFERENCE_TYPES.get(reference_type)

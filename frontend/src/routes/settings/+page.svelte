@@ -2,6 +2,7 @@
 	import { currentUser } from '$lib/stores/auth';
 	import { changePassword, createUser, listUsers, type UserResponse } from '$lib/api/auth';
 	import { listAuditLogs, type AuditLogRow } from '$lib/api/audit';
+	import { listFiscalYearLocks, lockFiscalYear, unlockFiscalYear, type FiscalYearLock } from '$lib/api/periods';
 	import { t } from '$lib/i18n';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 
@@ -19,6 +20,9 @@
 	let auditTotal = 0;
 	let auditError = '';
 	let auditFilters = { search: '', from_date: '', to_date: '' };
+	let fiscalYears: FiscalYearLock[] = [];
+	let fiscalYear = new Date().getFullYear();
+	let fiscalError = '';
 
 	// The layout fills currentUser after mount, so wait for it before the admin call.
 	// The list request itself is admin-only; staff never sends it.
@@ -27,6 +31,7 @@
 		if ($currentUser.is_admin) {
 			loadUsers();
 			loadAudit();
+			loadFiscalYears();
 		}
 	}
 
@@ -47,6 +52,35 @@
 			auditTotal = result.total;
 		} catch (e) {
 			auditError = e instanceof Error ? e.message : t('common.loadFailed');
+		}
+	}
+
+	async function loadFiscalYears() {
+		fiscalError = '';
+		try {
+			fiscalYears = await listFiscalYearLocks();
+		} catch (e) {
+			fiscalError = e instanceof Error ? e.message : t('common.loadFailed');
+		}
+	}
+
+	async function handleLockYear() {
+		fiscalError = '';
+		try {
+			await lockFiscalYear(fiscalYear);
+			await loadFiscalYears();
+		} catch (e) {
+			fiscalError = e instanceof Error ? e.message : t('common.saveFailed');
+		}
+	}
+
+	async function handleUnlockYear(year: number) {
+		fiscalError = '';
+		try {
+			await unlockFiscalYear(year);
+			await loadFiscalYears();
+		} catch (e) {
+			fiscalError = e instanceof Error ? e.message : t('common.saveFailed');
 		}
 	}
 
@@ -213,6 +247,36 @@
 					<p class="py-3 text-xs text-muted">{auditTotal}</p>
 				{/if}
 			</div>
+		</div>
+
+		<div class="card p-6 space-y-4">
+			<h2 class="text-xl font-semibold">{t('settings.fiscalYears')}</h2>
+			<p class="text-sm text-muted">{t('settings.fiscalHint')}</p>
+
+			{#if fiscalError}
+				<ErrorBanner message={fiscalError} />
+			{/if}
+
+			<form class="flex flex-wrap items-end gap-4" on:submit|preventDefault={handleLockYear}>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('settings.fiscalYear')}</span>
+					<input class="input w-32" type="number" min="2000" max="2100" bind:value={fiscalYear} required />
+				</label>
+				<button class="btn btn-primary" type="submit">{t('settings.fiscalLock')}</button>
+			</form>
+
+			{#if fiscalYears.length === 0}
+				<p class="text-sm text-muted">{t('settings.fiscalEmpty')}</p>
+			{:else}
+				<ul class="space-y-2">
+					{#each fiscalYears as lock (lock.year)}
+						<li class="flex items-center justify-between gap-4">
+							<span class="font-mono">{lock.year}</span>
+							<button class="btn" type="button" on:click={() => handleUnlockYear(lock.year)}>{t('settings.fiscalUnlock')}</button>
+						</li>
+					{/each}
+				</ul>
+			{/if}
 		</div>
 	{/if}
 </div>
