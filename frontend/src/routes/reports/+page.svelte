@@ -22,6 +22,10 @@
 			<h2 class="text-lg font-semibold">{t('reports.aging')}</h2>
 			<p class="text-sm text-gray-500 dark:text-gray-400 mt-2">{t('reports.descriptionAging')}</p>
 		</a>
+		<a href="/reports/cash-flow" class="card p-6 hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors">
+			<h2 class="text-lg font-semibold">{t('reports.cashFlow')}</h2>
+			<p class="text-sm text-gray-500 dark:text-gray-400 mt-2">{t('reports.descriptionCashFlow')}</p>
+		</a>
 	</div>
 </div>
 {/key}

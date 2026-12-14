@@ -9,7 +9,13 @@ from app.database import get_db
 from app.schemas.common import ok
 from app.services.auth import get_current_user
 from app.services.rate_limit import export_rate_limit
-from app.services.reports import get_aging_report, get_inventory_report, get_purchase_report, get_sales_report
+from app.services.reports import (
+    get_aging_report,
+    get_cash_flow_report,
+    get_inventory_report,
+    get_purchase_report,
+    get_sales_report,
+)
 from app.models.purchase import PurchaseInvoice
 from app.models.sale import SaleInvoice
 
@@ -17,12 +23,16 @@ router = APIRouter(prefix="/reports", tags=["reports"])
 
 
 def _parse_dt(value: str | None) -> datetime | None:
+    """Parse a report date, or return None so the caller answers 400."""
     if not value:
         return None
     value = value.replace("Z", "+00:00")
-    if len(value) > 10:
-        return datetime.fromisoformat(value)
-    return datetime.strptime(value, "%Y-%m-%d").replace(tzinfo=UTC)
+    try:
+        if len(value) > 10:
+            return datetime.fromisoformat(value)
+        return datetime.strptime(value, "%Y-%m-%d").replace(tzinfo=UTC)
+    except ValueError:
+        return None
 
 
 @router.get("/sales")
@@ -58,6 +68,17 @@ def inventory_report(db: Session = Depends(get_db), _user=Depends(get_current_us
 @router.get("/aging")
 def aging_report(db: Session = Depends(get_db), _user=Depends(get_current_user), as_of: str | None = None):
     return ok(get_aging_report(db, _parse_dt(as_of) or datetime.now(UTC)))
+
+
+@router.get("/cash-flow")
+def cash_flow_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None):
+    if not from_date or not to_date:
+        raise HTTPException(status_code=400, detail="from_date and to_date are required")
+    f = _parse_dt(from_date)
+    t = _parse_dt(to_date)
+    if f is None or t is None:
+        raise HTTPException(status_code=400, detail="Invalid date format")
+    return ok(get_cash_flow_report(db, f, t))
 
 
 

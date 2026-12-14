@@ -81,6 +81,26 @@ export interface AgingSide {
 	}[];
 }
 
+export interface CashFlowReport {
+	from_date: string;
+	to_date: string;
+	opening_balance: number;
+	inflows: number;
+	outflows: number;
+	net_change: number;
+	closing_balance: number;
+	accounts: {
+		account_id: number;
+		code: string;
+		name: string;
+		opening: number;
+		inflows: number;
+		outflows: number;
+		closing: number;
+	}[];
+	by_source: { reference_type: string; inflow: number; outflow: number }[];
+}
+
 export interface AgingReport {
 	as_of: string;
 	receivable: AgingSide;
@@ -125,6 +145,13 @@ export async function getAgingReport(asOf: string): Promise<AgingReport> {
 	const qs = `?as_of=${encodeURIComponent(asOf)}`;
 	const body = await apiRequest<any>(`/reports/aging${qs}`);
 	if (!body?.data) throw new Error('Failed to fetch aging report');
+	return body.data;
+}
+
+export async function getCashFlowReport(fromDate: string, toDate: string): Promise<CashFlowReport> {
+	const qs = `?from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
+	const body = await apiRequest<any>(`/reports/cash-flow${qs}`);
+	if (!body?.data) throw new Error('Failed to fetch cash flow report');
 	return body.data;
 }
 

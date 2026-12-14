@@ -5,7 +5,9 @@ from typing import Any
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
+from app.models.account import Account
 from app.models.customer import Customer
+from app.models.journal import JournalEntry, JournalLine
 from app.models.inventory import InventoryLot
 from app.models.payment import Payment
 from app.models.product import Product
@@ -236,6 +238,93 @@ def get_aging_report(db: Session, as_of: datetime) -> dict:
         "as_of": as_of.isoformat(),
         "receivable": _aging_side(db, as_of, SaleInvoice, Customer, "SALE"),
         "payable": _aging_side(db, as_of, PurchaseInvoice, Supplier, "PURCHASE"),
+    }
+
+
+CASH_AND_BANK_CODES = ("1110", "1120")
+
+
+def get_cash_flow_report(db: Session, from_date: datetime, to_date: datetime) -> dict:
+    """Money that moved through the cash and bank accounts in a window.
+
+    Read from the journal, so returns, reversals and manual entries are already
+    netted. `opening_balance` carries everything posted before the window, which
+    makes `closing_balance` agree with the trial balance for `to_date`.
+    """
+    accounts = (
+        db.query(Account)
+        .filter(Account.code.in_(CASH_AND_BANK_CODES))
+        .order_by(Account.code)
+        .all()
+    )
+    ids = [a.id for a in accounts]
+    opening = {a.id: Decimal("0") for a in accounts}
+    flows = {a.id: {"in": Decimal("0"), "out": Decimal("0")} for a in accounts}
+    by_source: dict[str, dict[str, Decimal]] = {}
+
+    if ids:
+        for account_id, balance in (
+            db.query(JournalLine.account_id, func.sum(JournalLine.debit - JournalLine.credit))
+            .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
+            .filter(JournalLine.account_id.in_(ids), JournalEntry.date < from_date)
+            .group_by(JournalLine.account_id)
+            .all()
+        ):
+            opening[account_id] = _rounded(balance)
+
+        for account_id, reference_type, debit, credit in (
+            db.query(
+                JournalLine.account_id,
+                JournalEntry.reference_type,
+                func.sum(JournalLine.debit),
+                func.sum(JournalLine.credit),
+            )
+            .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
+            .filter(
+                JournalLine.account_id.in_(ids),
+                JournalEntry.date >= from_date,
+                JournalEntry.date <= to_date,
+            )
+            .group_by(JournalLine.account_id, JournalEntry.reference_type)
+            .all()
+        ):
+            money_in = _rounded(debit)
+            money_out = _rounded(credit)
+            flows[account_id]["in"] += money_in
+            flows[account_id]["out"] += money_out
+            row = by_source.setdefault(reference_type or "MANUAL", {"in": Decimal("0"), "out": Decimal("0")})
+            row["in"] += money_in
+            row["out"] += money_out
+
+    total_opening = sum(opening.values(), Decimal("0"))
+    total_in = sum((f["in"] for f in flows.values()), Decimal("0"))
+    total_out = sum((f["out"] for f in flows.values()), Decimal("0"))
+    return {
+        "from_date": from_date.isoformat(),
+        "to_date": to_date.isoformat(),
+        "opening_balance": float(total_opening),
+        "inflows": float(total_in),
+        "outflows": float(total_out),
+        "net_change": float(total_in - total_out),
+        "closing_balance": float(total_opening + total_in - total_out),
+        "accounts": [
+            {
+                "account_id": a.id,
+                "code": a.code,
+                "name": a.name,
+                "opening": float(opening[a.id]),
+                "inflows": float(flows[a.id]["in"]),
+                "outflows": float(flows[a.id]["out"]),
+                "closing": float(opening[a.id] + flows[a.id]["in"] - flows[a.id]["out"]),
+            }
+            for a in accounts
+        ],
+        "by_source": [
+            {"reference_type": key, "inflow": float(value["in"]), "outflow": float(value["out"])}
+            for key, value in sorted(
+                by_source.items(), key=lambda item: item[1]["in"] + item[1]["out"], reverse=True
+            )
+        ],
     }
 
 
