@@ -9,6 +9,7 @@
 	import { apiLogout, getRefreshToken } from '$lib/api/client';
 	import { browser } from '$app/environment';
 	import ToastContainer from '$lib/components/ToastContainer.svelte';
+	import { online } from '$lib/stores/online';
 
 	let sidebarOpen = false;
 	let userMenuOpen = false;
@@ -211,6 +212,12 @@
 				</div>
 			{/if}
 		</header>
+
+		{#if !$online}
+			<p role="status" class="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 lg:px-6">
+				{t('app.offline')}
+			</p>
+		{/if}
 
 		<!-- Page content -->
 		<main class="app-main flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">

@@ -39,6 +39,7 @@
 	"common.closeNav": "Close navigation",
 	"common.closeMenu": "Close user menu",
 	"app.tagline": "Back office",
+	"app.offline": "You are offline. Financial changes are not saved.",
 	"auth.adminRole": "Administrator",
 	"validation.nameRequired": "Name is required",
 	"toast.createSuccess": "Record created successfully",

@@ -27,8 +27,15 @@ export default defineConfig({
 	plugins: [sveltekit(), VitePWA({
 		registerType: 'autoUpdate',
 		workbox: {
+			// Cached shell only. Financial writes and reads always go to the API:
+			// a stale cached balance would be worse than no page.
 			globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+			navigateFallbackDenylist: [/^\/api\//],
 			runtimeCaching: [
+				{
+					urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+					handler: 'NetworkOnly'
+				},
 				{
 					urlPattern: ({ request }) => request.destination === 'image',
 					handler: 'CacheFirst',
