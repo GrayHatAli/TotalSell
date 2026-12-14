@@ -142,6 +142,60 @@ def get_sales_report(db: Session, from_date: datetime, to_date: datetime) -> dic
     }
 
 
+def get_customer_history_report(db: Session, customer: Customer, from_date: datetime, to_date: datetime) -> dict:
+    """One customer's sale invoices in a window, with the returns taken off.
+
+    Returns are filtered by their own date, so a credit note posted inside the
+    window reduces the invoice even when that invoice is older.
+    """
+    returns = dict(
+        db.query(SaleReturn.sale_invoice_id, func.sum(SaleReturn.total))
+        .filter(SaleReturn.date >= from_date, SaleReturn.date <= to_date)
+        .group_by(SaleReturn.sale_invoice_id)
+        .all()
+    )
+    invoices = (
+        db.query(SaleInvoice)
+        .filter(
+            SaleInvoice.customer_id == customer.id,
+            SaleInvoice.date >= from_date,
+            SaleInvoice.date <= to_date,
+        )
+        .order_by(SaleInvoice.date.desc(), SaleInvoice.id.desc())
+        .all()
+    )
+
+    rows = []
+    total = Decimal("0")
+    returned_total = Decimal("0")
+    for invoice in invoices:
+        invoice_total = _rounded(invoice.total)
+        returned = _rounded(returns.get(invoice.id, 0))
+        total += invoice_total
+        returned_total += returned
+        rows.append(
+            {
+                "invoice_id": invoice.id,
+                "number": invoice.number,
+                "date": invoice.date.isoformat(),
+                "total": float(invoice_total),
+                "returned": float(returned),
+                "net": float(invoice_total - returned),
+            }
+        )
+
+    return {
+        "from_date": from_date.isoformat(),
+        "to_date": to_date.isoformat(),
+        "customer": {"id": customer.id, "name": customer.name},
+        "invoice_count": len(rows),
+        "total": float(total),
+        "returned": float(returned_total),
+        "net": float(total - returned_total),
+        "invoices": rows,
+    }
+
+
 def get_sales_by_category_report(db: Session, from_date: datetime, to_date: datetime) -> dict:
     """Revenue per product category, net of sale returns.
 

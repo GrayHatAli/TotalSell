@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getCashFlowReport, getSalesByCategoryReport, getTaxSummaryReport } from './reports';
+import {
+	getCashFlowReport,
+	getCustomerHistoryReport,
+	getSalesByCategoryReport,
+	getTaxSummaryReport
+} from './reports';
 
 vi.stubGlobal('window', globalThis);
 vi.stubGlobal('localStorage', {
@@ -23,6 +28,47 @@ const report = {
 function respond(body: unknown) {
 	return { ok: true, status: 200, json: async () => body } as unknown as Response;
 }
+
+describe('getCustomerHistoryReport', () => {
+	it('sends the customer and the Gregorian days', async () => {
+		const urls: string[] = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string) => {
+				urls.push(String(url));
+				return respond({
+					success: true,
+					data: {
+						from_date: '2026-03-21',
+						to_date: '2026-04-21',
+						customer: { id: 7, name: 'Buyer' },
+						invoice_count: 1,
+						total: 200,
+						returned: 100,
+						net: 100,
+						invoices: [{ invoice_id: 1, number: 'SINV-0001', date: '2026-03-21T00:00:00', total: 200, returned: 100, net: 100 }]
+					}
+				});
+			})
+		);
+
+		const report = await getCustomerHistoryReport(7, '2026-03-21', '2026-04-21');
+
+		expect(urls[0]).toContain(
+			'/reports/customer-history?customer_id=7&from_date=2026-03-21&to_date=2026-04-21'
+		);
+		expect(report.customer.name).toBe('Buyer');
+		expect(report.invoices[0].net).toBe(100);
+	});
+
+	it('fails when the API sends no data', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => respond({ success: false, data: null })));
+
+		await expect(getCustomerHistoryReport(7, '2026-03-21', '2026-04-21')).rejects.toThrow(
+			'Failed to fetch customer purchase history'
+		);
+	});
+});
 
 describe('getSalesByCategoryReport', () => {
 	it('asks for the Gregorian days and returns the category rows', async () => {

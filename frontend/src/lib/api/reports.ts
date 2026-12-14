@@ -101,6 +101,17 @@ export interface CashFlowReport {
 	by_source: { reference_type: string; inflow: number; outflow: number }[];
 }
 
+export interface CustomerHistoryReport {
+	from_date: string;
+	to_date: string;
+	customer: { id: number; name: string };
+	invoice_count: number;
+	total: number;
+	returned: number;
+	net: number;
+	invoices: { invoice_id: number; number: string; date: string; total: number; returned: number; net: number }[];
+}
+
 export interface SalesByCategoryReport {
 	from_date: string;
 	to_date: string;
@@ -168,6 +179,17 @@ export async function getCashFlowReport(fromDate: string, toDate: string): Promi
 	const qs = `?from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
 	const body = await apiRequest<any>(`/reports/cash-flow${qs}`);
 	if (!body?.data) throw new Error('Failed to fetch cash flow report');
+	return body.data;
+}
+
+export async function getCustomerHistoryReport(
+	customerId: number,
+	fromDate: string,
+	toDate: string
+): Promise<CustomerHistoryReport> {
+	const qs = `?customer_id=${customerId}&from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
+	const body = await apiRequest<any>(`/reports/customer-history${qs}`);
+	if (!body?.data) throw new Error('Failed to fetch customer purchase history');
 	return body.data;
 }
 
