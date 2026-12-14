@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     # Audit rows older than this are deleted at startup and once a day after.
     audit_retention_days: int = 90
 
+    # Report exports and invoice PDFs one user may download per minute.
+    export_max_per_minute: int = 20
+
     admin_email: str = "admin@example.com"
     admin_password: str = Field(default="ChangeMe123!", min_length=8)
 

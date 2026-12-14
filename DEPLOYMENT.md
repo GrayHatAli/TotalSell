@@ -24,6 +24,7 @@ deploys to Vercel with caveats (see "Option B: everything on Vercel" below).
 | `BACKUP_INTERVAL_SECONDS` | backup | Seconds between dumps in the compose `backup` service (default 86400). |
 | `BACKUP_KEEP` | backup | Dumps to keep in `backend/backups/`; older ones are deleted after each dump (default 7). |
 | `AUDIT_RETENTION_DAYS` | backend | Days an audit row is kept (default 90). Older rows are deleted at startup and once a day. |
+| `EXPORT_MAX_PER_MINUTE` | backend | Report exports and invoice PDFs one user may download per minute (default 20). Extra requests get `429`. |
 
 ### Audit log and fiscal year lock
 

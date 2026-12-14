@@ -16,11 +16,13 @@ from app.database import engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Base  # noqa: E402
 from app.seed import seed_accounts, seed_admin  # noqa: E402
+from app.services import rate_limit  # noqa: E402
 from app.database import SessionLocal  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
 def reset_database():
+    rate_limit._hits.clear()
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()

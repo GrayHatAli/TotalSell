@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.schemas.common import ok
 from app.services.auth import get_current_user
+from app.services.rate_limit import export_rate_limit
 from app.services.reports import get_aging_report, get_inventory_report, get_purchase_report, get_sales_report
 from app.models.purchase import PurchaseInvoice
 from app.models.sale import SaleInvoice
@@ -61,7 +62,7 @@ def aging_report(db: Session = Depends(get_db), _user=Depends(get_current_user),
 
 
 @router.get("/invoices/{invoice_id}/pdf")
-def invoice_pdf(invoice_id: int, db: Session = Depends(get_db), _user=Depends(get_current_user), type: str = Query(default="sale", pattern="^(sale|purchase)$"), locale: str = Query(default="en", pattern="^(en|fa)$")):
+def invoice_pdf(invoice_id: int, db: Session = Depends(get_db), _user=Depends(export_rate_limit), type: str = Query(default="sale", pattern="^(sale|purchase)$"), locale: str = Query(default="en", pattern="^(en|fa)$")):
     from weasyprint import HTML
     from app.models.customer import Customer
     from app.models.supplier import Supplier
@@ -124,7 +125,7 @@ def _report_table(
 
 
 @router.get("/{report_type}/excel")
-def report_excel(report_type: str, db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None):
+def report_excel(report_type: str, db: Session = Depends(get_db), _user=Depends(export_rate_limit), from_date: str | None = None, to_date: str | None = None):
     from openpyxl import Workbook
     from io import BytesIO
 
@@ -147,7 +148,7 @@ def report_excel(report_type: str, db: Session = Depends(get_db), _user=Depends(
 
 
 @router.get("/{report_type}/csv")
-def report_csv(report_type: str, db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None):
+def report_csv(report_type: str, db: Session = Depends(get_db), _user=Depends(export_rate_limit), from_date: str | None = None, to_date: str | None = None):
     header, rows = _report_table(report_type, db, from_date, to_date)
     buf = io.StringIO()
     writer = csv.writer(buf)
