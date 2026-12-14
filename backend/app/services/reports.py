@@ -6,6 +6,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.account import Account
+from app.models.category import Category
 from app.models.customer import Customer
 from app.models.journal import JournalEntry, JournalLine
 from app.models.inventory import InventoryLot
@@ -137,6 +138,59 @@ def get_sales_report(db: Session, from_date: datetime, to_date: datetime) -> dic
         "by_product": [
             {"product_id": k, "name": v["name"], "total": float(v["total"]), "quantity": float(v["qty"])}
             for k, v in sorted(by_product.items(), key=lambda x: x[1]["total"], reverse=True)
+        ],
+    }
+
+
+def get_sales_by_category_report(db: Session, from_date: datetime, to_date: datetime) -> dict:
+    """Revenue per product category, net of sale returns.
+
+    A return can point at an invoice outside the window, so only the return
+    date filters the second query.
+    """
+    by_category: dict[int, dict] = {}
+
+    def bucket(category_id: int | None, name: str | None) -> dict:
+        return by_category.setdefault(
+            category_id or 0, {"name": name or "Uncategorized", "total": Decimal("0"), "qty": Decimal("0")}
+        )
+
+    for category_id, name, total, qty in (
+        db.query(Product.category_id, Category.name, func.sum(SaleItem.line_total), func.sum(SaleItem.quantity))
+        .join(SaleInvoice, SaleInvoice.id == SaleItem.invoice_id)
+        .outerjoin(Product, Product.id == SaleItem.product_id)
+        .outerjoin(Category, Category.id == Product.category_id)
+        .filter(SaleInvoice.date >= from_date, SaleInvoice.date <= to_date)
+        .group_by(Product.category_id, Category.name)
+        .all()
+    ):
+        row = bucket(category_id, name)
+        row["total"] += _rounded(total)
+        row["qty"] += _rounded(qty)
+
+    for category_id, name, total, qty in (
+        db.query(
+            Product.category_id, Category.name, func.sum(SaleReturnItem.line_total), func.sum(SaleReturnItem.quantity)
+        )
+        .join(SaleReturn, SaleReturn.id == SaleReturnItem.return_id)
+        .outerjoin(Product, Product.id == SaleReturnItem.product_id)
+        .outerjoin(Category, Category.id == Product.category_id)
+        .filter(SaleReturn.date >= from_date, SaleReturn.date <= to_date)
+        .group_by(Product.category_id, Category.name)
+        .all()
+    ):
+        row = bucket(category_id, name)
+        row["total"] -= _rounded(total)
+        row["qty"] -= _rounded(qty)
+
+    ordered = sorted(by_category.items(), key=lambda item: item[1]["total"], reverse=True)
+    return {
+        "from_date": from_date.isoformat(),
+        "to_date": to_date.isoformat(),
+        "total_revenue": float(sum((v["total"] for _, v in ordered), Decimal("0"))),
+        "by_category": [
+            {"category_id": key, "name": value["name"], "total": float(value["total"]), "quantity": float(value["qty"])}
+            for key, value in ordered
         ],
     }
 

@@ -14,6 +14,7 @@ from app.services.reports import (
     get_cash_flow_report,
     get_inventory_report,
     get_purchase_report,
+    get_sales_by_category_report,
     get_sales_report,
     get_tax_summary_report,
 )
@@ -81,6 +82,17 @@ def cash_flow_report(db: Session = Depends(get_db), _user=Depends(get_current_us
         raise HTTPException(status_code=400, detail="Invalid date format")
     return ok(get_cash_flow_report(db, f, t))
 
+
+
+@router.get("/sales-by-category")
+def sales_by_category_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None):
+    if not from_date or not to_date:
+        raise HTTPException(status_code=400, detail="from_date and to_date are required")
+    f = _parse_dt(from_date)
+    t = _parse_dt(to_date)
+    if f is None or t is None:
+        raise HTTPException(status_code=400, detail="Invalid date format")
+    return ok(get_sales_by_category_report(db, f, t))
 
 
 @router.get("/tax-summary")

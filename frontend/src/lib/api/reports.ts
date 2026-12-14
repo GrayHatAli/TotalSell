@@ -101,6 +101,13 @@ export interface CashFlowReport {
 	by_source: { reference_type: string; inflow: number; outflow: number }[];
 }
 
+export interface SalesByCategoryReport {
+	from_date: string;
+	to_date: string;
+	total_revenue: number;
+	by_category: { category_id: number; name: string; total: number; quantity: number }[];
+}
+
 export interface TaxSummaryReport {
 	from_date: string;
 	to_date: string;
@@ -161,6 +168,13 @@ export async function getCashFlowReport(fromDate: string, toDate: string): Promi
 	const qs = `?from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
 	const body = await apiRequest<any>(`/reports/cash-flow${qs}`);
 	if (!body?.data) throw new Error('Failed to fetch cash flow report');
+	return body.data;
+}
+
+export async function getSalesByCategoryReport(fromDate: string, toDate: string): Promise<SalesByCategoryReport> {
+	const qs = `?from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
+	const body = await apiRequest<any>(`/reports/sales-by-category${qs}`);
+	if (!body?.data) throw new Error('Failed to fetch sales by category report');
 	return body.data;
 }
 
