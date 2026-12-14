@@ -381,5 +381,14 @@
 	"openingBalances.description": "Enter the starting balance for each account. Debits and credits must match. A year has one opening entry.",
 	"openingBalances.year": "Fiscal year",
 	"openingBalances.save": "Post opening balances",
-	"openingBalances.saved": "Opening balances posted"
+	"openingBalances.saved": "Opening balances posted",
+	"settings.chartOfAccounts": "Chart of accounts",
+	"settings.accountCode": "Code",
+	"settings.accountName": "Name",
+	"settings.accountType": "Type",
+	"settings.accountParent": "Parent account",
+	"settings.noParent": "No parent",
+	"settings.addAccount": "Add account",
+	"settings.accountCreated": "Account created",
+	"settings.accountHint": "Accounts nest two levels. System accounts cannot be moved or deactivated."
 }

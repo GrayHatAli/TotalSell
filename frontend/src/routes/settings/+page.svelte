@@ -3,6 +3,7 @@
 	import { changePassword, createUser, listUsers, type UserResponse } from '$lib/api/auth';
 	import { listAuditLogs, type AuditLogRow } from '$lib/api/audit';
 	import { listFiscalYearLocks, lockFiscalYear, unlockFiscalYear, type FiscalYearLock } from '$lib/api/periods';
+	import { createAccount, listAccounts, type Account } from '$lib/api/accounts';
 	import { t } from '$lib/i18n';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 
@@ -23,6 +24,14 @@
 	let fiscalYears: FiscalYearLock[] = [];
 	let fiscalYear = new Date().getFullYear();
 	let fiscalError = '';
+	let accounts: Account[] = [];
+	let accountError = '';
+	let accountCreated = '';
+	let newAccount = { code: '', name: '', account_type: 'EXPENSE', parent_id: null as number | null };
+
+	$: parentOptions = accounts.filter(
+		(a) => !a.parent_id && a.account_type === newAccount.account_type
+	);
 
 	// The layout fills currentUser after mount, so wait for it before the admin call.
 	// The list request itself is admin-only; staff never sends it.
@@ -32,6 +41,7 @@
 			loadUsers();
 			loadAudit();
 			loadFiscalYears();
+			loadAccounts();
 		}
 	}
 
@@ -81,6 +91,33 @@
 			await loadFiscalYears();
 		} catch (e) {
 			fiscalError = e instanceof Error ? e.message : t('common.saveFailed');
+		}
+	}
+
+	async function loadAccounts() {
+		accountError = '';
+		try {
+			accounts = await listAccounts();
+		} catch (e) {
+			accountError = e instanceof Error ? e.message : t('common.loadFailed');
+		}
+	}
+
+	async function handleCreateAccount() {
+		accountError = '';
+		accountCreated = '';
+		try {
+			const account = await createAccount({
+				code: newAccount.code,
+				name: newAccount.name,
+				account_type: newAccount.account_type,
+				parent_id: newAccount.parent_id || null
+			});
+			accountCreated = account.code;
+			newAccount = { code: '', name: '', account_type: 'EXPENSE', parent_id: null };
+			await loadAccounts();
+		} catch (e) {
+			accountError = e instanceof Error ? e.message : t('common.saveFailed');
 		}
 	}
 
@@ -277,6 +314,71 @@
 					{/each}
 				</ul>
 			{/if}
+		</div>
+
+		<div class="card p-6 space-y-4">
+			<h2 class="text-xl font-semibold">{t('settings.chartOfAccounts')}</h2>
+			<p class="text-sm text-muted">{t('settings.accountHint')}</p>
+
+			{#if accountError}
+				<ErrorBanner message={accountError} />
+			{:else if accountCreated}
+				<p class="text-sm font-medium text-emerald-700">{t('settings.accountCreated')}: {accountCreated}</p>
+			{/if}
+
+			<div class="overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th>{t('settings.accountCode')}</th>
+							<th>{t('settings.accountName')}</th>
+							<th>{t('settings.accountType')}</th>
+							<th>{t('settings.accountParent')}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each accounts as account (account.id)}
+							<tr>
+								<td class="font-mono">{account.code}</td>
+								<td>{account.parent_id ? '↳ ' : ''}{account.name}</td>
+								<td>{account.account_type}</td>
+								<td>{accounts.find((a) => a.id === account.parent_id)?.name || '—'}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+
+			<form class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end" on:submit|preventDefault={handleCreateAccount}>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('settings.accountCode')}</span>
+					<input class="input w-full" bind:value={newAccount.code} required />
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('settings.accountName')}</span>
+					<input class="input w-full" bind:value={newAccount.name} required />
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('settings.accountType')}</span>
+					<select class="select w-full" bind:value={newAccount.account_type}>
+						{#each ['ASSET', 'LIABILITY', 'EQUITY', 'REVENUE', 'EXPENSE'] as type}
+							<option value={type}>{type}</option>
+						{/each}
+					</select>
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('settings.accountParent')}</span>
+					<select class="select w-full" bind:value={newAccount.parent_id}>
+						<option value={null}>{t('settings.noParent')}</option>
+						{#each parentOptions as parent (parent.id)}
+							<option value={parent.id}>{parent.code} — {parent.name}</option>
+						{/each}
+					</select>
+				</label>
+				<div class="sm:col-span-4">
+					<button class="btn btn-primary" type="submit">{t('settings.addAccount')}</button>
+				</div>
+			</form>
 		</div>
 	{/if}
 </div>
