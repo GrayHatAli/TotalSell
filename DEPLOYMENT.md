@@ -21,6 +21,8 @@ deploys to Vercel with caveats (see "Option B: everything on Vercel" below).
 | `CORS_ORIGINS` | backend | Comma-separated browser origins, e.g. `https://app.example.com`. Must include the deployed frontend origin. |
 | `ENVIRONMENT` | backend | `development` \| `test` \| `production` |
 | `BARCODENEST_API_KEY` | backend | Optional. Online barcode lookup fallback. |
+| `BACKUP_INTERVAL_SECONDS` | backup | Seconds between dumps in the compose `backup` service (default 86400). |
+| `BACKUP_KEEP` | backup | Dumps to keep in `backend/backups/`; older ones are deleted after each dump (default 7). |
 
 ### Frontend environment variable gotcha
 
@@ -129,6 +131,27 @@ scripts/restore.sh totalsell-20261205-193000.dump --force
 docker compose start backend
 ```
 
+### Automatic backups
+
+The compose stack runs a `backup` service. It writes a dump when it starts and
+then every `BACKUP_INTERVAL_SECONDS`, keeping the newest `BACKUP_KEEP` files.
+It reuses the backend image, so `pg_dump` matches the server version, and
+`./backend` is bind-mounted, so the dumps land in `backend/backups/` on the host.
+
+```bash
+docker compose logs -f backup            # one line per dump or failure
+BACKUP_KEEP=14 docker compose up -d backup   # change the retention
+```
+
+Without compose, call the same command from cron (it returns 0 on success):
+
+```cron
+15 2 * * * cd /srv/totalsell && scripts/backup.sh --output /srv/backups/totalsell-$(date +\%Y\%m\%d).dump --keep 14
+```
+
+`--keep` deletes only older `totalsell-*` files with the same extension, oldest
+first, and refuses a value below 1.
+
 Prove a backup is restorable before relying on it — restore into a scratch
 database and compare row counts:
 
@@ -146,8 +169,8 @@ Migration rollback: `alembic upgrade head` runs on every container start, so a
 bad deploy is rolled back by restoring the pre-deploy dump. A single reversible
 revision can also be undone with
 `docker compose exec -T backend alembic downgrade -1`. Always take a backup
-before deploying migrations. There is no automatic retention — prune old files
-from `backend/backups/` yourself.
+before deploying migrations. The scheduled job above handles retention; a manual
+file with a different name is kept until it becomes the oldest.
 
 ## Checklist before switching to production
 
@@ -158,3 +181,4 @@ from `backend/backups/` yourself.
 - [ ] `PUBLIC_API_BASE_URL` points at the public backend URL and the bundle was rebuilt
 - [ ] `alembic upgrade head` ran against the production database
 - [ ] Barcode/PDF/Excel endpoints smoke-tested on the target platform
+- [ ] `docker compose logs backup` shows a successful dump and the file is in `backend/backups/`
