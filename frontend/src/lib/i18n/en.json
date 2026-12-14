@@ -358,5 +358,17 @@
 	"settings.currentPassword": "Current password",
 	"settings.newPassword": "New password",
 	"settings.passwordChanged": "Password changed",
-	"settings.userCreated": "User created"
+	"settings.userCreated": "User created",
+	"settings.auditLog": "Audit log",
+	"settings.auditAction": "Action",
+	"settings.auditActor": "User",
+	"settings.auditDetails": "Details",
+	"settings.auditTime": "Time",
+	"settings.auditSearch": "Search",
+	"settings.auditFrom": "From",
+	"settings.auditTo": "To",
+	"settings.auditFilter": "Show",
+	"settings.auditRetention": "Logs older than 90 days are deleted automatically.",
+	"settings.auditEmpty": "No events found.",
+	"settings.auditSystem": "System"
 }

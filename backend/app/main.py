@@ -1,4 +1,6 @@
+import asyncio
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -7,14 +9,45 @@ from fastapi.responses import JSONResponse
 
 from app.config import get_settings
 from app.logging import RequestIdMiddleware, configure_logging, logger
-from app.routers import accounting, accounts, auth, bank_accounts, categories, customers, health, inventory, payments, products, purchase_invoices, reports, sale_invoices, suppliers, tags
+from app.database import SessionLocal
+from app.routers import accounting, accounts, audit, auth, bank_accounts, categories, customers, health, inventory, payments, products, purchase_invoices, reports, sale_invoices, suppliers, tags
 from app.schemas.common import fail
+from app.services.audit import prune_audit_logs
+
+
+def _prune_old_audit_logs() -> None:
+    db = SessionLocal()
+    try:
+        removed = prune_audit_logs(db, get_settings().audit_retention_days)
+        if removed:
+            logger.info("Pruned %s audit rows", removed)
+    except Exception:
+        # A missing table on a fresh database must not stop the API starting.
+        logger.warning("Audit retention pass failed", exc_info=True)
+    finally:
+        db.close()
+
+
+async def _audit_retention_loop() -> None:
+    while True:
+        await asyncio.sleep(24 * 60 * 60)
+        await asyncio.to_thread(_prune_old_audit_logs)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    _prune_old_audit_logs()
+    task = asyncio.create_task(_audit_retention_loop())
+    try:
+        yield
+    finally:
+        task.cancel()
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging()
-    app = FastAPI(title=settings.app_name, version="0.3.0")
+    app = FastAPI(title=settings.app_name, version="0.3.0", lifespan=lifespan)
 
     app.add_middleware(RequestIdMiddleware)
     app.add_middleware(
@@ -27,6 +60,7 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router, prefix=settings.api_v1_prefix)
     app.include_router(auth.router, prefix=settings.api_v1_prefix)
+    app.include_router(audit.router, prefix=settings.api_v1_prefix)
     app.include_router(customers.router, prefix=settings.api_v1_prefix)
     app.include_router(suppliers.router, prefix=settings.api_v1_prefix)
     app.include_router(categories.router, prefix=settings.api_v1_prefix)

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { currentUser } from '$lib/stores/auth';
 	import { changePassword, createUser, listUsers, type UserResponse } from '$lib/api/auth';
+	import { listAuditLogs, type AuditLogRow } from '$lib/api/audit';
 	import { t } from '$lib/i18n';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 
@@ -14,12 +15,19 @@
 	let saving = false;
 	let newUser = { email: '', password: '', is_admin: false };
 	let passwords = { current: '', next: '' };
+	let auditLogs: AuditLogRow[] = [];
+	let auditTotal = 0;
+	let auditError = '';
+	let auditFilters = { search: '', from_date: '', to_date: '' };
 
 	// The layout fills currentUser after mount, so wait for it before the admin call.
 	// The list request itself is admin-only; staff never sends it.
 	$: if ($currentUser && !usersLoaded) {
 		usersLoaded = true;
-		if ($currentUser.is_admin) loadUsers();
+		if ($currentUser.is_admin) {
+			loadUsers();
+			loadAudit();
+		}
 	}
 
 	async function loadUsers() {
@@ -28,6 +36,17 @@
 			users = await listUsers();
 		} catch (e) {
 			usersError = e instanceof Error ? e.message : t('common.loadFailed');
+		}
+	}
+
+	async function loadAudit() {
+		auditError = '';
+		try {
+			const result = await listAuditLogs({ ...auditFilters, page: 1, page_size: 100 });
+			auditLogs = result.items;
+			auditTotal = result.total;
+		} catch (e) {
+			auditError = e instanceof Error ? e.message : t('common.loadFailed');
 		}
 	}
 
@@ -139,6 +158,61 @@
 					<button class="btn btn-primary" type="submit" disabled={saving}>{t('settings.addUser')}</button>
 				</div>
 			</form>
+		</div>
+
+		<div class="card p-6 space-y-4">
+			<h2 class="text-xl font-semibold">{t('settings.auditLog')}</h2>
+			<p class="text-sm text-muted">{t('settings.auditRetention')}</p>
+
+			{#if auditError}
+				<ErrorBanner message={auditError} />
+			{/if}
+
+			<form class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end" on:submit|preventDefault={loadAudit}>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('settings.auditSearch')}</span>
+					<input class="input w-full" type="search" bind:value={auditFilters.search} />
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('settings.auditFrom')}</span>
+					<input class="input w-full" type="date" bind:value={auditFilters.from_date} />
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('settings.auditTo')}</span>
+					<input class="input w-full" type="date" bind:value={auditFilters.to_date} />
+				</label>
+				<div class="sm:col-span-3">
+					<button class="btn btn-primary" type="submit">{t('settings.auditFilter')}</button>
+				</div>
+			</form>
+
+			<div class="overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th>{t('settings.auditTime')}</th>
+							<th>{t('settings.auditAction')}</th>
+							<th>{t('settings.auditActor')}</th>
+							<th>{t('settings.auditDetails')}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each auditLogs as row (row.id)}
+							<tr>
+								<td class="whitespace-nowrap">{row.created_at ? row.created_at.slice(0, 16).replace('T', ' ') : '—'}</td>
+								<td>{row.action}</td>
+								<td>{row.actor_email || t('settings.auditSystem')}</td>
+								<td class="text-sm">{row.details || '—'}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+				{#if auditLogs.length === 0}
+					<p class="py-3 text-sm text-muted">{t('settings.auditEmpty')}</p>
+				{:else}
+					<p class="py-3 text-xs text-muted">{auditTotal}</p>
+				{/if}
+			</div>
 		</div>
 	{/if}
 </div>

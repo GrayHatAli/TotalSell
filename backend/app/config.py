@@ -24,7 +24,10 @@ class Settings(BaseSettings):
 
     # Failed logins per email+client before the pair is locked out for a while.
     login_max_failures: int = 5
-    login_lockout_seconds: int = 300
+    login_lockout_seconds: int = 60
+
+    # Audit rows older than this are deleted at startup and once a day after.
+    audit_retention_days: int = 90
 
     admin_email: str = "admin@example.com"
     admin_password: str = Field(default="ChangeMe123!", min_length=8)
