@@ -101,6 +101,15 @@ export interface CashFlowReport {
 	by_source: { reference_type: string; inflow: number; outflow: number }[];
 }
 
+export interface TaxSummaryReport {
+	from_date: string;
+	to_date: string;
+	tax_collected: number;
+	tax_paid: number;
+	net_payable: number;
+	accounts: { code: string; name: string; debit: number; credit: number }[];
+}
+
 export interface AgingReport {
 	as_of: string;
 	receivable: AgingSide;
@@ -152,6 +161,13 @@ export async function getCashFlowReport(fromDate: string, toDate: string): Promi
 	const qs = `?from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
 	const body = await apiRequest<any>(`/reports/cash-flow${qs}`);
 	if (!body?.data) throw new Error('Failed to fetch cash flow report');
+	return body.data;
+}
+
+export async function getTaxSummaryReport(fromDate: string, toDate: string): Promise<TaxSummaryReport> {
+	const qs = `?from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
+	const body = await apiRequest<any>(`/reports/tax-summary${qs}`);
+	if (!body?.data) throw new Error('Failed to fetch tax summary report');
 	return body.data;
 }
 

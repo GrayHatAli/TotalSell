@@ -328,6 +328,54 @@ def get_cash_flow_report(db: Session, from_date: datetime, to_date: datetime) ->
     }
 
 
+TAX_PAYABLE_CODE = "2120"
+TAX_RECEIVABLE_CODE = "1150"
+
+
+def get_tax_summary_report(db: Session, from_date: datetime, to_date: datetime) -> dict:
+    """VAT charged on sales against VAT paid on purchases.
+
+    Read from the two tax accounts, so sale and purchase returns and reversals
+    reduce the figures without special cases. A negative `net_payable` is tax
+    the shop can reclaim.
+    """
+    rows = (
+        db.query(
+            Account.code,
+            Account.name,
+            func.coalesce(func.sum(JournalLine.debit), 0),
+            func.coalesce(func.sum(JournalLine.credit), 0),
+        )
+        .join(JournalLine, JournalLine.account_id == Account.id)
+        .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
+        .filter(Account.code.in_((TAX_PAYABLE_CODE, TAX_RECEIVABLE_CODE)))
+        .filter(JournalEntry.date >= from_date, JournalEntry.date <= to_date)
+        .group_by(Account.code, Account.name)
+        .order_by(Account.code)
+        .all()
+    )
+
+    collected = Decimal("0")
+    paid = Decimal("0")
+    accounts = []
+    for code, name, debit, credit in rows:
+        debit, credit = _rounded(debit), _rounded(credit)
+        accounts.append({"code": code, "name": name, "debit": float(debit), "credit": float(credit)})
+        if code == TAX_PAYABLE_CODE:
+            collected = credit - debit
+        else:
+            paid = debit - credit
+
+    return {
+        "from_date": from_date.isoformat(),
+        "to_date": to_date.isoformat(),
+        "tax_collected": float(collected),
+        "tax_paid": float(paid),
+        "net_payable": float(collected - paid),
+        "accounts": accounts,
+    }
+
+
 def get_inventory_report(db: Session) -> dict:
     # Lots are the authoritative on-hand quantity: they include sale returns
     # and stock adjustments that a plain IN/OUT movement sum misses.
