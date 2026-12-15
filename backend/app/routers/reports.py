@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.schemas.common import ok
 from app.services.auth import get_current_user
-from app.services.date_parse import parse_date
+from app.services.date_parse import parse_date, parse_date_or_400
 from app.services.rate_limit import export_rate_limit
 from app.services.reports import (
     get_aging_report,
@@ -59,7 +59,7 @@ def inventory_report(db: Session = Depends(get_db), _user=Depends(get_current_us
 
 @router.get("/aging")
 def aging_report(db: Session = Depends(get_db), _user=Depends(get_current_user), as_of: str | None = None):
-    return ok(get_aging_report(db, parse_date(as_of, end_of_day=True) or datetime.now(UTC)))
+    return ok(get_aging_report(db, parse_date_or_400(as_of, end_of_day=True) or datetime.now(UTC)))
 
 
 @router.get("/cash-flow")

@@ -126,6 +126,31 @@ def _manual_entry(client, headers, amount=1000, description="Manual"):
     )
 
 
+def test_accounting_rejects_invalid_dates(client):
+    headers = login(client)
+    assert client.get("/api/v1/accounting/trial-balance?date=nope", headers=headers).status_code == 400
+    assert client.get("/api/v1/accounting/balance-sheet?date=nope", headers=headers).status_code == 400
+    assert client.get("/api/v1/accounting/journal-entries?from_date=nope", headers=headers).status_code == 400
+    assert client.get("/api/v1/accounting/journal-entries?to_date=nope", headers=headers).status_code == 400
+    assert client.get("/api/v1/accounting/general-ledger?from_date=nope", headers=headers).status_code == 400
+    assert client.get(
+        "/api/v1/accounting/profit-loss?from_date=nope&to_date=2026-12-31", headers=headers
+    ).status_code == 400
+    bad_entry = client.post(
+        "/api/v1/accounting/journal-entries",
+        json={
+            "date": "nope",
+            "description": "Bad date",
+            "lines": [
+                {"account_id": 1, "debit": 10, "credit": 0},
+                {"account_id": 2, "debit": 0, "credit": 10},
+            ],
+        },
+        headers=headers,
+    )
+    assert bad_entry.status_code == 400
+
+
 def test_journal_entry_detail_returns_nested_lines(client):
     headers = login(client)
     entry_id = _manual_entry(client, headers).json()["data"]["id"]

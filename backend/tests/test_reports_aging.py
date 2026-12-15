@@ -101,6 +101,11 @@ def test_aging_skips_paid_invoices(client):
     assert receivable["parties"] == []
 
 
+def test_aging_rejects_an_invalid_as_of(client):
+    headers = _login(client)
+    assert client.get("/api/v1/reports/aging?as_of=nope", headers=headers).status_code == 400
+
+
 def test_aging_subtracts_returns_and_ignores_later_payments(client):
     headers = _login(client)
     product, customer, supplier = _seed(client, headers)

@@ -67,6 +67,12 @@ def test_audit_log_shows_the_actor_email(client):
     assert row["actor_email"] == "admin@example.com"
 
 
+def test_audit_rejects_invalid_dates(client):
+    headers = _admin_headers(client)
+    assert client.get("/api/v1/audit/logs?from_date=nope", headers=headers).status_code == 400
+    assert client.get("/api/v1/audit/logs?to_date=nope", headers=headers).status_code == 400
+
+
 def test_audit_to_date_filter_includes_the_whole_last_day(client):
     db = SessionLocal()
     try:

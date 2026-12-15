@@ -6,7 +6,7 @@ from app.database import get_db
 from app.models.user import AuditLog, User
 from app.schemas.common import ok
 from app.services.auth import get_current_admin
-from app.services.date_parse import parse_date
+from app.services.date_parse import parse_date_or_400
 
 router = APIRouter(prefix="/audit", tags=["audit"])
 
@@ -28,10 +28,10 @@ def list_audit_logs(
         query = query.filter(AuditLog.action == action)
     if actor_user_id is not None:
         query = query.filter(AuditLog.actor_user_id == actor_user_id)
-    from_dt = parse_date(from_date)
+    from_dt = parse_date_or_400(from_date)
     if from_dt is not None:
         query = query.filter(AuditLog.created_at >= from_dt)
-    to_dt = parse_date(to_date, end_of_day=True)
+    to_dt = parse_date_or_400(to_date, end_of_day=True)
     if to_dt is not None:
         query = query.filter(AuditLog.created_at <= to_dt)
     if search:
