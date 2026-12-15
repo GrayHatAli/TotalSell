@@ -101,6 +101,53 @@ def test_aging_skips_paid_invoices(client):
     assert receivable["parties"] == []
 
 
+def test_aging_subtracts_returns_and_ignores_later_payments(client):
+    headers = _login(client)
+    product, customer, supplier = _seed(client, headers)
+    assert client.post(
+        "/api/v1/purchase-invoices",
+        json={
+            "supplier_id": supplier,
+            "date": "2026-01-01T00:00:00",
+            "items": [{"product_id": product, "quantity": 10, "unit_cost": 50}],
+            "payment_method": "credit",
+            "payment_status": "unpaid",
+        },
+        headers=headers,
+    ).status_code == 200
+    sale = client.post(
+        "/api/v1/sale-invoices",
+        json={
+            "customer_id": customer,
+            "date": "2026-01-01T00:00:00",
+            "items": [{"product_id": product, "quantity": 2, "unit_price": 100}],
+            "payment_method": "credit",
+            "payment_status": "unpaid",
+        },
+        headers=headers,
+    )
+    assert sale.status_code == 200
+    sale_id = sale.json()["meta"]["id"]
+    assert client.post(
+        f"/api/v1/sale-invoices/{sale_id}/returns",
+        json={"date": "2026-02-01T00:00:00", "items": [{"product_id": product, "quantity": 1}]},
+        headers=headers,
+    ).status_code == 200
+    assert client.post(
+        "/api/v1/payments",
+        json={"reference_type": "SALE", "reference_id": sale_id, "amount": 50, "method": "cash", "date": "2026-04-01T00:00:00"},
+        headers=headers,
+    ).status_code == 200
+
+    # 200 invoice - 100 return; the April payment is not part of March yet.
+    march = client.get("/api/v1/reports/aging?as_of=2026-03-01", headers=headers).json()["data"]["receivable"]
+    assert march["total"] == 100.0
+
+    # Once the April payment is on or before as_of, it reduces the balance.
+    may = client.get("/api/v1/reports/aging?as_of=2026-05-01", headers=headers).json()["data"]["receivable"]
+    assert may["total"] == 50.0
+
+
 def test_inventory_report_values_stock_from_lots(client):
     headers = _login(client)
     product, _customer, supplier = _seed(client, headers)

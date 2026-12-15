@@ -12,7 +12,7 @@ from app.models.journal import JournalEntry, JournalLine
 from app.models.inventory import InventoryLot
 from app.models.payment import Payment
 from app.models.product import Product
-from app.models.purchase import PurchaseInvoice
+from app.models.purchase import PurchaseInvoice, PurchaseReturn
 from app.models.sale import SaleInvoice, SaleItem, SaleReturn, SaleReturnItem
 from app.models.supplier import Supplier
 
@@ -290,13 +290,33 @@ def get_purchase_report(db: Session, from_date: datetime, to_date: datetime) -> 
 
 
 def _aging_side(db: Session, as_of: datetime, invoice_model, party_model, reference_type: str) -> dict:
-    """Outstanding invoices for one side, bucketed by how old they are."""
+    """Outstanding invoices for one side, bucketed by how old they are.
+
+    Only payments and returns dated on or before ``as_of`` reduce the balance,
+    so re-running the report for an earlier day gives the balance of that day.
+    """
     paid = (
         db.query(Payment.reference_id, func.sum(Payment.amount).label("paid"))
-        .filter(Payment.reference_type == reference_type)
+        .filter(Payment.reference_type == reference_type, Payment.date <= as_of)
         .group_by(Payment.reference_id)
         .subquery()
     )
+    if reference_type == "SALE":
+        returned = dict(
+            db.query(SaleReturn.sale_invoice_id, func.sum(SaleReturn.total))
+            .join(SaleInvoice, SaleInvoice.id == SaleReturn.sale_invoice_id)
+            .filter(SaleReturn.date <= as_of, SaleInvoice.date <= as_of, SaleInvoice.payment_method == "credit")
+            .group_by(SaleReturn.sale_invoice_id)
+            .all()
+        )
+    else:
+        returned = dict(
+            db.query(PurchaseReturn.purchase_invoice_id, func.sum(PurchaseReturn.total))
+            .join(PurchaseInvoice, PurchaseInvoice.id == PurchaseReturn.purchase_invoice_id)
+            .filter(PurchaseReturn.date <= as_of, PurchaseInvoice.date <= as_of, PurchaseInvoice.payment_method == "credit")
+            .group_by(PurchaseReturn.purchase_invoice_id)
+            .all()
+        )
     rows = (
         db.query(invoice_model, party_model.name, func.coalesce(paid.c.paid, 0))
         .outerjoin(party_model, party_model.id == invoice_model.customer_id if reference_type == "SALE" else party_model.id == invoice_model.supplier_id)
@@ -308,7 +328,7 @@ def _aging_side(db: Session, as_of: datetime, invoice_model, party_model, refere
 
     parties: dict[int, dict] = {}
     for invoice, party_name, paid_amount in rows:
-        outstanding = _rounded(_d(invoice.total) - _d(paid_amount))
+        outstanding = _rounded(_d(invoice.total) - _d(paid_amount) - _d(returned.get(invoice.id, 0)))
         if outstanding <= 0:
             continue
         age = (as_of - invoice.date.replace(tzinfo=as_of.tzinfo) if invoice.date.tzinfo is None else as_of - invoice.date).days
