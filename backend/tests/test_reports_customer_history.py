@@ -108,6 +108,43 @@ def test_customer_history_follows_the_window_and_the_jalali_boundary(client):
     assert before["invoices"] == []
 
 
+def test_customer_history_keeps_returns_of_older_invoices(client):
+    headers = login(client)
+    seeded = _seed(client, headers)
+    first_invoice = next(
+        row
+        for row in _history(client, headers, seeded["buyer"], "2026-01-01", "2026-12-31")["invoices"]
+        if row["date"].startswith("2026-03-21")
+    )
+    # _seed already returned one unit; add an April return against the March invoice.
+    invoice = client.get(f"/api/v1/sale-invoices/{first_invoice['invoice_id']}", headers=headers).json()["data"]
+    product_id = invoice["items"][0]["product_id"]
+    assert client.post(
+        f"/api/v1/sale-invoices/{first_invoice['invoice_id']}/returns",
+        json={"date": "2026-04-10T00:00:00", "items": [{"product_id": product_id, "quantity": 1}]},
+        headers=headers,
+    ).status_code == 200
+
+    april = _history(client, headers, seeded["buyer"], "2026-04-01", "2026-04-30")
+
+    assert april["invoice_count"] == 0
+    assert april["total"] == 0.0
+    assert april["returned"] == 100.0
+    assert april["net"] == -100.0
+    assert april["out_of_range_returns"] == [
+        {
+            "invoice_id": first_invoice["invoice_id"],
+            "number": first_invoice["number"],
+            "date": first_invoice["date"],
+            "returned": 100.0,
+        }
+    ]
+    sales = client.get(
+        "/api/v1/reports/sales?from_date=2026-04-01&to_date=2026-04-30", headers=headers
+    ).json()["data"]
+    assert sales["returns_total"] == april["returned"]
+
+
 def test_customer_history_rejects_bad_requests(client):
     headers = login(client)
     seeded = _seed(client, headers)

@@ -148,12 +148,18 @@ def get_customer_history_report(db: Session, customer: Customer, from_date: date
     Returns are filtered by their own date, so a credit note posted inside the
     window reduces the invoice even when that invoice is older.
     """
-    returns = dict(
-        db.query(SaleReturn.sale_invoice_id, func.sum(SaleReturn.total))
-        .filter(SaleReturn.date >= from_date, SaleReturn.date <= to_date)
-        .group_by(SaleReturn.sale_invoice_id)
+    return_groups = (
+        db.query(SaleReturn.sale_invoice_id, SaleInvoice.number, SaleInvoice.date, func.sum(SaleReturn.total))
+        .join(SaleInvoice, SaleInvoice.id == SaleReturn.sale_invoice_id)
+        .filter(
+            SaleInvoice.customer_id == customer.id,
+            SaleReturn.date >= from_date,
+            SaleReturn.date <= to_date,
+        )
+        .group_by(SaleReturn.sale_invoice_id, SaleInvoice.number, SaleInvoice.date)
         .all()
     )
+    returns = {invoice_id: _rounded(total) for invoice_id, _number, _date, total in return_groups}
     invoices = (
         db.query(SaleInvoice)
         .filter(
@@ -170,7 +176,7 @@ def get_customer_history_report(db: Session, customer: Customer, from_date: date
     returned_total = Decimal("0")
     for invoice in invoices:
         invoice_total = _rounded(invoice.total)
-        returned = _rounded(returns.get(invoice.id, 0))
+        returned = returns.get(invoice.id, Decimal("0"))
         total += invoice_total
         returned_total += returned
         rows.append(
@@ -184,6 +190,25 @@ def get_customer_history_report(db: Session, customer: Customer, from_date: date
             }
         )
 
+    # A return posted in the window can belong to an invoice dated before it.
+    # Keep it in the totals instead of dropping it, and list it for the reader.
+    listed = {invoice.id for invoice in invoices}
+    outside = []
+    for invoice_id, number, invoice_date, _total in return_groups:
+        if invoice_id in listed:
+            continue
+        returned = returns[invoice_id]
+        returned_total += returned
+        outside.append(
+            {
+                "invoice_id": invoice_id,
+                "number": number,
+                "date": invoice_date.isoformat(),
+                "returned": float(returned),
+            }
+        )
+    outside.sort(key=lambda row: row["date"], reverse=True)
+
     return {
         "from_date": from_date.isoformat(),
         "to_date": to_date.isoformat(),
@@ -193,6 +218,7 @@ def get_customer_history_report(db: Session, customer: Customer, from_date: date
         "returned": float(returned_total),
         "net": float(total - returned_total),
         "invoices": rows,
+        "out_of_range_returns": outside,
     }
 
 
