@@ -112,6 +112,28 @@ export interface CustomerHistoryReport {
 	invoices: { invoice_id: number; number: string; date: string; total: number; returned: number; net: number }[];
 }
 
+export interface StockMovementsReport {
+	from_date: string;
+	to_date: string;
+	movement_count: number;
+	in_quantity: number;
+	out_quantity: number;
+	net_quantity: number;
+	movements: {
+		id: number;
+		product_id: number;
+		product_name: string;
+		movement_type: string;
+		quantity: number;
+		unit_cost: number;
+		value: number;
+		reference_type: string | null;
+		reference_id: number | null;
+		note: string | null;
+		created_at: string | null;
+	}[];
+}
+
 export interface SalesByCategoryReport {
 	from_date: string;
 	to_date: string;
@@ -190,6 +212,18 @@ export async function getCustomerHistoryReport(
 	const qs = `?customer_id=${customerId}&from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
 	const body = await apiRequest<any>(`/reports/customer-history${qs}`);
 	if (!body?.data) throw new Error('Failed to fetch customer purchase history');
+	return body.data;
+}
+
+export async function getStockMovementsReport(
+	fromDate: string,
+	toDate: string,
+	productId?: number
+): Promise<StockMovementsReport> {
+	let qs = `?from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
+	if (productId) qs += `&product_id=${productId}`;
+	const body = await apiRequest<any>(`/reports/stock-movements${qs}`);
+	if (!body?.data) throw new Error('Failed to fetch stock movements');
 	return body.data;
 }
 

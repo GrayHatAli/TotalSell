@@ -12,6 +12,7 @@ from app.services.date_parse import parse_date, parse_date_or_400
 from app.services.rate_limit import export_rate_limit
 from app.services.reports import (
     get_aging_report,
+    get_stock_movements_report,
     get_cash_flow_report,
     get_inventory_report,
     get_purchase_report,
@@ -110,6 +111,15 @@ def tax_summary_report(db: Session = Depends(get_db), _user=Depends(get_current_
     if f is None or t is None:
         raise HTTPException(status_code=400, detail="Invalid date format")
     return ok(get_tax_summary_report(db, f, t))
+
+
+@router.get("/stock-movements")
+def stock_movements_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None, product_id: int | None = None):
+    if not from_date or not to_date:
+        raise HTTPException(status_code=400, detail="from_date and to_date are required")
+    f = parse_date_or_400(from_date)
+    t = parse_date_or_400(to_date, end_of_day=True)
+    return ok(get_stock_movements_report(db, f, t, product_id))
 
 
 @router.get("/invoices/{invoice_id}/pdf")

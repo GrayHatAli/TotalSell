@@ -3,6 +3,7 @@ import {
 	getCashFlowReport,
 	getCustomerHistoryReport,
 	getSalesByCategoryReport,
+	getStockMovementsReport,
 	getTaxSummaryReport
 } from './reports';
 
@@ -66,6 +67,43 @@ describe('getCustomerHistoryReport', () => {
 
 		await expect(getCustomerHistoryReport(7, '2026-03-21', '2026-04-21')).rejects.toThrow(
 			'Failed to fetch customer purchase history'
+		);
+	});
+});
+
+describe('getStockMovementsReport', () => {
+	it('asks for the window and optional product', async () => {
+		const urls: string[] = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string) => {
+				urls.push(String(url));
+				return respond({
+					success: true,
+					data: {
+						from_date: '2026-03-21',
+						to_date: '2026-04-21',
+						movement_count: 1,
+						in_quantity: 5,
+						out_quantity: 2,
+						net_quantity: 3,
+						movements: [{ id: 1, product_id: 3, product_name: 'P1', movement_type: 'IN', quantity: 5, unit_cost: 50, value: 250, reference_type: 'PURCHASE_INVOICE', reference_id: 1, note: null, created_at: '2026-03-21T08:00:00' }]
+					}
+				});
+			})
+		);
+
+		const report = await getStockMovementsReport('2026-03-21', '2026-04-21', 3);
+
+		expect(urls[0]).toContain('/reports/stock-movements?from_date=2026-03-21&to_date=2026-04-21&product_id=3');
+		expect(report.movements[0].product_name).toBe('P1');
+	});
+
+	it('fails when the API sends no data', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => respond({ success: false, data: null })));
+
+		await expect(getStockMovementsReport('2026-03-21', '2026-04-21')).rejects.toThrow(
+			'Failed to fetch stock movements'
 		);
 	});
 });

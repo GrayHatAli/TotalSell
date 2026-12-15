@@ -9,7 +9,7 @@ from app.models.account import Account
 from app.models.category import Category
 from app.models.customer import Customer
 from app.models.journal import JournalEntry, JournalLine
-from app.models.inventory import InventoryLot
+from app.models.inventory import InventoryLot, InventoryMovement
 from app.models.payment import Payment
 from app.models.product import Product
 from app.models.purchase import PurchaseInvoice, PurchaseReturn
@@ -527,6 +527,54 @@ def get_tax_summary_report(db: Session, from_date: datetime, to_date: datetime) 
         "tax_paid": float(paid),
         "net_payable": float(collected - paid),
         "accounts": accounts,
+    }
+
+
+def get_stock_movements_report(
+    db: Session, from_date: datetime, to_date: datetime, product_id: int | None = None
+) -> dict:
+    """Stock movements recorded in a window, with in/out totals."""
+    query = (
+        db.query(InventoryMovement, Product.name)
+        .outerjoin(Product, Product.id == InventoryMovement.product_id)
+        .filter(InventoryMovement.created_at >= from_date, InventoryMovement.created_at <= to_date)
+    )
+    if product_id is not None:
+        query = query.filter(InventoryMovement.product_id == product_id)
+    rows = query.order_by(InventoryMovement.created_at.desc(), InventoryMovement.id.desc()).all()
+
+    in_qty = out_qty = Decimal("0")
+    movements = []
+    for movement, product_name in rows:
+        qty = _rounded(movement.quantity)
+        if movement.movement_type == "IN":
+            in_qty += qty
+        elif movement.movement_type in ("OUT", "ADJ"):
+            out_qty += qty
+        movements.append(
+            {
+                "id": movement.id,
+                "product_id": movement.product_id,
+                "product_name": product_name or f"#{movement.product_id}",
+                "movement_type": movement.movement_type,
+                "quantity": float(qty),
+                "unit_cost": float(_rounded(movement.unit_cost)),
+                "value": float(_rounded(qty * _d(movement.unit_cost))),
+                "reference_type": movement.reference_type,
+                "reference_id": movement.reference_id,
+                "note": movement.note,
+                "created_at": movement.created_at.isoformat() if movement.created_at else None,
+            }
+        )
+
+    return {
+        "from_date": from_date.isoformat(),
+        "to_date": to_date.isoformat(),
+        "movement_count": len(movements),
+        "in_quantity": float(in_qty),
+        "out_quantity": float(out_qty),
+        "net_quantity": float(in_qty - out_qty),
+        "movements": movements,
     }
 
 

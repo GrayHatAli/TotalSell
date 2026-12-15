@@ -38,6 +38,10 @@
 			<h2 class="text-lg font-semibold">{t('reports.customerHistory')}</h2>
 			<p class="text-sm text-gray-500 dark:text-gray-400 mt-2">{t('reports.descriptionCustomerHistory')}</p>
 		</a>
+		<a href="/reports/stock-movements" class="card p-6 hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors">
+			<h2 class="text-lg font-semibold">{t('reports.stockMovements')}</h2>
+			<p class="text-sm text-gray-500 dark:text-gray-400 mt-2">{t('reports.descriptionStockMovements')}</p>
+		</a>
 	</div>
 </div>
 {/key}
