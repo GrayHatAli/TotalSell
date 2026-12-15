@@ -23,6 +23,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 # In-process failed-login counters. Good for the single-instance self-hosted
 # deployment this serves; a multi-instance setup needs shared storage.
 _login_failures: dict[str, list[float]] = {}
+_MAX_TRACKED_KEYS = 1000
 
 
 def login_throttle_key(email: str, client_host: str | None) -> str:
@@ -34,6 +35,13 @@ def _recent_failures(key: str) -> list[float]:
     now = time.monotonic()
     recent = [t for t in _login_failures.get(key, []) if now - t < window]
     _login_failures[key] = recent
+    # Email is caller-supplied, so an attacker can mint unbounded keys; keep the
+    # table bounded by dropping expired entries first, then the oldest keys.
+    if len(_login_failures) > _MAX_TRACKED_KEYS:
+        for stale in [k for k, hits in _login_failures.items() if k != key and (not hits or now - hits[-1] >= window)]:
+            _login_failures.pop(stale, None)
+        while len(_login_failures) > _MAX_TRACKED_KEYS:
+            _login_failures.pop(next(iter(_login_failures)))
     return recent
 
 

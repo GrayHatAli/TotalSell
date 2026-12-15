@@ -62,6 +62,19 @@ def test_repeated_failures_lock_the_account_even_for_the_right_password(client):
     assert _login(client).status_code == 200
 
 
+def test_login_failure_table_stays_bounded(client, monkeypatch):
+    monkeypatch.setattr(auth_service, "_MAX_TRACKED_KEYS", 5)
+
+    for i in range(20):
+        auth_service.record_login_failure(f"user{i}@example.com|1.2.3.4")
+    assert len(auth_service._login_failures) <= 5
+
+    key = auth_service.login_throttle_key("target@example.com", "1.2.3.4")
+    for _ in range(get_settings().login_max_failures):
+        auth_service.record_login_failure(key)
+    assert auth_service.login_throttled(key)
+
+
 def test_successful_login_resets_the_failure_counter(client):
     for _ in range(get_settings().login_max_failures - 1):
         _login(client, "wrong-password")
