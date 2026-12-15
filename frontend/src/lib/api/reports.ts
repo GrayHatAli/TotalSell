@@ -186,30 +186,44 @@ export async function getBalanceSheet(date?: string): Promise<BalanceSheetResult
 	return body.data;
 }
 
-export async function getSalesReport(fromDate: string, toDate: string): Promise<SalesReport> {
+export interface ReportPage {
+	page?: number;
+	page_size?: number;
+}
+
+function withPage(qs: string, page?: ReportPage): string {
+	if (!page) return qs;
+	const extra = new URLSearchParams();
+	if (page.page !== undefined) extra.set('page', String(page.page));
+	if (page.page_size !== undefined) extra.set('page_size', String(page.page_size));
+	const suffix = extra.toString();
+	return suffix ? `${qs}${qs ? '&' : '?'}${suffix}` : qs;
+}
+
+export async function getSalesReport(fromDate: string, toDate: string, page?: ReportPage): Promise<SalesReport> {
 	const qs = `?from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
-	const body = await apiRequest<any>(`/reports/sales${qs}`);
+	const body = await apiRequest<any>(`/reports/sales${withPage(qs, page)}`);
 	if (!body?.data) throw new Error('Failed to fetch sales report');
 	return body.data;
 }
 
-export async function getPurchaseReport(fromDate: string, toDate: string): Promise<PurchaseReport> {
+export async function getPurchaseReport(fromDate: string, toDate: string, page?: ReportPage): Promise<PurchaseReport> {
 	const qs = `?from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
-	const body = await apiRequest<any>(`/reports/purchases${qs}`);
+	const body = await apiRequest<any>(`/reports/purchases${withPage(qs, page)}`);
 	if (!body?.data) throw new Error('Failed to fetch purchases report');
 	return body.data;
 }
 
-export async function getAgingReport(asOf: string): Promise<AgingReport> {
+export async function getAgingReport(asOf: string, page?: ReportPage): Promise<AgingReport> {
 	const qs = `?as_of=${encodeURIComponent(asOf)}`;
-	const body = await apiRequest<any>(`/reports/aging${qs}`);
+	const body = await apiRequest<any>(`/reports/aging${withPage(qs, page)}`);
 	if (!body?.data) throw new Error('Failed to fetch aging report');
 	return body.data;
 }
 
-export async function getCashFlowReport(fromDate: string, toDate: string): Promise<CashFlowReport> {
+export async function getCashFlowReport(fromDate: string, toDate: string, page?: ReportPage): Promise<CashFlowReport> {
 	const qs = `?from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
-	const body = await apiRequest<any>(`/reports/cash-flow${qs}`);
+	const body = await apiRequest<any>(`/reports/cash-flow${withPage(qs, page)}`);
 	if (!body?.data) throw new Error('Failed to fetch cash flow report');
 	return body.data;
 }
@@ -217,10 +231,11 @@ export async function getCashFlowReport(fromDate: string, toDate: string): Promi
 export async function getCustomerHistoryReport(
 	customerId: number,
 	fromDate: string,
-	toDate: string
+	toDate: string,
+	page?: ReportPage
 ): Promise<CustomerHistoryReport> {
 	const qs = `?customer_id=${customerId}&from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
-	const body = await apiRequest<any>(`/reports/customer-history${qs}`);
+	const body = await apiRequest<any>(`/reports/customer-history${withPage(qs, page)}`);
 	if (!body?.data) throw new Error('Failed to fetch customer purchase history');
 	return body.data;
 }
@@ -228,31 +243,32 @@ export async function getCustomerHistoryReport(
 export async function getStockMovementsReport(
 	fromDate: string,
 	toDate: string,
-	productId?: number
+	productId?: number,
+	page?: ReportPage
 ): Promise<StockMovementsReport> {
 	let qs = `?from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
 	if (productId) qs += `&product_id=${productId}`;
-	const body = await apiRequest<any>(`/reports/stock-movements${qs}`);
+	const body = await apiRequest<any>(`/reports/stock-movements${withPage(qs, page)}`);
 	if (!body?.data) throw new Error('Failed to fetch stock movements');
 	return body.data;
 }
 
-export async function getSalesByCategoryReport(fromDate: string, toDate: string): Promise<SalesByCategoryReport> {
+export async function getSalesByCategoryReport(fromDate: string, toDate: string, page?: ReportPage): Promise<SalesByCategoryReport> {
 	const qs = `?from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
-	const body = await apiRequest<any>(`/reports/sales-by-category${qs}`);
+	const body = await apiRequest<any>(`/reports/sales-by-category${withPage(qs, page)}`);
 	if (!body?.data) throw new Error('Failed to fetch sales by category report');
 	return body.data;
 }
 
-export async function getTaxSummaryReport(fromDate: string, toDate: string): Promise<TaxSummaryReport> {
+export async function getTaxSummaryReport(fromDate: string, toDate: string, page?: ReportPage): Promise<TaxSummaryReport> {
 	const qs = `?from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}`;
-	const body = await apiRequest<any>(`/reports/tax-summary${qs}`);
+	const body = await apiRequest<any>(`/reports/tax-summary${withPage(qs, page)}`);
 	if (!body?.data) throw new Error('Failed to fetch tax summary report');
 	return body.data;
 }
 
-export async function getInventoryReport(): Promise<InventoryReport> {
-	const body = await apiRequest<any>('/reports/inventory');
+export async function getInventoryReport(page?: ReportPage): Promise<InventoryReport> {
+	const body = await apiRequest<any>(`/reports/inventory${withPage('', page)}`);
 	if (!body?.data) throw new Error('Failed to fetch inventory report');
 	return body.data;
 }

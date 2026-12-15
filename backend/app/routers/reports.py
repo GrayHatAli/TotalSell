@@ -28,8 +28,23 @@ from app.models.sale import SaleInvoice
 router = APIRouter(prefix="/reports", tags=["reports"])
 
 
+def _slice(items: list, page: int, page_size: int) -> tuple[list, int]:
+    """Return one page of a report collection and the full collection size."""
+    start = (page - 1) * page_size
+    return items[start:start + page_size], len(items)
+
+
+def _report_meta(page: int, page_size: int, totals: dict[str, int]) -> dict:
+    return {
+        "page": page,
+        "page_size": page_size,
+        "total": sum(totals.values()),
+        "collections": totals,
+    }
+
+
 @router.get("/sales")
-def sales_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None):
+def sales_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None, page: int = Query(1, ge=1), page_size: int = Query(200, ge=1, le=200)):
     if not from_date or not to_date:
         raise HTTPException(status_code=400, detail="from_date and to_date are required")
     f = parse_date(from_date)
@@ -37,11 +52,13 @@ def sales_report(db: Session = Depends(get_db), _user=Depends(get_current_user),
     if f is None or t is None:
         raise HTTPException(status_code=400, detail="Invalid date format")
     data = get_sales_report(db, f, t)
-    return ok(data)
+    data["by_customer"], customers_total = _slice(data["by_customer"], page, page_size)
+    data["by_product"], products_total = _slice(data["by_product"], page, page_size)
+    return ok(data, meta=_report_meta(page, page_size, {"by_customer": customers_total, "by_product": products_total}))
 
 
 @router.get("/purchases")
-def purchase_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None):
+def purchase_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None, page: int = Query(1, ge=1), page_size: int = Query(200, ge=1, le=200)):
     if not from_date or not to_date:
         raise HTTPException(status_code=400, detail="from_date and to_date are required")
     f = parse_date(from_date)
@@ -49,34 +66,42 @@ def purchase_report(db: Session = Depends(get_db), _user=Depends(get_current_use
     if f is None or t is None:
         raise HTTPException(status_code=400, detail="Invalid date format")
     data = get_purchase_report(db, f, t)
-    return ok(data)
+    data["by_supplier"], suppliers_total = _slice(data["by_supplier"], page, page_size)
+    return ok(data, meta=_report_meta(page, page_size, {"by_supplier": suppliers_total}))
 
 
 @router.get("/inventory")
-def inventory_report(db: Session = Depends(get_db), _user=Depends(get_current_user)):
+def inventory_report(db: Session = Depends(get_db), _user=Depends(get_current_user), page: int = Query(1, ge=1), page_size: int = Query(200, ge=1, le=200)):
     data = get_inventory_report(db)
-    return ok(data)
+    data["items"], items_total = _slice(data["items"], page, page_size)
+    return ok(data, meta=_report_meta(page, page_size, {"items": items_total}))
 
 
 @router.get("/aging")
-def aging_report(db: Session = Depends(get_db), _user=Depends(get_current_user), as_of: str | None = None):
-    return ok(get_aging_report(db, parse_date_or_400(as_of, end_of_day=True) or datetime.now(UTC)))
+def aging_report(db: Session = Depends(get_db), _user=Depends(get_current_user), as_of: str | None = None, page: int = Query(1, ge=1), page_size: int = Query(200, ge=1, le=200)):
+    data = get_aging_report(db, parse_date_or_400(as_of, end_of_day=True) or datetime.now(UTC))
+    data["receivable"]["parties"], receivable_total = _slice(data["receivable"]["parties"], page, page_size)
+    data["payable"]["parties"], payable_total = _slice(data["payable"]["parties"], page, page_size)
+    return ok(data, meta=_report_meta(page, page_size, {"receivable.parties": receivable_total, "payable.parties": payable_total}))
 
 
 @router.get("/cash-flow")
-def cash_flow_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None):
+def cash_flow_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None, page: int = Query(1, ge=1), page_size: int = Query(200, ge=1, le=200)):
     if not from_date or not to_date:
         raise HTTPException(status_code=400, detail="from_date and to_date are required")
     f = parse_date(from_date)
     t = parse_date(to_date, end_of_day=True)
     if f is None or t is None:
         raise HTTPException(status_code=400, detail="Invalid date format")
-    return ok(get_cash_flow_report(db, f, t))
+    data = get_cash_flow_report(db, f, t)
+    data["accounts"], accounts_total = _slice(data["accounts"], page, page_size)
+    data["by_source"], sources_total = _slice(data["by_source"], page, page_size)
+    return ok(data, meta=_report_meta(page, page_size, {"accounts": accounts_total, "by_source": sources_total}))
 
 
 
 @router.get("/customer-history")
-def customer_history_report(customer_id: int | None = None, db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None):
+def customer_history_report(customer_id: int | None = None, db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None, page: int = Query(1, ge=1), page_size: int = Query(200, ge=1, le=200)):
     if customer_id is None:
         raise HTTPException(status_code=400, detail="customer_id is required")
     if not from_date or not to_date:
@@ -88,38 +113,47 @@ def customer_history_report(customer_id: int | None = None, db: Session = Depend
     customer = db.get(Customer, customer_id)
     if customer is None or customer.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Customer not found")
-    return ok(get_customer_history_report(db, customer, f, t))
+    data = get_customer_history_report(db, customer, f, t)
+    data["invoices"], invoices_total = _slice(data["invoices"], page, page_size)
+    data["out_of_range_returns"], outside_total = _slice(data["out_of_range_returns"], page, page_size)
+    return ok(data, meta=_report_meta(page, page_size, {"invoices": invoices_total, "out_of_range_returns": outside_total}))
 
 
 @router.get("/sales-by-category")
-def sales_by_category_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None):
+def sales_by_category_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None, page: int = Query(1, ge=1), page_size: int = Query(200, ge=1, le=200)):
     if not from_date or not to_date:
         raise HTTPException(status_code=400, detail="from_date and to_date are required")
     f = parse_date(from_date)
     t = parse_date(to_date, end_of_day=True)
     if f is None or t is None:
         raise HTTPException(status_code=400, detail="Invalid date format")
-    return ok(get_sales_by_category_report(db, f, t))
+    data = get_sales_by_category_report(db, f, t)
+    data["by_category"], categories_total = _slice(data["by_category"], page, page_size)
+    return ok(data, meta=_report_meta(page, page_size, {"by_category": categories_total}))
 
 
 @router.get("/tax-summary")
-def tax_summary_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None):
+def tax_summary_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None, page: int = Query(1, ge=1), page_size: int = Query(200, ge=1, le=200)):
     if not from_date or not to_date:
         raise HTTPException(status_code=400, detail="from_date and to_date are required")
     f = parse_date(from_date)
     t = parse_date(to_date, end_of_day=True)
     if f is None or t is None:
         raise HTTPException(status_code=400, detail="Invalid date format")
-    return ok(get_tax_summary_report(db, f, t))
+    data = get_tax_summary_report(db, f, t)
+    data["accounts"], accounts_total = _slice(data["accounts"], page, page_size)
+    return ok(data, meta=_report_meta(page, page_size, {"accounts": accounts_total}))
 
 
 @router.get("/stock-movements")
-def stock_movements_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None, product_id: int | None = None):
+def stock_movements_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None, product_id: int | None = None, page: int = Query(1, ge=1), page_size: int = Query(200, ge=1, le=200)):
     if not from_date or not to_date:
         raise HTTPException(status_code=400, detail="from_date and to_date are required")
     f = parse_date_or_400(from_date)
     t = parse_date_or_400(to_date, end_of_day=True)
-    return ok(get_stock_movements_report(db, f, t, product_id))
+    data = get_stock_movements_report(db, f, t, product_id)
+    data["movements"], movements_total = _slice(data["movements"], page, page_size)
+    return ok(data, meta=_report_meta(page, page_size, {"movements": movements_total}))
 
 
 @router.get("/invoices/{invoice_id}/pdf")

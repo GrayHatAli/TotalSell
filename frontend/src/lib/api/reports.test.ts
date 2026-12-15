@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
 	getCashFlowReport,
 	getCustomerHistoryReport,
+	getInventoryReport,
 	getSalesByCategoryReport,
 	getStockMovementsReport,
 	getTaxSummaryReport
@@ -105,6 +106,23 @@ describe('getStockMovementsReport', () => {
 		await expect(getStockMovementsReport('2026-03-21', '2026-04-21')).rejects.toThrow(
 			'Failed to fetch stock movements'
 		);
+	});
+});
+
+describe('report pagination', () => {
+	it('passes page and page_size to the report endpoint', async () => {
+		const urls: string[] = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string) => {
+				urls.push(String(url));
+				return respond({ success: true, data: { from_date: '2026-03-21', to_date: '2026-04-21', items: [], low_stock_count: 0, total_stock_value: 0 } });
+			})
+		);
+
+		await getInventoryReport({ page: 2, page_size: 10 });
+
+		expect(urls[0]).toContain('/reports/inventory?page=2&page_size=10');
 	});
 });
 

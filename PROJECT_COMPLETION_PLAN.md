@@ -1,7 +1,7 @@
 # TotalSell Project Completion Plan
 
 **Date:** 2026-08-24  
-**Last updated:** 2026-12-05  
+**Last updated:** 2026-12-15  
 **Purpose:** Reconcile the repository with its existing implementation plans and define the shortest safe path to a production-ready MVP.
 
 ## Executive summary
@@ -108,7 +108,7 @@ Backend tasks:
 - [x] Add idempotency keys for invoice and payment creation. A retried request must return the original result and must not duplicate inventory, journal, payment, or invoice records.
 - [x] Add a unique reference from a payment to its source request and implement payment posting as a transaction: payment record, invoice balance/status update, and balanced journal entry.
 - [x] Validate payment amount against the remaining invoice balance unless overpayments are explicitly supported.
-- [ ] Decide and document the canonical report/API paths. Keep frontend helpers and backend routes aligned, including journal entry detail endpoints and pagination metadata. (Report paths are aligned and the journal-entry detail endpoint landed on 2026-12-06; pagination on report collections remains.)
+- [x] Decide and document the canonical report/API paths. Keep frontend helpers and backend routes aligned, including journal entry detail endpoints and pagination metadata. (Closed 2026-12-15: report routes live under `/api/v1/reports/*` and match the frontend helpers in `frontend/src/lib/api/reports.ts`. Every report collection accepts `page` and `page_size` (default 200, max 200), returns `meta: {page, page_size, total, collections}` with full-window totals preserved, and the frontend helpers accept `{page, page_size}`. Excel/CSV exports stay whole-report. The journal-entry detail endpoint landed 2026-12-06.)
 - [x] Make automatic journal entries immutable and add reversal/correction operations instead of update/delete paths.
 - [x] Wire the existing audit-log model into authentication and financial mutations. (Closed 2026-12-06: login/logout were already audited; create, update, delete and import now write audit rows for customers, suppliers, products, categories, tags and bank accounts, and manual journal entries are audited too.)
 
@@ -124,7 +124,7 @@ Acceptance criteria:
 
 **Priority:** P0  
 **Goal:** Replace aggregate movement arithmetic with auditable stock and cost-layer behavior.  
-**Status:** Substantially implemented on 2026-08-31: `inventory_lots` FIFO cost layers created on purchase, consumed FIFO on sales and adjustments with persisted `lot_allocations` (COGS reproducible from allocations, not `cost_price`), lot-based availability so negative stock is impossible, and sale returns (credit notes, `RET-S` series) that reverse revenue/tax/settlement/COGS and restock goods as new lots. Legacy movement history is backfilled into aggregate opening lots by the migration. Covered by FIFO, adjustment, and return tests in `tests/test_transaction_integrity.py`. Purchase returns (supplier credit notes, `RET-P`) were added on 2026-12-06 in `app/services/purchase_return.py`. Remaining: batch/expiry UI and report-facing lot views.
+**Status:** Substantially implemented on 2026-08-31: `inventory_lots` FIFO cost layers created on purchase, consumed FIFO on sales and adjustments with persisted `lot_allocations` (COGS reproducible from allocations, not `cost_price`), lot-based availability so negative stock is impossible, and sale returns (credit notes, `RET-S` series) that reverse revenue/tax/settlement/COGS and restock goods as new lots. Legacy movement history is backfilled into aggregate opening lots by the migration. Covered by FIFO, adjustment, and return tests in `tests/test_transaction_integrity.py`. Purchase returns (supplier credit notes, `RET-P`) were added on 2026-12-06 in `app/services/purchase_return.py`. Open lots now appear in the inventory report and product stock details (2026-12-15). Remaining: batch/expiry UI.
 
 Tasks:
 
@@ -161,7 +161,7 @@ Tasks:
 - [ ] Expand reports to match the design scope: cash-flow summary, tax/VAT summary, receivables/payables aging, top products, sales by category, customer purchase history, stock valuation, and movement history. (Aging, stock valuation, the cash-flow summary, the tax/VAT summary, sales by category and the customer purchase history landed 2026-12-14; `/reports/customer-history` lists one customer's sale invoices for a window with returns taken off; `/reports/sales-by-category` groups sale and return lines by product category, netting returns; `/reports/cash-flow` reads the cash and bank journal lines, carries the opening balance into the window and groups the movement by source, and `/reports/tax-summary` reports VAT charged (account 2120) against VAT paid (account 1150) for any window, net of returns. Top products is the sales report's product table. `/reports/stock-movements` lists stock in, out and adjustments for a date window, with an optional product filter and in/out totals.)
 - [x] Add CSV export in addition to PDF and Excel where specified. (Closed 2026-12-06: `/reports/{sales,purchases,inventory}/csv` shares one table builder with the Excel export, writes a UTF-8 BOM for Excel, and the three report pages have an Export CSV button with bilingual labels.)
 - [x] Make report date boundaries timezone-safe and consistent between frontend, API, and database.
-- [ ] Move expensive report aggregation to grouped SQL queries and add indexes based on query plans; avoid one query per product. (Backlog item 6.)
+- [x] Move expensive report aggregation to grouped SQL queries and add indexes based on query plans; avoid one query per product. (Closed 2026-12-04, backlog item 6 (`8b878c0`): reports aggregate in SQL and the inventory report resolves categories in one join; `tests/test_report_aggregation.py` checks the grouped sums against the per-row oracle. The separate balance-sheet join review below stays open because it needs PostgreSQL query plans.)
 - [ ] Review the balance-sheet join chains in `backend/app/services/accounting.py` and optimise where the plans justify it. (The only unfinished task inherited from the retired `BUGFIX_PLAN.md`; backlog item 6.)
 - [x] Add report tests with known journal, payment, lot, return, and opening-balance fixtures.
 
@@ -169,7 +169,7 @@ Acceptance criteria:
 
 - [x] Trial balance balances for every tested period.
 - [x] P&L, balance sheet, inventory valuation, and customer/supplier balances reconcile to canonical transactions.
-- [x] Exported files contain the same values as the JSON report response. (Excel is generated from the same report functions; the invoice PDF renders the stored invoice values — backlog item 8.)
+- [x] Exported files contain the same values as the JSON report response. (Excel and CSV are generated from the same report functions across the whole window; the invoice PDF renders the stored invoice values.)
 - [x] Reports remain correct after reversals, payments, returns, and partial lot consumption.
 
 ### Phase 4 — Frontend productization and workflow UX
@@ -202,14 +202,14 @@ Acceptance criteria:
 
 **Priority:** P1  
 **Goal:** Verify the application under its intended PostgreSQL/Docker runtime and prepare a safe release.  
-**Status:** Not started, aside from production secret validation (`app/config.py`), `/health` and `/health/db` endpoints, and the deployment guide. This phase now holds backlog items 1–4; items 1 and 2 are closed.
+**Status:** Backlog items 1–4 are closed: PostgreSQL CI, backup/restore, observability and rate limiting are in place. The route-by-route authorization review and the post-deploy acceptance checks below remain open.
 
 Tasks:
 
 - [x] Run migrations and the full integration suite against PostgreSQL 16 in Docker; keep SQLite only for fast unit tests where behavior is portable. (Backlog item 1, closed 2026-12-05.)
 - [x] Add migration upgrade tests from a fresh database and from a representative existing database. (Closed 2026-12-06: CI validates the fresh upgrade, and `tests/test_migrations.py` upgrades a populated database from the Phase 2 revision to head and asserts the rows survive and the newer tables exist.)
 - [x] Validate production settings: no development JWT/admin defaults, explicit CORS origins, secure deployment configuration, HTTPS guidance, and secret rotation. (Defaults are rejected at startup in production; CORS, HTTPS and secret handling are documented in `DEPLOYMENT.md`.)
-- [ ] Add readiness/liveness checks for API and database, structured logs, request correlation, and actionable startup failures. (Liveness and DB checks exist; there is no application logging or request correlation.) (Backlog item 3.)
+- [x] Add readiness/liveness checks for API and database, structured logs, request correlation, and actionable startup failures. (Closed 2026-12-15: `/health` and `/health/db` exist; `app/logging.py` configures structured logs with a request-ID context, `app/main.py` echoes `X-Request-ID` and logs tracebacks on 500s, and `tests/test_observability.py` plus `tests/test_health.py` cover them. Backlog item 3.)
 - [x] Add backup/restore documentation and a release rollback procedure for database migrations. (Backlog item 2, closed 2026-12-05.)
 - [ ] Add rate limiting for login and protected file/PDF endpoints, and review authorization on every route. (Backlog items 4 and 5. Login is throttled at 5 failures per minute per email and client address; report exports and invoice PDFs are throttled per user by `EXPORT_MAX_PER_MINUTE`, default 20. The route-by-route authorization review remains.)
 - [x] Verify audit logs cover login, master-data changes, invoice/payment posting, stock adjustments, reversals, and administrative actions. (Closed 2026-12-06: `tests/test_audit.py` asserts the master-data and manual-journal actions alongside the existing posting, adjustment, return and reversal records. 2026-12-14: administrators can read the log at `GET /audit/logs` and in Settings with filters, and rows older than `AUDIT_RETENTION_DAYS` (90) are deleted at startup and once a day.)

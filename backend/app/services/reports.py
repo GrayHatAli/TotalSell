@@ -609,6 +609,7 @@ def get_inventory_report(db: Session) -> dict:
         db.query(Product)
         .options(joinedload(Product.category))
         .filter(Product.deleted_at.is_(None))
+        .order_by(Product.id)
         .all()
     )
     items = []
