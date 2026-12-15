@@ -46,7 +46,7 @@ def test_only_health_and_token_endpoints_are_public():
         for method in route.methods:
             key = (method, route.path)
             names = _dependencies(route)
-            if not names & {"get_current_user", "get_current_admin", "export_rate_limit"}:
+            if not names & {"get_current_user", "get_current_admin"}:
                 unprotected.add(key)
     assert unprotected == PUBLIC
 
