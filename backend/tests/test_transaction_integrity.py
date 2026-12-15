@@ -835,6 +835,58 @@ def test_concurrent_invoice_creation_postgres(client):
     assert len(numbers) == len(set(numbers)), f"Duplicate invoice numbers: {numbers}"
 
 
+def test_concurrent_sale_returns_postgres(client):
+    """Two returns of the same units must not both succeed (PostgreSQL row lock).
+
+    Skipped on SQLite, which does not implement SELECT ... FOR UPDATE.
+    """
+    if not os.environ.get("DATABASE_URL", "").startswith("postgresql"):
+        pytest.skip("Requires PostgreSQL (row-lock semantics)")
+
+    from app.schemas.sale import SaleReturnCreate, SaleReturnItemCreate
+    from app.services.invoice import InvoiceError
+    from app.services.sale_return import create_sale_return
+    from app.models.sale import SaleReturn
+
+    headers = login(client)
+    prod, sup, cust = _seed(client, headers)
+    assert client.post(
+        "/api/v1/purchase-invoices", json=_purchase_payload(prod, sup, quantity=2), headers=headers
+    ).status_code == 200
+    sale = client.post("/api/v1/sale-invoices", json=_sale_payload(prod, cust, quantity=2), headers=headers)
+    inv_id = sale.json()["meta"]["id"]
+
+    numbers: list[str] = []
+    errors: list[Exception] = []
+
+    def worker():
+        db = SessionLocal()
+        try:
+            payload = SaleReturnCreate(
+                items=[SaleReturnItemCreate(product_id=prod, quantity=2)], reason="Race"
+            )
+            numbers.append(create_sale_return(db, inv_id, payload).number)
+        except Exception as exc:  # surfaced through the assertions below
+            errors.append(exc)
+        finally:
+            db.close()
+
+    threads = [threading.Thread(target=worker) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert len(numbers) == 1
+    assert len(errors) == 1
+    assert isinstance(errors[0], InvoiceError)
+    db = SessionLocal()
+    try:
+        assert db.query(SaleReturn).filter(SaleReturn.sale_invoice_id == inv_id).count() == 1
+    finally:
+        db.close()
+
+
 
 
 

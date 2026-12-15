@@ -39,7 +39,13 @@ def _original_fifo_unit_cost(db: Session, invoice_id: int, product_id: int, fall
 def create_sale_return(
     db: Session, invoice_id: int, payload: SaleReturnCreate, user_id: int | None = None
 ) -> SaleReturn:
-    invoice = db.get(SaleInvoice, invoice_id)
+    # Lock the invoice so concurrent returns cannot both pass the returnable check.
+    invoice = (
+        db.query(SaleInvoice)
+        .filter(SaleInvoice.id == invoice_id)
+        .with_for_update()
+        .first()
+    )
     if invoice is None:
         raise InvoiceError(f"Sale invoice {invoice_id} not found")
     ensure_period_open(db, payload.date or datetime.now(UTC))
