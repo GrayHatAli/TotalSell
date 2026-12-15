@@ -172,31 +172,27 @@ def get_profit_loss(db: Session, from_date: datetime, to_date: datetime) -> dict
 
 
 def get_balance_sheet(db: Session, as_of_date: datetime | None = None) -> dict:
-    base_filter = JournalEntry.date <= (as_of_date or datetime.now(UTC))
-
-    asset_query = (db.query(func.coalesce(func.sum(JournalLine.debit - JournalLine.credit), 0))
-                   .join(Account, Account.id == JournalLine.account_id)
-                   .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
-                   .filter(Account.account_type == "ASSET")
-                   .filter(base_filter))
-    total_assets = float(asset_query.scalar() or 0)
-
-    liability_query = (db.query(func.coalesce(func.sum(JournalLine.credit - JournalLine.debit), 0))
-                       .join(Account, Account.id == JournalLine.account_id)
-                       .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
-                       .filter(Account.account_type == "LIABILITY")
-                       .filter(base_filter))
-    total_liabilities = float(liability_query.scalar() or 0)
-
-    equity_query = (db.query(func.coalesce(func.sum(JournalLine.credit - JournalLine.debit), 0))
-                    .join(Account, Account.id == JournalLine.account_id)
-                    .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
-                    .filter(Account.account_type == "EQUITY")
-                    .filter(base_filter))
-    total_equity = float(equity_query.scalar() or 0)
+    as_of = as_of_date or datetime.now(UTC)
+    # One grouped scan instead of five type filters over the same journal.
+    rows = (
+        db.query(
+            Account.account_type,
+            func.coalesce(func.sum(JournalLine.debit - JournalLine.credit), 0),
+        )
+        .join(JournalLine, JournalLine.account_id == Account.id)
+        .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
+        .filter(Account.account_type.in_(("ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE")))
+        .filter(JournalEntry.date <= as_of)
+        .group_by(Account.account_type)
+        .all()
+    )
+    net = {account_type: float(total or 0) for account_type, total in rows}
+    total_assets = net.get("ASSET", 0.0)
+    total_liabilities = -net.get("LIABILITY", 0.0)
+    total_equity = -net.get("EQUITY", 0.0)
     # No closing entry posts profit to retained earnings yet, so include it
     # here or the sheet stops balancing after the first trade.
-    net_profit = get_profit_loss(db, datetime(1970, 1, 1, tzinfo=UTC), as_of_date or datetime.now(UTC))["net_profit"]
+    net_profit = -net.get("REVENUE", 0.0) - net.get("EXPENSE", 0.0)
     total_equity += net_profit
 
     return {
@@ -206,7 +202,7 @@ def get_balance_sheet(db: Session, as_of_date: datetime | None = None) -> dict:
         "liabilities_plus_equity": total_liabilities + total_equity,
         "net_profit": net_profit,
         "is_balanced": abs(total_assets - (total_liabilities + total_equity)) < 0.01,
-        "as_of_date": (as_of_date or datetime.now(UTC)).isoformat(),
+        "as_of_date": as_of.isoformat(),
     }
 
 

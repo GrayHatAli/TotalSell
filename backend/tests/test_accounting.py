@@ -101,6 +101,33 @@ def test_balance_sheet_balanced_after_trading(client):
     assert data["net_profit"] != 0
 
 
+def test_balance_sheet_aggregates_all_account_types(client):
+    headers = login(client)
+    accounts = {row["code"]: row["id"] for row in client.get("/api/v1/accounts", headers=headers).json()["data"]}
+    lines = [
+        {"account_id": accounts["1110"], "debit": 100, "credit": 0},
+        {"account_id": accounts["4100"], "debit": 0, "credit": 100},
+        {"account_id": accounts["5200"], "debit": 40, "credit": 0},
+        {"account_id": accounts["1110"], "debit": 0, "credit": 40},
+        {"account_id": accounts["1110"], "debit": 500, "credit": 0},
+        {"account_id": accounts["2110"], "debit": 0, "credit": 500},
+        {"account_id": accounts["1110"], "debit": 200, "credit": 0},
+        {"account_id": accounts["3100"], "debit": 0, "credit": 200},
+    ]
+    created = client.post(
+        "/api/v1/accounting/journal-entries",
+        json={"date": "2026-06-30T00:00:00", "description": "All types", "lines": lines},
+        headers=headers,
+    )
+    assert created.status_code == 200
+    data = client.get("/api/v1/accounting/balance-sheet?date=2026-12-31", headers=headers).json()["data"]
+    assert data["total_assets"] == 760
+    assert data["total_liabilities"] == 500
+    assert data["net_profit"] == 60
+    assert data["total_equity"] == 260
+    assert data["is_balanced"] is True
+
+
 def test_general_ledger(client):
     headers = login(client)
     _seed_invoice(client, headers)
