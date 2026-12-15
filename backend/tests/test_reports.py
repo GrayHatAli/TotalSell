@@ -44,6 +44,43 @@ def test_sales_report(client):
     assert body["data"]["invoice_count"] >= 1
 
 
+def test_sales_report_to_date_includes_the_whole_last_day(client):
+    headers = login(client)
+    cat = client.post("/api/v1/categories", json={"name": "Cat"}, headers=headers).json()["meta"]["id"]
+    prod = client.post(
+        "/api/v1/products", json={"name": "P1", "category_id": cat, "sale_price": 100, "cost_price": 60}, headers=headers
+    ).json()["meta"]["id"]
+    sup = client.post("/api/v1/suppliers", json={"name": "Sup"}, headers=headers).json()["meta"]["id"]
+    assert client.post(
+        "/api/v1/purchase-invoices",
+        json={
+            "supplier_id": sup,
+            "date": "2026-03-20T00:00:00",
+            "items": [{"product_id": prod, "quantity": 2, "unit_cost": 50}],
+            "payment_method": "credit",
+            "payment_status": "unpaid",
+        },
+        headers=headers,
+    ).status_code == 200
+    assert client.post(
+        "/api/v1/sale-invoices",
+        json={
+            "date": "2026-03-21T10:00:00",
+            "items": [{"product_id": prod, "quantity": 1, "unit_price": 100}],
+            "payment_method": "cash",
+            "payment_status": "paid",
+        },
+        headers=headers,
+    ).status_code == 200
+
+    report = client.get(
+        "/api/v1/reports/sales?from_date=2026-03-21&to_date=2026-03-21", headers=headers
+    ).json()["data"]
+
+    assert report["invoice_count"] == 1
+    assert report["total_revenue"] == 100.0
+
+
 def test_sales_report_is_net_of_returns(client):
     headers = login(client)
     sale_id = _seed_sale(client, headers)

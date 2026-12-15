@@ -67,6 +67,21 @@ def test_audit_log_shows_the_actor_email(client):
     assert row["actor_email"] == "admin@example.com"
 
 
+def test_audit_to_date_filter_includes_the_whole_last_day(client):
+    db = SessionLocal()
+    try:
+        db.add(AuditLog(action="late_log", details="at ten", created_at=datetime(2026, 3, 21, 10, 0, tzinfo=UTC)))
+        db.commit()
+    finally:
+        db.close()
+
+    body = client.get(
+        "/api/v1/audit/logs?from_date=2026-03-21&to_date=2026-03-21", headers=_admin_headers(client)
+    ).json()
+
+    assert [row["action"] for row in body["data"]] == ["late_log"]
+
+
 def test_staff_cannot_read_audit_logs(client):
     admin = _admin_headers(client)
     created = client.post(

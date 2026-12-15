@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.schemas.common import ok
 from app.services.auth import get_current_user
+from app.services.date_parse import parse_date
 from app.services.rate_limit import export_rate_limit
 from app.services.reports import (
     get_aging_report,
@@ -26,25 +27,12 @@ from app.models.sale import SaleInvoice
 router = APIRouter(prefix="/reports", tags=["reports"])
 
 
-def _parse_dt(value: str | None) -> datetime | None:
-    """Parse a report date, or return None so the caller answers 400."""
-    if not value:
-        return None
-    value = value.replace("Z", "+00:00")
-    try:
-        if len(value) > 10:
-            return datetime.fromisoformat(value)
-        return datetime.strptime(value, "%Y-%m-%d").replace(tzinfo=UTC)
-    except ValueError:
-        return None
-
-
 @router.get("/sales")
 def sales_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None):
     if not from_date or not to_date:
         raise HTTPException(status_code=400, detail="from_date and to_date are required")
-    f = _parse_dt(from_date)
-    t = _parse_dt(to_date)
+    f = parse_date(from_date)
+    t = parse_date(to_date, end_of_day=True)
     if f is None or t is None:
         raise HTTPException(status_code=400, detail="Invalid date format")
     data = get_sales_report(db, f, t)
@@ -55,8 +43,8 @@ def sales_report(db: Session = Depends(get_db), _user=Depends(get_current_user),
 def purchase_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None):
     if not from_date or not to_date:
         raise HTTPException(status_code=400, detail="from_date and to_date are required")
-    f = _parse_dt(from_date)
-    t = _parse_dt(to_date)
+    f = parse_date(from_date)
+    t = parse_date(to_date, end_of_day=True)
     if f is None or t is None:
         raise HTTPException(status_code=400, detail="Invalid date format")
     data = get_purchase_report(db, f, t)
@@ -71,15 +59,15 @@ def inventory_report(db: Session = Depends(get_db), _user=Depends(get_current_us
 
 @router.get("/aging")
 def aging_report(db: Session = Depends(get_db), _user=Depends(get_current_user), as_of: str | None = None):
-    return ok(get_aging_report(db, _parse_dt(as_of) or datetime.now(UTC)))
+    return ok(get_aging_report(db, parse_date(as_of, end_of_day=True) or datetime.now(UTC)))
 
 
 @router.get("/cash-flow")
 def cash_flow_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None):
     if not from_date or not to_date:
         raise HTTPException(status_code=400, detail="from_date and to_date are required")
-    f = _parse_dt(from_date)
-    t = _parse_dt(to_date)
+    f = parse_date(from_date)
+    t = parse_date(to_date, end_of_day=True)
     if f is None or t is None:
         raise HTTPException(status_code=400, detail="Invalid date format")
     return ok(get_cash_flow_report(db, f, t))
@@ -92,8 +80,8 @@ def customer_history_report(customer_id: int | None = None, db: Session = Depend
         raise HTTPException(status_code=400, detail="customer_id is required")
     if not from_date or not to_date:
         raise HTTPException(status_code=400, detail="from_date and to_date are required")
-    f = _parse_dt(from_date)
-    t = _parse_dt(to_date)
+    f = parse_date(from_date)
+    t = parse_date(to_date, end_of_day=True)
     if f is None or t is None:
         raise HTTPException(status_code=400, detail="Invalid date format")
     customer = db.get(Customer, customer_id)
@@ -106,8 +94,8 @@ def customer_history_report(customer_id: int | None = None, db: Session = Depend
 def sales_by_category_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None):
     if not from_date or not to_date:
         raise HTTPException(status_code=400, detail="from_date and to_date are required")
-    f = _parse_dt(from_date)
-    t = _parse_dt(to_date)
+    f = parse_date(from_date)
+    t = parse_date(to_date, end_of_day=True)
     if f is None or t is None:
         raise HTTPException(status_code=400, detail="Invalid date format")
     return ok(get_sales_by_category_report(db, f, t))
@@ -117,8 +105,8 @@ def sales_by_category_report(db: Session = Depends(get_db), _user=Depends(get_cu
 def tax_summary_report(db: Session = Depends(get_db), _user=Depends(get_current_user), from_date: str | None = None, to_date: str | None = None):
     if not from_date or not to_date:
         raise HTTPException(status_code=400, detail="from_date and to_date are required")
-    f = _parse_dt(from_date)
-    t = _parse_dt(to_date)
+    f = parse_date(from_date)
+    t = parse_date(to_date, end_of_day=True)
     if f is None or t is None:
         raise HTTPException(status_code=400, detail="Invalid date format")
     return ok(get_tax_summary_report(db, f, t))
@@ -165,8 +153,8 @@ def _report_table(
 ) -> tuple[list[str], list[list]]:
     """Header and rows shared by the Excel and CSV exports."""
     if report_type in ("sales", "purchases"):
-        f = _parse_dt(from_date)
-        t = _parse_dt(to_date)
+        f = parse_date(from_date)
+        t = parse_date(to_date, end_of_day=True)
         if not f or not t:
             raise HTTPException(status_code=400, detail="from_date and to_date are required")
         if report_type == "sales":

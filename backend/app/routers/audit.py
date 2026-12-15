@@ -1,5 +1,3 @@
-from datetime import UTC, datetime
-
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -8,17 +6,9 @@ from app.database import get_db
 from app.models.user import AuditLog, User
 from app.schemas.common import ok
 from app.services.auth import get_current_admin
+from app.services.date_parse import parse_date
 
 router = APIRouter(prefix="/audit", tags=["audit"])
-
-
-def _parse_dt(value: str | None) -> datetime | None:
-    if not value:
-        return None
-    value = value.replace("Z", "+00:00")
-    if len(value) > 10:
-        return datetime.fromisoformat(value)
-    return datetime.strptime(value, "%Y-%m-%d").replace(tzinfo=UTC)
 
 
 @router.get("/logs")
@@ -38,10 +28,10 @@ def list_audit_logs(
         query = query.filter(AuditLog.action == action)
     if actor_user_id is not None:
         query = query.filter(AuditLog.actor_user_id == actor_user_id)
-    from_dt = _parse_dt(from_date)
+    from_dt = parse_date(from_date)
     if from_dt is not None:
         query = query.filter(AuditLog.created_at >= from_dt)
-    to_dt = _parse_dt(to_date)
+    to_dt = parse_date(to_date, end_of_day=True)
     if to_dt is not None:
         query = query.filter(AuditLog.created_at <= to_dt)
     if search:
