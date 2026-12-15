@@ -101,7 +101,7 @@
 	</video>
 	<div class="flex items-center justify-between gap-2">
 		<button class="btn btn-sm btn-primary" on:click={startScanning} disabled={scanning || starting}>
-			{#if starting}<span class="loading-ring mr-2"></span>{/if}
+			{#if starting}<span class="loading-ring me-2"></span>{/if}
 			{t('barcode.start')}
 		</button>
 		<button class="btn btn-sm variant-soft-error" on:click={stopScanning} disabled={!scanning}>

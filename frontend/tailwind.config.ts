@@ -11,16 +11,16 @@ export default {
 	theme: {
 		extend: {
 			colors: {
-				primary: '#334155',
-				'primary-foreground': '#FFFFFF',
-				secondary: '#475569',
-				accent: '#059669',
-				background: '#F8FAFC',
-				foreground: '#0F172A',
-				muted: '#F2F3F4',
-				border: '#E6E8EA',
-				destructive: '#DC2626',
-				ring: '#334155'
+				primary: 'var(--app-primary)',
+				'primary-foreground': 'var(--app-panel)',
+				secondary: 'var(--app-muted)',
+				accent: 'var(--app-primary-strong)',
+				background: 'var(--app-bg)',
+				foreground: 'var(--app-ink)',
+				'panel-muted': 'var(--app-panel-muted)',
+				border: 'var(--app-border)',
+				destructive: 'var(--app-danger)',
+				ring: 'var(--app-primary)'
 			},
 			spacing: {
 				'xs': '4px',

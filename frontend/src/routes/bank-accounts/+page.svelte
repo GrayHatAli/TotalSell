@@ -91,7 +91,7 @@
 						<th>{t('bankAccounts.bank')}</th>
 						<th>{t('bankAccounts.balance')}</th>
 						<th>{t('common.active')}</th>
-						<th class="text-right">{t('common.actions')}</th>
+						<th class="text-end">{t('common.actions')}</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -104,7 +104,7 @@
 							<td>
 								<span class="badge {acc.active ? 'variant-filled-success' : 'variant-filled-error'}">{acc.active ? t('common.active') : t('common.inactive')}</span>
 							</td>
-							<td class="text-right space-x-2">
+							<td class="text-end space-x-2 rtl:space-x-reverse">
 								<button class="btn btn-sm variant-soft" on:click={() => openEdit(acc)}>{t('common.edit')}</button>
 								<button class="btn btn-sm variant-soft-error" on:click={() => handleDelete(acc.id)}>{t('common.delete')}</button>
 							</td>

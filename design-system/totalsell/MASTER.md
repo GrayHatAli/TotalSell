@@ -18,16 +18,16 @@
 
 | Role | Hex | CSS Variable |
 |------|-----|--------------|
-| Primary | `#334155` | `--color-primary` |
-| On Primary | `#FFFFFF` | `--color-on-primary` |
-| Secondary | `#475569` | `--color-secondary` |
-| Accent/CTA | `#059669` | `--color-accent` |
-| Background | `#F8FAFC` | `--color-background` |
-| Foreground | `#0F172A` | `--color-foreground` |
-| Muted | `#F2F3F4` | `--color-muted` |
-| Border | `#E6E8EA` | `--color-border` |
-| Destructive | `#DC2626` | `--color-destructive` |
-| Ring | `#334155` | `--color-ring` |
+| Primary | `#059669` | `--app-primary` |
+| On Primary | `#FFFFFF` | `--app-panel` |
+| Secondary | `#64748B` | `--app-muted` |
+| Accent/CTA | `#047857` | `--app-primary-strong` |
+| Background | `#F6F7F9` | `--app-bg` |
+| Foreground | `#0F172A` | `--app-ink` |
+| Muted | `#F1F3F6` | `--app-panel-muted` |
+| Border | `#E5E9EF` | `--app-border` |
+| Destructive | `#DC2626` | `--app-danger` |
+| Ring | `#059669` | `--app-primary` |
 
 **Color Notes:** Industrial slate + stock green
 

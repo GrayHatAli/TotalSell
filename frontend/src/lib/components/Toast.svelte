@@ -31,7 +31,7 @@
 		animate-out fade-out fade-out-{placement === 'top' ? 'up' : 'down'}
 	"
 >
-	<div class="flex items-start space-x-3">
+	<div class="flex items-start gap-3">
 		<div class="flex-shrink-0">
 			{#if type === 'success'}
 				<svg class="h-5 w-5 text-green-400" viewBox="0 0 20 20" fill="currentColor">

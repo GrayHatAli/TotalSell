@@ -3,7 +3,6 @@
 	import type { Toast as ToastItem } from '$lib/stores/toast';
 	import Toast from './Toast.svelte';
 	import { onMount } from 'svelte';
-	import { dir } from '$lib/i18n';
 
 	let toasts: ToastItem[] = [];
 	let unsubscribe: () => void;
@@ -21,7 +20,7 @@
 
 {#if toasts.length > 0}
 	<!-- Bottom inline-end corner: bottom-left in Persian (rtl), bottom-right in English. -->
-	<div class="fixed bottom-4 z-50 space-y-2 pointer-events-none {$dir === 'rtl' ? 'left-4' : 'right-4'}">
+	<div class="fixed bottom-4 end-4 z-50 space-y-2 pointer-events-none">
 		{#each toasts as toastItem (toastItem.id)}
 			<div class="pointer-events-auto">
 				<Toast

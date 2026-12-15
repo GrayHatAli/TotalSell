@@ -44,7 +44,7 @@
 <div class="min-h-screen flex items-center justify-center bg-surface-100 dark:bg-surface-900 px-4">
 	<div class="w-full max-w-sm">
 		<div class="text-center mb-8">
-			<h1 class="text-3xl font-bold text-primary-500">{t('app.name')}</h1>
+			<h1 class="text-3xl font-bold text-primary">{t('app.name')}</h1>
 			<p class="mt-2 text-surface-600 dark:text-surface-400">{t('auth.loginSubtitle')}</p>
 		</div>
 
@@ -88,7 +88,7 @@
 					disabled={loading}
 				>
 					{#if loading}
-						<span class="loading-ring mr-2"></span>
+						<span class="loading-ring me-2"></span>
 					{/if}
 					{t('auth.login')}
 				</button>

@@ -195,7 +195,7 @@
 							aria-label={t('common.closeMenu')}
 							on:click={() => { userMenuOpen = false; }}
 						></button>
-						<div class="card absolute {$dir === 'rtl' ? 'left-0' : 'right-0'} z-20 mt-2 w-56 overflow-hidden">
+						<div class="card absolute end-0 z-20 mt-2 w-56 overflow-hidden">
 							<div class="border-b px-4 py-3" style="border-color: var(--app-border);">
 								<p class="truncate text-sm font-bold">{$currentUser?.email || ''}</p>
 								<p class="text-xs text-muted">{$currentUser?.is_admin ? t('auth.adminRole') : t('settings.roleStaff')}</p>
