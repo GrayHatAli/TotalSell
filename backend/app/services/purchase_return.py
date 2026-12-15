@@ -142,7 +142,9 @@ def create_purchase_return(
         header_discount = _round(net_line * _d(invoice.discount_pct) / Decimal("100"))
         net = net_line - header_discount
         if header_tax_applies:
-            tax = _round(net_line * _d(invoice.tax_pct) / Decimal("100"))
+            # The purchase taxed net_goods after the invoice discount, so the
+            # return must use the same discounted base.
+            tax = _round(net * _d(invoice.tax_pct) / Decimal("100"))
         else:
             tax = _round(net_line * tax_pct / Decimal("100"))
 

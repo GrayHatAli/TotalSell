@@ -644,6 +644,39 @@ def test_purchase_return_reverses_tax_and_discounts(client):
         db.close()
 
 
+def test_purchase_return_header_tax_uses_discounted_base(client):
+    headers = login(client)
+    prod, sup, _ = _seed(client, headers)
+    payload = {
+        "supplier_id": sup,
+        "date": "2026-07-01",
+        "discount_pct": 10,
+        "tax_pct": 9,
+        "items": [{"product_id": prod, "quantity": 10, "unit_cost": 100}],
+        "payment_method": "credit",
+        "payment_status": "unpaid",
+    }
+    purchase = client.post("/api/v1/purchase-invoices", json=payload, headers=headers)
+    assert purchase.status_code == 200, purchase.text
+    inv_id = purchase.json()["meta"]["id"]
+    # 1000 gross - 100 header discount = 900; header tax 9% of 900 = 81.
+    assert Decimal(str(purchase.json()["data"]["tax_amount"])) == Decimal("81.00")
+
+    ret = _purchase_return(client, headers, inv_id, prod, 10)
+    assert ret.status_code == 200, ret.text
+    body = ret.json()["data"]
+    assert Decimal(str(body["subtotal"])) == Decimal("900.00")
+    assert Decimal(str(body["tax_amount"])) == Decimal("81.00")
+    assert Decimal(str(body["total"])) == Decimal("981.00")
+
+    totals = _journal_totals_by_code(body["journal_entry_id"])
+    assert totals["1150"] == (Decimal("0"), Decimal("81.00"))
+    assert totals["2110"] == (Decimal("981.00"), Decimal("0"))
+    debits = sum(debit for debit, _ in totals.values())
+    credits = sum(credit for _, credit in totals.values())
+    assert debits == credits
+
+
 def test_purchase_return_cannot_exceed_purchased(client):
     headers = login(client)
     prod, sup, _ = _seed(client, headers)
