@@ -162,7 +162,7 @@ Tasks:
 - [x] Add CSV export in addition to PDF and Excel where specified. (Closed 2026-12-06: `/reports/{sales,purchases,inventory}/csv` shares one table builder with the Excel export, writes a UTF-8 BOM for Excel, and the three report pages have an Export CSV button with bilingual labels.)
 - [x] Make report date boundaries timezone-safe and consistent between frontend, API, and database.
 - [x] Move expensive report aggregation to grouped SQL queries and add indexes based on query plans; avoid one query per product. (Closed 2026-12-04, backlog item 6 (`8b878c0`): reports aggregate in SQL and the inventory report resolves categories in one join; `tests/test_report_aggregation.py` checks the grouped sums against the per-row oracle. The separate balance-sheet join review below stays open because it needs PostgreSQL query plans.)
-- [ ] Review the balance-sheet join chains in `backend/app/services/accounting.py` and optimise where the plans justify it. (The only unfinished task inherited from the retired `BUGFIX_PLAN.md`; backlog item 6.)
+- [x] Review the balance-sheet join chains in `backend/app/services/accounting.py` and optimise where the plans justify it. (Closed 2026-12-15: `EXPLAIN (ANALYZE, BUFFERS)` on PostgreSQL 16 with 50,000 entries and 100,000 lines showed the sheet running five separate hash-join scans (~250 ms total); `get_balance_sheet` now uses one grouped `account_type` scan (~65 ms) and `test_balance_sheet_aggregates_all_account_types` proves all five account types and net profit. The full-history scan is not selective enough to justify a new index.)
 - [x] Add report tests with known journal, payment, lot, return, and opening-balance fixtures.
 
 Acceptance criteria:
@@ -176,25 +176,25 @@ Acceptance criteria:
 
 **Priority:** P1  
 **Goal:** Make all completed backend workflows usable, accessible, localized, and safe in the browser.  
-**Status:** Partially implemented on 2026-12-04: downloads are authenticated, the check gate is green, and the build receives its API URL. Shared components and bilingual coverage were closed on 2026-12-05 (backlog item 10), as were the invoice detail views, the invoice-form UX, a Playwright smoke suite that runs the core flow at desktop and 375px, and the barcode resilience work. Returns are now reachable from the invoice detail view for both sales and purchases (2026-12-06), and the smoke suite posts a sale, a purchase, and a return of each. Remaining: the RTL audit and complete mobile verification of the remaining pages.
+**Status:** Implemented. Downloads are authenticated, the check gate is green, and the build receives its API URL. Shared components and bilingual coverage were closed on 2026-12-05 (backlog item 10), as were the invoice detail views, the invoice-form UX, and the barcode resilience work. Returns are reachable from both invoice detail views (2026-12-06). The Playwright smoke suite now runs the core flow at 1280, 1024, 768 and 375px, including a Persian RTL layout pass; the RTL utility and design-token audit closed on 2026-12-15.
 
 Tasks:
 
 - [x] Finish the Phase 0 frontend fixes and keep `svelte-check` as a required gate.
 - [x] Replace duplicated invoice, modal, table, loading, empty-state, and error patterns with shared components where behavior is identical. (Backlog item 10; the identical table, empty, error and add/edit-modal markup was shared on 2026-12-05, slice 5.)
 - [x] Complete bilingual coverage: remove hardcoded English labels from invoice, payment, bank-account, report, and scanner flows; keep `en.json` and `fa.json` key-for-key aligned. (Closed 2026-12-05, slices 1–4.)
-- [ ] Audit RTL layout using logical spacing/alignment utilities and verify the design-system tokens are consistent between Tailwind and CSS variables.
+- [x] Audit RTL layout using logical spacing/alignment utilities and verify the design-system tokens are consistent between Tailwind and CSS variables. (Closed 2026-12-15: physical `mr-*`/`space-x-*`/`text-right`/`left`/`right` utilities were replaced with `me-*`, `gap-*`, `text-end`, `end-*` and `rtl:space-x-reverse`; Tailwind colours now read the `--app-*` CSS variables, the duplicate `.text-muted` definition is gone, and `design-system/totalsell/MASTER.md` lists the same tokens. `e2e/layout-smoke.spec.ts` checks Persian RTL pages at all four widths.)
 - [x] Add invoice detail views with printable/PDF actions, payment history, stock effects, and journal references. (Closed 2026-12-05: `/sales/[id]` and `/purchases/[id]` render from the existing invoice, payment and stock endpoints, and the journal lines come from the general-ledger reference filter.)
 - [x] Make report/PDF/Excel downloads use the authenticated API client or a token-safe download mechanism; direct unauthenticated `window.open`/anchor URLs must not be relied on. (`apiDownload` fetches as a blob with the bearer header and saves it.)
 - [x] Improve invoice forms with searchable product/customer/supplier selection, per-line validation, stock feedback, totals preview, duplicate-submit protection, and clear transaction errors. (Closed 2026-12-05: `SearchSelect.svelte` replaces the plain pickers, `invoiceForm.ts` holds the line/header rules, stock check, payload builders and single-submit lock, and create failures now show inside the open modal.)
 - [x] Make barcode scanning resilient: permission denial, no camera, unsupported device, repeated scans, unmatched code, and manual fallback. (Closed 2026-12-06: the scanner maps `NotAllowedError`/`NotFoundError`/other failures to localized messages, reports a browser without `mediaDevices`, stops after a successful decode, and always offers manual code entry, which trims scanner padding. `src/lib/barcode.test.ts` covers the mapping and trimming; `e2e/barcode-fallback.spec.ts` resolves a typed code into an invoice line and checks the unknown-code message at desktop and 375px.)
-- [ ] Complete mobile checks at 375px, 768px, 1024px, and desktop widths, including tables, modals, sidebar, camera view, and touch targets.
+- [x] Complete mobile checks at 375px, 768px, 1024px, and desktop widths, including tables, modals, sidebar, camera view, and touch targets. (Closed 2026-12-15: Playwright runs the purchase/payment/return/sale/report and barcode-fallback flows at 1280, 1024, 768 and 375px with no sideways document overflow; `layout-smoke.spec.ts` opens the off-canvas sidebar below 1024px and walks the main Persian pages at every width. Camera-denial and unsupported-device paths stay covered by unit tests and the barcode fallback spec; a live camera image is not available in headless Chromium.)
 - [x] Add component/unit tests for API helpers and critical form calculations; add browser smoke tests for login, master data, invoice posting, payment, reports, and barcode fallback. (Unit tests were closed in backlog item 9 (`f13e992`). The Playwright suite added 2026-12-05 runs login, customer creation, purchase-invoice posting through the searchable form, payment posting and the sales report at 1280px and 375px, asserting the posted payload and that the page does not scroll sideways; the barcode fallback is covered by `e2e/barcode-fallback.spec.ts`.)
 
 Acceptance criteria:
 
 - [x] `npm run check` and `npm run build` pass.
-- [ ] All primary workflows are available in English and Persian with correct RTL behavior. (Displayed dates now use the Persian calendar with Persian digits when the locale is `fa`; storage and filters stay Gregorian.)
+- [x] All primary workflows are available in English and Persian with correct RTL behavior. (Displayed dates use the Persian calendar with Persian digits when the locale is `fa`; storage and filters stay Gregorian. The i18n suite pins aligned catalogs and translated values, the invoice smoke flow covers the English workflow, and `e2e/layout-smoke.spec.ts` verifies the Persian `dir=rtl` pages and sidebar fit at 1280/1024/768/375.)
 - [x] Authenticated users can view/download protected reports and invoices.
 - [x] Critical workflows pass browser smoke tests on desktop and mobile viewport sizes. (`e2e/invoice-smoke.spec.ts` now runs login, customer creation, a purchase invoice through the form, a payment, a purchase return, a sale invoice, a sale return and the sales report at 1280px and 375px; the barcode fallback has its own spec.)
 
@@ -202,7 +202,7 @@ Acceptance criteria:
 
 **Priority:** P1  
 **Goal:** Verify the application under its intended PostgreSQL/Docker runtime and prepare a safe release.  
-**Status:** Backlog items 1–4 are closed: PostgreSQL CI, backup/restore, observability and rate limiting are in place. The route-by-route authorization review and the post-deploy acceptance checks below remain open.
+**Status:** Backlog items 1–4 are closed: PostgreSQL CI, backup/restore, observability and rate limiting are in place. The route-by-route authorization review closed on 2026-12-15, and PostgreSQL 16 plus the four-viewport browser smoke suites pass. The operator still runs the post-deploy acceptance on the target server.
 
 Tasks:
 
@@ -211,7 +211,7 @@ Tasks:
 - [x] Validate production settings: no development JWT/admin defaults, explicit CORS origins, secure deployment configuration, HTTPS guidance, and secret rotation. (Defaults are rejected at startup in production; CORS, HTTPS and secret handling are documented in `DEPLOYMENT.md`.)
 - [x] Add readiness/liveness checks for API and database, structured logs, request correlation, and actionable startup failures. (Closed 2026-12-15: `/health` and `/health/db` exist; `app/logging.py` configures structured logs with a request-ID context, `app/main.py` echoes `X-Request-ID` and logs tracebacks on 500s, and `tests/test_observability.py` plus `tests/test_health.py` cover them. Backlog item 3.)
 - [x] Add backup/restore documentation and a release rollback procedure for database migrations. (Backlog item 2, closed 2026-12-05.)
-- [ ] Add rate limiting for login and protected file/PDF endpoints, and review authorization on every route. (Backlog items 4 and 5. Login is throttled at 5 failures per minute per email and client address; report exports and invoice PDFs are throttled per user by `EXPORT_MAX_PER_MINUTE`, default 20. The route-by-route authorization review remains.)
+- [x] Add rate limiting for login and protected file/PDF endpoints, and review authorization on every route. (Backlog items 4 and 5. Login is throttled at 5 failures per minute per email and client address; report exports and invoice PDFs are throttled per user by `EXPORT_MAX_PER_MINUTE`, default 20. The route review closed on 2026-12-15: all routes require auth except health and the login/refresh/logout endpoints, the eleven privileged routes require an administrator, and `tests/test_route_authorization.py` pins both sets.)
 - [x] Verify audit logs cover login, master-data changes, invoice/payment posting, stock adjustments, reversals, and administrative actions. (Closed 2026-12-06: `tests/test_audit.py` asserts the master-data and manual-journal actions alongside the existing posting, adjustment, return and reversal records. 2026-12-14: administrators can read the log at `GET /audit/logs` and in Settings with filters, and rows older than `AUDIT_RETENTION_DAYS` (90) are deleted at startup and once a day.)
 - [x] Define PWA behavior precisely: cached shell only, no offline financial writes, visible offline state, and login redirect behavior when API access is unavailable. (Closed 2026-12-14: API requests are `NetworkOnly`, the navigation fallback refuses `/api/`, and an offline banner replaces the old silent failure. No offline write queue exists by design.)
 - [x] Add a release checklist covering dependency lockfiles, database migrations, Docker images, accessibility, security, and documentation. (In `DEPLOYMENT.md`.)
@@ -219,9 +219,9 @@ Tasks:
 Acceptance criteria:
 
 - [x] A clean `docker compose up --build` creates a usable PostgreSQL-backed installation and applies migrations once. (Verified on 2026-12-05 per the plan summary: a clean compose up on PostgreSQL 16 applied every migration and served invoice PDFs in both locales, and the compose stack was used for the backup/restore round-trip in backlog item 2.)
-- [ ] Postgres integration, concurrency, idempotency, and browser smoke suites pass.
+- [x] Postgres integration, concurrency, idempotency, and browser smoke suites pass. (Verified 2026-12-15: full backend suite on PostgreSQL 16 locally: 196 passed, 8 skipped where tests are SQLite-only; SQLite: 202 passed, 2 PostgreSQL-only concurrency tests skipped; `npm run test:e2e`: 12 passed across 1280/1024/768/375 viewports, including the Persian RTL layout spec. CI keeps the PostgreSQL job.)
 - [x] Backup/restore and rollback procedures have been exercised at least once. (Backlog item 2: a compose dump restored into a scratch database with identical counts and revision, and `alembic downgrade -1` / `upgrade head` round-tripped there. Five tests cover the SQLite round-trip and refusal paths.)
-- [ ] No known P0/P1 correctness, security, or release-blocking issue remains.
+- [x] No known P0/P1 correctness, security, or release-blocking issue remains. (Reviewed 2026-12-15 against the current code and test evidence; the review items 5–11 and the remaining plan audits are fixed or verified. Post-MVP features stay listed on the roadmap.)
 
 ## Follow-up backlog (ranked, 2026-12-04)
 
@@ -240,7 +240,7 @@ This section also absorbs the retired `BUGFIX_PLAN.md` (deleted 2026-12-04). Its
 | 7 | Bulk import for products and customers | M | 1 | ✅ closed 2026-12-05 (`00267e3`, `75e03a9`) |
 | 8 | A real invoice PDF template | M | 4 | ✅ closed 2026-12-04 (`68a53fc`) |
 | 9 | Frontend test runner, starting with money calculations | M | 4 | ✅ closed 2026-12-04 (`f13e992`) |
-| 10 | Frontend deduplication and bilingual completeness | L | 4 |
+| 10 | Frontend deduplication and bilingual completeness | L | 4 | ✅ closed 2026-12-05 (slices 1–5) |
 
 ### 1. Run the money-path tests against PostgreSQL in CI — M
 
@@ -344,4 +344,10 @@ TotalSell can be called MVP-complete when all of the following are true:
 - Docker/PostgreSQL setup, migrations, backups, security settings, and release procedures are verified.
 - Remaining deferred features are explicitly listed as post-MVP rather than silently treated as complete.
 
-As of 2026-12-05 all ten backlog items are closed and the invoice detail views are built. The unchecked Phase 4 tasks above (mobile checks, browser smoke tests) and the Phase 5 tasks stay deferred.
+As of 2026-12-15 all checklist tasks and acceptance criteria in Phases 0–5 are closed, and the Phase 4 and 5 gaps (RTL/mobile checks, authorization review, balance-sheet plan review, PostgreSQL and browser suites) are verified. The target-server post-deploy acceptance run and the post-MVP features on the roadmap remain outside this repository checklist.
+
+Current validation (2026-12-15):
+
+- Backend on SQLite: `PYTHONPATH=. .venv/bin/python -m pytest -q` → **202 passed, 2 skipped** (PostgreSQL-only concurrency tests).
+- Backend on PostgreSQL 16: `DATABASE_URL=postgresql+psycopg://... pytest -q` → **196 passed, 8 skipped** (SQLite-only tests); concurrency tests run and pass.
+- Frontend: `npm test` → **69 passed**; `npm run check` → 0 errors, 0 warnings; `npm run build` → success; `npm run test:e2e` → **12 passed** at 1280/1024/768/375px.
