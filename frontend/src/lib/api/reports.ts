@@ -55,6 +55,16 @@ export interface InventoryReport {
 		sale_price: number;
 		stock_value: number;
 		low_stock: boolean;
+		lots: {
+			id: number;
+			source_type: string;
+			source_id: number | null;
+			batch_number: string | null;
+			expiry_date: string | null;
+			received_quantity: number;
+			remaining_quantity: number;
+			unit_cost: number;
+		}[];
 	}[];
 	low_stock_count: number;
 	total_stock_value: number;

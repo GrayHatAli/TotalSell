@@ -16,6 +16,7 @@ from app.services.auth import audit_event, get_current_user
 from app.services.barcode_lookup import lookup_barcode_online
 from app.services.category_codes import next_product_sku
 from app.services.excel import XLSX_MEDIA_TYPE, build_template, parse_active, parse_decimal, read_spreadsheet_rows
+from app.services.inventory import serialize_lot
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -279,7 +280,12 @@ def get_product_inventory(product_id: int, db: Session = Depends(get_db), _user=
     movements = db.query(InventoryMovement).filter(InventoryMovement.product_id == product_id).all()
     # Lots are authoritative for on-hand quantity and value; IN/OUT movement
     # sums miss ADJ rows and restocked returns.
-    lots = db.query(InventoryLot).filter(InventoryLot.product_id == product_id).all()
+    lots = (
+        db.query(InventoryLot)
+        .filter(InventoryLot.product_id == product_id, InventoryLot.remaining_quantity > 0)
+        .order_by(InventoryLot.created_at, InventoryLot.id)
+        .all()
+    )
     stock_on_hand = float(sum(_d(lot.remaining_quantity) for lot in lots))
     total_value = float(sum(_d(lot.remaining_quantity) * _d(lot.unit_cost) for lot in lots))
     
@@ -304,6 +310,7 @@ def get_product_inventory(product_id: int, db: Session = Depends(get_db), _user=
             "min_cost": float(min((_d(m.unit_cost) for m in movements), default=0)),
             "max_cost": float(max((_d(m.unit_cost) for m in movements), default=0)),
         },
+        "lots": [serialize_lot(lot) for lot in lots],
         "movements": [
             {
                 "id": m.id,

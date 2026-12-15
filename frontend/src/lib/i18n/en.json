@@ -177,6 +177,7 @@
 	"reports.invoiceCount": "Invoice Count",
 	"reports.stock": "Stock",
 	"reports.minStock": "Min Stock",
+	"reports.lots": "Lots",
 	"reports.from": "From",
 	"reports.to": "To",
 	"reports.run": "Run",

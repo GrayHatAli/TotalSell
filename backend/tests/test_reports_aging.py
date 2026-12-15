@@ -175,3 +175,9 @@ def test_inventory_report_values_stock_from_lots(client):
     assert item["stock"] == 5.0
     assert item["stock_value"] == 300.0
     assert report["total_stock_value"] == 300.0
+    assert len(item["lots"]) == 1
+    lot = item["lots"][0]
+    assert lot["source_type"] == "PURCHASE_INVOICE"
+    assert lot["received_quantity"] == 5.0
+    assert lot["remaining_quantity"] == 5.0
+    assert lot["unit_cost"] == 60.0

@@ -15,6 +15,7 @@ from app.models.product import Product
 from app.models.purchase import PurchaseInvoice, PurchaseReturn
 from app.models.sale import SaleInvoice, SaleItem, SaleReturn, SaleReturnItem
 from app.models.supplier import Supplier
+from app.services.inventory import serialize_lot
 
 _Q = Decimal("0.01")
 
@@ -594,6 +595,15 @@ def get_inventory_report(db: Session) -> dict:
         .group_by(InventoryLot.product_id)
         .all()
     )
+    # Open FIFO layers in one query so each row can show its lots without N+1.
+    lots_by_product: dict[int, list[dict]] = {}
+    for lot in (
+        db.query(InventoryLot)
+        .filter(InventoryLot.remaining_quantity > 0)
+        .order_by(InventoryLot.product_id, InventoryLot.created_at, InventoryLot.id)
+        .all()
+    ):
+        lots_by_product.setdefault(lot.product_id, []).append(serialize_lot(lot))
     # One join for the category name; resolving it per row was an N+1 query.
     products = (
         db.query(Product)
@@ -616,6 +626,7 @@ def get_inventory_report(db: Session) -> dict:
             "sale_price": float(_d(p.sale_price)),
             "stock_value": float(_rounded(value_by_product.get(p.id, 0))),
             "low_stock": p.min_stock is not None and stock < float(_d(p.min_stock)),
+            "lots": lots_by_product.get(p.id, []),
         })
     return {
         "items": items,

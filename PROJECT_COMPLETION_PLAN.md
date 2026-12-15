@@ -136,7 +136,7 @@ Tasks:
 - [x] Define and implement returns/refunds/credit notes as reversing workflows for inventory, payment, and accounting. (Closed 2026-12-06: sale returns were already in place; purchase returns / supplier credit notes now reverse the purchase's inventory, tax, discounts and settlement legs from the original invoice's FIFO lots.)
 - [x] Replace the current unrestricted inventory POST with a controlled adjustment service requiring a reason, actor, and audit record; or remove the endpoint from the MVP surface.
 - [x] Support stock adjustments and inventory counts without allowing arbitrary historical references. (Adjustments are supported; physical count workflow remains.)
-- [ ] Update product inventory and inventory reports to show on-hand quantity, valuation, lots, low stock, and movement traceability without N+1 queries. (Valuation and lot state are correct; the inventory report still resolves a category per row — backlog item 6.)
+- [x] Update product inventory and inventory reports to show on-hand quantity, valuation, lots, low stock, and movement traceability without N+1 queries. (Closed 2026-12-15: `GET /products/{id}/inventory` returns the open FIFO lots beside on-hand, valuation and movements; the inventory report loads open lots in one query, attaches them to each product row, and its page shows the lot quantities and costs. Categories already came from one join, and query count is constant as product count grows.)
 - [x] Add tests for partial lot consumption, multiple cost layers, insufficient stock, returns, adjustments, and rollback.
 
 Acceptance criteria:

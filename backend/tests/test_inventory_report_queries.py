@@ -46,7 +46,7 @@ def test_inventory_report_resolves_categories_without_a_query_per_row(client):
 
     # More products must not mean more queries: that was the N+1 this guards.
     assert queries_for_eight == queries_for_two
-    assert queries_for_two <= 3
+    assert queries_for_two <= 4
 
     db = SessionLocal()
     try:

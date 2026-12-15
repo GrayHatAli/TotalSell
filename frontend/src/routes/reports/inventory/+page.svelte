@@ -57,6 +57,7 @@
 						<th>{t('reports.stock')}</th>
 						<th>{t('reports.stockValue')}</th>
 						<th>{t('reports.minStock')}</th>
+						<th>{t('reports.lots')}</th>
 						<th>{t('reports.lowStock')}</th>
 					</tr>
 				</thead>
@@ -68,6 +69,17 @@
 							<td>{Number(item.stock).toLocaleString()}</td>
 							<td>{Number(item.stock_value).toLocaleString()}</td>
 							<td>{Number(item.min_stock).toLocaleString()}</td>
+							<td>
+								{#if item.lots && item.lots.length > 0}
+									<div class="space-y-0.5 text-xs">
+										{#each item.lots as lot}
+											<div>{Number(lot.remaining_quantity).toLocaleString()} × {Number(lot.unit_cost).toLocaleString()}{#if lot.batch_number}<span class="text-muted"> ({lot.batch_number})</span>{/if}</div>
+										{/each}
+									</div>
+								{:else}
+									—
+								{/if}
+							</td>
 							<td>
 								<span class="badge {item.low_stock ? 'variant-filled-error' : 'variant-filled-success'}">
 									{item.low_stock ? t('reports.yes') : t('reports.no')}

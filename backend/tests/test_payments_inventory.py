@@ -166,6 +166,9 @@ def test_adjustment_uses_lots_and_posts_journal(client):
 
     detail = client.get(f"/api/v1/products/{product_id}/inventory", headers=headers).json()["data"]
     assert detail["stock_levels"]["on_hand"] == 5.0
+    assert len(detail["lots"]) == 1
+    assert detail["lots"][0]["remaining_quantity"] == 5.0
+    assert detail["lots"][0]["unit_cost"] == 50000.0
 
     ledger = client.get("/api/v1/accounting/general-ledger", headers=headers).json()["data"]
     lines = [line for line in ledger if line["reference_type"] == "INVENTORY_ADJUSTMENT"]
