@@ -252,7 +252,14 @@ def get_journal_entry(db: Session, entry_id: int) -> dict | None:
     }
 
 
-def get_general_ledger(db: Session, account_id: int | None = None, from_date: datetime | None = None, to_date: datetime | None = None, reference_type: str | None = None, reference_id: int | None = None) -> list[dict]:
+def _ledger_query(
+    db: Session,
+    account_id: int | None = None,
+    from_date: datetime | None = None,
+    to_date: datetime | None = None,
+    reference_type: str | None = None,
+    reference_id: int | None = None,
+):
     query = db.query(JournalLine, JournalEntry, Account).join(JournalEntry, JournalEntry.id == JournalLine.entry_id).join(Account, Account.id == JournalLine.account_id)
     if account_id is not None:
         query = query.filter(JournalLine.account_id == account_id)
@@ -264,8 +271,10 @@ def get_general_ledger(db: Session, account_id: int | None = None, from_date: da
         query = query.filter(JournalEntry.date >= from_date)
     if to_date:
         query = query.filter(JournalEntry.date <= to_date)
-    query = query.order_by(JournalEntry.date, JournalEntry.id)
+    return query
 
+
+def _ledger_rows(query) -> list[dict]:
     results = []
     for line, entry, account in query.all():
         results.append({
@@ -282,3 +291,25 @@ def get_general_ledger(db: Session, account_id: int | None = None, from_date: da
             "note": line.note,
         })
     return results
+
+
+def get_general_ledger(db: Session, account_id: int | None = None, from_date: datetime | None = None, to_date: datetime | None = None, reference_type: str | None = None, reference_id: int | None = None) -> list[dict]:
+    query = _ledger_query(db, account_id, from_date, to_date, reference_type, reference_id)
+    return _ledger_rows(query.order_by(JournalEntry.date, JournalEntry.id))
+
+
+def get_general_ledger_page(
+    db: Session,
+    *,
+    page: int,
+    page_size: int,
+    account_id: int | None = None,
+    from_date: datetime | None = None,
+    to_date: datetime | None = None,
+    reference_type: str | None = None,
+    reference_id: int | None = None,
+) -> tuple[list[dict], int]:
+    query = _ledger_query(db, account_id, from_date, to_date, reference_type, reference_id)
+    total = query.count()
+    rows = query.order_by(JournalEntry.date, JournalEntry.id).offset((page - 1) * page_size).limit(page_size)
+    return _ledger_rows(rows), total

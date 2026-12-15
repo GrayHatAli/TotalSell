@@ -189,3 +189,30 @@ def test_journal_entries_list_is_paginated(client):
     last = client.get("/api/v1/accounting/journal-entries?page=3&page_size=2", headers=headers)
     assert last.status_code == 200
     assert len(last.json()["data"]) == 2
+
+
+def test_journal_entries_list_limits_in_sql(client):
+    from sqlalchemy import event
+
+    from app.database import engine
+
+    headers = login(client)
+    for i in range(3):
+        assert _manual_entry(client, headers, description=f"Entry {i}").status_code == 200
+
+    statements: list[str] = []
+
+    def capture(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        resp = client.get("/api/v1/accounting/journal-entries?page=1&page_size=2", headers=headers)
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)
+
+    assert resp.status_code == 200
+    assert len(resp.json()["data"]) == 2
+    ledger_queries = [s for s in statements if "journal_lines" in s.lower()]
+    assert any("count(" in s.lower() for s in ledger_queries)
+    assert len([s for s in ledger_queries if "LIMIT" in s.upper()]) == 1
