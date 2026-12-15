@@ -12,6 +12,7 @@
 	import BarcodeScanner from '$lib/components/BarcodeScanner.svelte';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 	import SearchSelect from '$lib/components/SearchSelect.svelte';
+	import DateInput from '$lib/components/DateInput.svelte';
 	import {
 		createSubmitLock,
 		headerError,
@@ -205,7 +206,7 @@
 				</div>
 				<label class="space-y-1">
 					<span class="text-sm font-medium">{t('invoice.date')}</span>
-					<input class="input w-full" type="date" bind:value={form.date} required />
+					<DateInput bind:value={form.date} required fullWidth />
 				</label>
 				<label class="space-y-1">
 					<span class="text-sm font-medium">{t('invoice.reference')}</span>

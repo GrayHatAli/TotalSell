@@ -5,6 +5,7 @@
 	import { t, locale } from '$lib/i18n';
 	import { formatDate } from '$lib/dates';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
+	import DateInput from '$lib/components/DateInput.svelte';
 
 	let payments: { items: any[]; total: number; page: number; page_size: number } = { items: [], total: 0, page: 1, page_size: 20 };
 	let accounts: any[] = [];
@@ -131,7 +132,7 @@
 				</label>
 				<label class="space-y-1">
 					<span class="text-sm font-medium">{t('payments.date')}</span>
-					<input class="input w-full" type="date" bind:value={form.date} required />
+					<DateInput bind:value={form.date} required fullWidth />
 				</label>
 			</div>
 			<label class="space-y-1">

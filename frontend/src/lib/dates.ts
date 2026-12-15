@@ -1,5 +1,21 @@
 // Display-only calendar: storage and every API stay Gregorian. Persian shops
 // read dates in the Solar Hijri calendar, so format at the edge, never convert.
+import { toGregorian, toJalali } from './jalali';
+
+// Text form of a day input; English keeps the plain Gregorian YYYY-MM-DD.
+export function formatDayInput(iso: string | null | undefined, locale: string): string {
+	if (!iso) return '';
+	return locale === 'fa' ? toJalali(iso) : iso;
+}
+
+// Parses typed day text back to the Gregorian day the API expects.
+export function parseDayInput(text: string, locale: string): string | null {
+	const trimmed = text.trim();
+	if (!trimmed) return null;
+	if (locale === 'fa') return toGregorian(trimmed);
+	return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : null;
+}
+
 export function formatDate(iso: string | null | undefined, locale: string): string {
 	if (!iso) return '—';
 	// A bare YYYY-MM-DD is a calendar day, not an instant; parse it as UTC

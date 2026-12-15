@@ -3,31 +3,31 @@
 	// value is always the Gregorian day the API expects.
 	import { createEventDispatcher } from 'svelte';
 	import { locale } from '$lib/i18n';
-	import { toGregorian, toJalali } from '$lib/jalali';
+	import { formatDayInput, parseDayInput } from '$lib/dates';
 
 	export let value = '';
 	export let id: string | undefined = undefined;
 	export let required = false;
+	export let fullWidth = false;
 
 	const dispatch = createEventDispatcher<{ change: string }>();
 	let text = '';
 	let synced = '';
+	let syncedLocale = '';
 	let invalid = false;
 
 	function show(iso: string): string {
-		if (!iso) return '';
-		return $locale === 'fa' ? toJalali(iso) : iso;
+		return formatDayInput(iso, $locale);
 	}
 
 	function read(input: string): string | null {
-		const trimmed = input.trim();
-		if (!trimmed) return null;
-		if ($locale === 'fa') return toGregorian(trimmed);
-		return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : null;
+		return parseDayInput(input, $locale);
 	}
 
-	$: if (value !== synced) {
+	// Also refresh on a locale switch, otherwise typed Jalali text outlives English.
+	$: if (value !== synced || $locale !== syncedLocale) {
 		synced = value;
+		syncedLocale = $locale;
 		text = show(value);
 		invalid = false;
 	}
@@ -52,7 +52,9 @@
 <input
 	{id}
 	{required}
-	class="input w-36"
+	class="input"
+	class:w-36={!fullWidth}
+	class:w-full={fullWidth}
 	class:border-error-500={invalid}
 	aria-invalid={invalid}
 	dir="ltr"

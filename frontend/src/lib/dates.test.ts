@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatDateTime } from './dates';
+import { formatDate, formatDateTime, formatDayInput, parseDayInput } from './dates';
 
 describe('formatDate', () => {
 	it('shows a Gregorian day for English', () => {
@@ -29,5 +29,21 @@ describe('formatDate', () => {
 
 	it('formats a timestamp with a time in the display calendar', () => {
 		expect(formatDateTime('2026-03-21T08:30:00Z', 'fa')).toContain('۱۴۰۵');
+	});
+});
+
+describe('day input calendar follows the app language', () => {
+	it('shows and reads Gregorian days for English', () => {
+		expect(formatDayInput('2026-03-21', 'en')).toBe('2026-03-21');
+		expect(parseDayInput('2026-03-21', 'en')).toBe('2026-03-21');
+	});
+
+	it('rejects a Solar Hijri day typed into an English field', () => {
+		expect(parseDayInput('1405/01/01', 'en')).toBeNull();
+	});
+
+	it('shows and reads Solar Hijri days for Persian, still returning Gregorian', () => {
+		expect(formatDayInput('2026-03-21', 'fa')).toBe('1405/01/01');
+		expect(parseDayInput('1405/01/01', 'fa')).toBe('2026-03-21');
 	});
 });
