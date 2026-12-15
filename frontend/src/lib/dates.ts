@@ -2,6 +2,14 @@
 // read dates in the Solar Hijri calendar, so format at the edge, never convert.
 import { toGregorian, toJalali } from './jalali';
 
+// Today's calendar day in the user's local time zone, not UTC.
+export function localDay(date = new Date()): string {
+	const year = date.getFullYear();
+	const month = String(date.getMonth() + 1).padStart(2, '0');
+	const day = String(date.getDate()).padStart(2, '0');
+	return `${year}-${month}-${day}`;
+}
+
 // Text form of a day input; English keeps the plain Gregorian YYYY-MM-DD.
 export function formatDayInput(iso: string | null | undefined, locale: string): string {
 	if (!iso) return '';

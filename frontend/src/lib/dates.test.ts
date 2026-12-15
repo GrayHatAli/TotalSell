@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatDateTime, formatDayInput, parseDayInput } from './dates';
+import { formatDate, formatDateTime, formatDayInput, localDay, parseDayInput } from './dates';
 
 describe('formatDate', () => {
 	it('shows a Gregorian day for English', () => {
@@ -29,6 +29,13 @@ describe('formatDate', () => {
 
 	it('formats a timestamp with a time in the display calendar', () => {
 		expect(formatDateTime('2026-03-21T08:30:00Z', 'fa')).toContain('۱۴۰۵');
+	});
+});
+
+describe('localDay', () => {
+	it('formats the local calendar day, not the UTC day', () => {
+		// 00:30 local time is still the previous day in UTC east of Greenwich.
+		expect(localDay(new Date(2026, 2, 21, 0, 30))).toBe('2026-03-21');
 	});
 });
 

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { localDay } from '$lib/dates';
 	import { getTaxSummaryReport, type TaxSummaryReport } from '$lib/api/reports';
 	import { t, locale } from '$lib/i18n';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
@@ -13,7 +14,7 @@
 
 	onMount(async () => {
 		fromDate = `${new Date().getFullYear()}-01-01`;
-		toDate = new Date().toISOString().slice(0, 10);
+		toDate = localDay();
 		await load();
 	});
 

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { localDay } from '$lib/dates';
 	import { getProfitLoss } from '$lib/api/reports';
 	import { t, locale } from '$lib/i18n';
 	import DateInput from '$lib/components/DateInput.svelte';
@@ -10,7 +11,7 @@
 	let loading = true;
 
 	onMount(async () => {
-		const today = new Date().toISOString().slice(0, 10);
+		const today = localDay();
 		fromDate = `${new Date().getFullYear()}-01-01`;
 		toDate = today;
 		await load();

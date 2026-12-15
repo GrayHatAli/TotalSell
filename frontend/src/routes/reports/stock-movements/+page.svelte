@@ -3,7 +3,7 @@
 	import { getStockMovementsReport, type StockMovementsReport } from '$lib/api/reports';
 	import { listProducts } from '$lib/api/products';
 	import { t, locale } from '$lib/i18n';
-	import { formatDateTime } from '$lib/dates';
+	import { formatDateTime, localDay } from '$lib/dates';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 	import DateInput from '$lib/components/DateInput.svelte';
 
@@ -31,7 +31,7 @@
 
 	onMount(async () => {
 		fromDate = `${new Date().getFullYear()}-01-01`;
-		toDate = new Date().toISOString().slice(0, 10);
+		toDate = localDay();
 		try {
 			const list = await listProducts({ page: 1, page_size: 200 });
 			products = list.items;
