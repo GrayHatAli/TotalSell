@@ -12,6 +12,7 @@ from html import escape
 from typing import Any
 
 from app.config import get_settings
+from app.services.jalali import to_jalali
 
 LABELS: dict[str, dict[str, str]] = {
     "en": {
@@ -159,7 +160,7 @@ def render_invoice_html(
 <head><meta charset="utf-8"><style>{STYLE}</style></head>
 <body>
   <h1>{escape(settings.app_name)}</h1>
-  <div class="meta">{escape(title)} · {escape(labels["number"])} {escape(invoice.number)} · {escape(labels["date"])} {invoice.date.strftime('%Y-%m-%d')}</div>
+  <div class="meta">{escape(title)} · {escape(labels["number"])} {escape(invoice.number)} · {escape(labels["date"])} {to_jalali(invoice.date) if locale == 'fa' else invoice.date.strftime('%Y-%m-%d')}</div>
   <div class="party"><strong>{escape(party_label)}:</strong> {escape(party_name)}{f' · {escape(phone)}' if phone else ''}</div>
   <table class="items">
     <thead><tr>

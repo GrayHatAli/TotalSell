@@ -86,7 +86,7 @@
 		if (!detail) return;
 		pdfError = '';
 		try {
-			await downloadInvoicePdf(detail.invoice.id, kind, `${detail.invoice.number}.pdf`);
+			await downloadInvoicePdf(detail.invoice.id, kind, `${detail.invoice.number}.pdf`, $locale);
 		} catch (e) {
 			pdfError = e instanceof Error ? e.message : t('invoice.pdfFailed');
 		}

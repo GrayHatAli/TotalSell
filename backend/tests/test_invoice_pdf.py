@@ -205,6 +205,9 @@ def test_persian_locale_renders_rtl(client):
     assert 'dir="rtl"' in html
     assert "فاکتور فروش" in html
     assert "جمع کل" in html
+    # The Persian document shows the Solar Hijri date, not the Gregorian one.
+    assert "۱۴۰۵/۰۱/۱۲" in html
+    assert "2026-04-01" not in html
 
 
 def test_pdf_endpoint_requires_auth_and_returns_a_pdf(client):

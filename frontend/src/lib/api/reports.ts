@@ -262,10 +262,11 @@ export async function downloadCsv(endpoint: string, filename = 'report.csv'): Pr
 export async function downloadInvoicePdf(
 	invoiceId: number,
 	type: 'sale' | 'purchase',
-	filename?: string
+	filename?: string,
+	locale: string = 'en'
 ): Promise<void> {
 	await apiDownload(
-		`/reports/invoices/${invoiceId}/pdf?type=${type}`,
+		`/reports/invoices/${invoiceId}/pdf?type=${type}&locale=${encodeURIComponent(locale)}`,
 		filename || `${type}-invoice-${invoiceId}.pdf`
 	);
 }

@@ -122,7 +122,7 @@
 
 	async function exportPdf(inv: { id: number; number: string }) {
 		try {
-			await downloadInvoicePdf(inv.id, 'sale', `${inv.number}.pdf`);
+			await downloadInvoicePdf(inv.id, 'sale', `${inv.number}.pdf`, $locale);
 		} catch (e) {
 			error = e instanceof Error ? e.message : t('invoice.pdfFailed');
 		}
