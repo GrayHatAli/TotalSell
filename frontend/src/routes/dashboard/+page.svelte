@@ -5,7 +5,7 @@
 	import { listCustomers } from '$lib/api/customers';
 	import { listProducts } from '$lib/api/products';
 	import { listSaleInvoices } from '$lib/api/saleInvoices';
-	import { getInventoryReport, getSalesReport } from '$lib/api/reports';
+	import { getExpiryReport, getInventoryReport, getSalesReport } from '$lib/api/reports';
 
 	let loading = true;
 	let error = '';
@@ -14,7 +14,9 @@
 		products: 0,
 		invoices: 0,
 		revenue: 0,
-		lowStock: 0
+		lowStock: 0,
+		expiredLots: 0,
+		expiringLots: 0
 	};
 
 	function formatDate(date: Date) {
@@ -36,16 +38,19 @@
 			listProducts({ page: 1, page_size: 1 }),
 			listSaleInvoices({ page: 1, page_size: 1 }),
 			getInventoryReport(),
-			getSalesReport(formatDate(thirtyDaysAgo), formatDate(today))
+			getSalesReport(formatDate(thirtyDaysAgo), formatDate(today)),
+			getExpiryReport()
 		]);
 
-		const [customers, products, invoices, inventory, sales] = results;
+		const [customers, products, invoices, inventory, sales, expiry] = results;
 		metrics = {
 			customers: customers.status === 'fulfilled' ? (customers.value?.total ?? 0) : metrics.customers,
 			products: products.status === 'fulfilled' ? (products.value?.total ?? 0) : metrics.products,
 			invoices: invoices.status === 'fulfilled' ? (invoices.value?.total ?? 0) : metrics.invoices,
 			revenue: sales.status === 'fulfilled' ? (sales.value?.total_revenue ?? 0) : metrics.revenue,
-			lowStock: inventory.status === 'fulfilled' ? (inventory.value?.low_stock_count ?? 0) : metrics.lowStock
+			lowStock: inventory.status === 'fulfilled' ? (inventory.value?.low_stock_count ?? 0) : metrics.lowStock,
+			expiredLots: expiry.status === 'fulfilled' ? (expiry.value?.expired_count ?? 0) : metrics.expiredLots,
+			expiringLots: expiry.status === 'fulfilled' ? (expiry.value?.expiring_count ?? 0) : metrics.expiringLots
 		};
 
 		const failedRequest = results.find((result) => result.status === 'rejected');
@@ -64,7 +69,8 @@
 				{ label: t('nav.products'), value: (metrics.products ?? 0).toLocaleString(), detail: t('dashboard.catalogItems'), color: '#2563eb', href: '/products' },
 				{ label: t('nav.sales'), value: (metrics.invoices ?? 0).toLocaleString(), detail: t('dashboard.saleInvoices'), color: '#b7791f', href: '/sales' },
 				{ label: t('reports.totalRevenue'), value: (metrics.revenue ?? 0).toLocaleString(), detail: t('dashboard.lastThirtyDays'), color: '#15803d', href: '/reports/sales' },
-				{ label: t('reports.lowStock'), value: (metrics.lowStock ?? 0).toLocaleString(), detail: t('dashboard.needsAttention'), color: '#be123c', href: '/reports/inventory' }
+				{ label: t('reports.lowStock'), value: (metrics.lowStock ?? 0).toLocaleString(), detail: t('dashboard.needsAttention'), color: '#be123c', href: '/reports/inventory' },
+				{ label: t('reports.expiryWarning'), value: ((metrics.expiredLots ?? 0) + (metrics.expiringLots ?? 0)).toLocaleString(), detail: `${t('reports.expired')}: ${metrics.expiredLots} · ${t('reports.expiringSoon')}: ${metrics.expiringLots}`, color: '#d97706', href: '/reports/expiry' }
 			]
 		: [];
 </script>
@@ -112,7 +118,7 @@
 		<div class="alert variant-filled-error">{error}</div>
 	{/if}
 
-	<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+	<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-6">
 		{#each metricCards as metric}
 			<a href={metric.href} class="metric-card block transition hover:-translate-y-0.5 hover:shadow-xl" style={`--metric-color: ${metric.color};`}>
 				<p class="text-sm font-bold text-muted">{metric.label}</p>
