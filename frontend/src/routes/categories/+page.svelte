@@ -184,12 +184,6 @@
 	}
 
 	const onSearch = debounce(() => loadCategories(), 300);
-
-	function getParentName(parentId: number | null | undefined): string {
-		if (!parentId) return t('categories.none');
-		const parent = categories.find((c) => c.id === parentId);
-		return parent?.name || t('categories.none');
-	}
 </script>
 
 {#key $locale}
@@ -251,7 +245,7 @@
 							<td class="font-mono">{category.code || '—'}</td>
 							<td class="font-semibold">{category.name}</td>
 							<td>{category.slug || '—'}</td>
-							<td>{getParentName(category.parent_id)}</td>
+							<td>{category.parent_name || t('categories.none')}</td>
 							<td>
 								<span class="badge {category.active ? 'variant-filled-success' : 'variant-filled-error'}">
 									{category.active ? t('categories.active') : t('categories.inactive')}
@@ -318,20 +312,22 @@
 			<h2 class="text-lg font-bold">{t('categories.importTitle')}</h2>
 			<p class="mt-1 text-sm text-muted">{t('categories.importDescription')}</p>
 			<div class="mt-4 space-y-4">
-				<label class="mb-1 block text-sm font-medium" for="cat-import-file">{t('categories.chooseFile')}</label>
-				<input
-					id="cat-import-file"
-					type="file"
-					accept=".xlsx,.xlsm"
-					class="input"
-					on:change={(e) => {
-						const target = e.currentTarget as HTMLInputElement;
-						onImportFileSelected(target.files?.[0] ?? null);
-					}}
-				/>
-				<p class="text-sm text-muted">
-					{importFile ? importFile.name : t('categories.selectedFile')}
-				</p>
+				{#if !importResult}
+					<label class="mb-1 block text-sm font-medium" for="cat-import-file">{t('categories.chooseFile')}</label>
+					<input
+						id="cat-import-file"
+						type="file"
+						accept=".xlsx,.xlsm"
+						class="input"
+						on:change={(e) => {
+							const target = e.currentTarget as HTMLInputElement;
+							onImportFileSelected(target.files?.[0] ?? null);
+						}}
+					/>
+					<p class="text-sm text-muted">
+						{importFile ? importFile.name : t('categories.selectedFile')}
+					</p>
+				{/if}
 				{#if importError}
 					<ErrorBanner message={importError} compact />
 				{/if}
@@ -352,10 +348,14 @@
 				{/if}
 			</div>
 			<div class="mt-6 flex justify-end gap-2">
-				<button class="btn" on:click={closeImportModal} disabled={importing}>{t('common.cancel')}</button>
-				<button class="btn btn-primary" on:click={handleImport} disabled={importing || !importFile}>
-					{importing ? t('categories.importing') : t('common.save')}
-				</button>
+				{#if importResult}
+					<button class="btn btn-primary" on:click={closeImportModal}>{t('common.close')}</button>
+				{:else}
+					<button class="btn" on:click={closeImportModal} disabled={importing}>{t('common.cancel')}</button>
+					<button class="btn btn-primary" on:click={handleImport} disabled={importing || !importFile}>
+						{importing ? t('categories.importing') : t('common.save')}
+					</button>
+				{/if}
 			</div>
 		</div>
 	</div>

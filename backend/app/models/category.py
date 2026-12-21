@@ -24,3 +24,7 @@ class Category(TimestampMixin, Base):
 
     products: Mapped[list["Product"]] = relationship(back_populates="category")
     parent: Mapped["Category | None"] = relationship("Category", remote_side=[id], backref="children")
+
+    @property
+    def parent_name(self) -> str | None:
+        return self.parent.name if self.parent is not None else None

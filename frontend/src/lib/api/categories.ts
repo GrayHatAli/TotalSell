@@ -6,6 +6,7 @@ export interface Category {
 	slug?: string | null;
 	code?: string | null;
 	parent_id?: number | null;
+	parent_name?: string | null;
 	image_url?: string | null;
 	active: boolean;
 	created_at: string;

@@ -25,6 +25,7 @@
 	"common.edit": "Edit",
 	"common.delete": "Delete",
 	"common.cancel": "Cancel",
+	"common.close": "Close",
 	"common.save": "Save",
 	"common.saving": "Saving...",
 	"common.loading": "Loading...",
