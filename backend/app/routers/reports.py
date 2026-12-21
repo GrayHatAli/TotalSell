@@ -14,6 +14,7 @@ from app.services.reports import (
     get_aging_report,
     get_stock_movements_report,
     get_cash_flow_report,
+    get_expiry_report,
     get_inventory_report,
     get_purchase_report,
     get_customer_history_report,
@@ -73,6 +74,13 @@ def purchase_report(db: Session = Depends(get_db), _user=Depends(get_current_use
 @router.get("/inventory")
 def inventory_report(db: Session = Depends(get_db), _user=Depends(get_current_user), page: int = Query(1, ge=1), page_size: int = Query(200, ge=1, le=200)):
     data = get_inventory_report(db)
+    data["items"], items_total = _slice(data["items"], page, page_size)
+    return ok(data, meta=_report_meta(page, page_size, {"items": items_total}))
+
+
+@router.get("/expiry")
+def expiry_report(db: Session = Depends(get_db), _user=Depends(get_current_user), days: int = Query(30, ge=0, le=365), page: int = Query(1, ge=1), page_size: int = Query(200, ge=1, le=200)):
+    data = get_expiry_report(db, days)
     data["items"], items_total = _slice(data["items"], page, page_size)
     return ok(data, meta=_report_meta(page, page_size, {"items": items_total}))
 

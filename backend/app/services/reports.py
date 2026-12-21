@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
@@ -633,4 +633,52 @@ def get_inventory_report(db: Session) -> dict:
         "items": items,
         "low_stock_count": sum(1 for i in items if i["low_stock"]),
         "total_stock_value": float(sum((_d(i["stock_value"]) for i in items), Decimal("0"))),
+    }
+
+
+def get_expiry_report(db: Session, days: int) -> dict:
+    """Open lots that are expired or expire within ``days`` days.
+
+    Expiry is a calendar day stored at midnight UTC, so a lot is expired once
+    that day is before today. Days left count whole days from today.
+    """
+    now = datetime.now(UTC)
+    today = now.date()
+    horizon = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=days)
+    rows = (
+        db.query(InventoryLot, Product)
+        .join(Product, Product.id == InventoryLot.product_id)
+        .filter(
+            InventoryLot.remaining_quantity > 0,
+            InventoryLot.expiry_date.isnot(None),
+            InventoryLot.expiry_date <= horizon,
+            Product.deleted_at.is_(None),
+        )
+        .order_by(InventoryLot.expiry_date, InventoryLot.id)
+        .all()
+    )
+    items = []
+    for lot, product in rows:
+        expiry = lot.expiry_date
+        if expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=UTC)
+        expiry_day = expiry.date()
+        items.append(
+            {
+                "lot_id": lot.id,
+                "name": product.name,
+                "sku": product.sku,
+                "batch_number": lot.batch_number,
+                "expiry_date": lot.expiry_date.isoformat(),
+                "remaining_quantity": float(_d(lot.remaining_quantity)),
+                "days_left": (expiry_day - today).days,
+                "expired": expiry_day < today,
+            }
+        )
+    expired_count = sum(1 for i in items if i["expired"])
+    return {
+        "days": days,
+        "expired_count": expired_count,
+        "expiring_count": len(items) - expired_count,
+        "items": items,
     }

@@ -70,6 +70,22 @@ export interface InventoryReport {
 	total_stock_value: number;
 }
 
+export interface ExpiryReport {
+	days: number;
+	expired_count: number;
+	expiring_count: number;
+	items: {
+		lot_id: number;
+		name: string;
+		sku: string;
+		batch_number: string | null;
+		expiry_date: string;
+		remaining_quantity: number;
+		days_left: number;
+		expired: boolean;
+	}[];
+}
+
 export interface AgingSide {
 	total: number;
 	buckets: {
@@ -270,6 +286,12 @@ export async function getTaxSummaryReport(fromDate: string, toDate: string, page
 export async function getInventoryReport(page?: ReportPage): Promise<InventoryReport> {
 	const body = await apiRequest<any>(`/reports/inventory${withPage('', page)}`);
 	if (!body?.data) throw new Error('Failed to fetch inventory report');
+	return body.data;
+}
+
+export async function getExpiryReport(days = 30, page?: ReportPage): Promise<ExpiryReport> {
+	const body = await apiRequest<any>(`/reports/expiry${withPage(`?days=${days}`, page)}`);
+	if (!body?.data) throw new Error('Failed to fetch expiry report');
 	return body.data;
 }
 

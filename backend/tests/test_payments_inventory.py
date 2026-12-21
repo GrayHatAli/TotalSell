@@ -1,4 +1,5 @@
 import os
+from datetime import UTC, datetime, timedelta
 
 
 def login(client):
@@ -46,6 +47,41 @@ def test_payment_crud(client):
     pay_resp = client.post("/api/v1/payments", json=payment_payload, headers=headers)
     assert pay_resp.status_code == 200
     assert pay_resp.json()["data"]["amount"] == 50000
+
+
+def test_expiry_report_lists_expired_and_soon_lots(client):
+    headers = login(client)
+    _, product_id = _seed_product(client, headers)
+    supplier_id = _seed_supplier(client, headers)
+    today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+
+    def day(offset):
+        return (today + timedelta(days=offset)).date().isoformat()
+
+    resp = client.post(
+        "/api/v1/purchase-invoices",
+        json={
+            "supplier_id": supplier_id,
+            "date": "2026-06-29T00:00:00",
+            "items": [
+                {"product_id": product_id, "quantity": 2, "unit_cost": 10, "batch_number": "OLD", "expiry_date": day(-3)},
+                {"product_id": product_id, "quantity": 3, "unit_cost": 10, "batch_number": "SOON", "expiry_date": day(5)},
+                {"product_id": product_id, "quantity": 4, "unit_cost": 10, "batch_number": "LATER", "expiry_date": day(40)},
+                {"product_id": product_id, "quantity": 5, "unit_cost": 10, "batch_number": "NONE"},
+            ],
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 200
+
+    data = client.get("/api/v1/reports/expiry?days=30", headers=headers).json()["data"]
+
+    assert [row["batch_number"] for row in data["items"]] == ["OLD", "SOON"]
+    old, soon = data["items"]
+    assert old["expired"] is True and old["days_left"] == -3
+    assert soon["expired"] is False and soon["days_left"] == 5
+    assert data["expired_count"] == 1
+    assert data["expiring_count"] == 1
 
 
 def test_inventory_movements_list(client):
