@@ -37,7 +37,7 @@ export interface PurchaseInvoice {
 export interface PurchaseInvoiceCreate {
 	supplier_id: number;
 	date: string;
-	items: { product_id?: number; quantity: number; unit_cost: number; discount_pct?: number; tax_pct?: number; note?: string }[];
+	items: { product_id?: number; quantity: number; unit_cost: number; discount_pct?: number; tax_pct?: number; note?: string; batch_number?: string; expiry_date?: string }[];
 	reference_number?: string;
 	discount_pct?: number;
 	tax_pct?: number;

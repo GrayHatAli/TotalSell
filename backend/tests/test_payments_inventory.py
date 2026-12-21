@@ -193,6 +193,42 @@ def test_adjustment_beyond_stock_is_422(client):
     assert adjust.status_code == 422
 
 
+def test_purchase_lines_create_lots_with_batch_and_expiry(client):
+    headers = login(client)
+    _, product_id = _seed_product(client, headers)
+    supplier_id = _seed_supplier(client, headers)
+
+    resp = client.post(
+        "/api/v1/purchase-invoices",
+        json={
+            "supplier_id": supplier_id,
+            "date": "2026-06-29T00:00:00",
+            "items": [
+                {"product_id": product_id, "quantity": 4, "unit_cost": 50000, "batch_number": "B-1", "expiry_date": "2027-03-01"},
+                {"product_id": product_id, "quantity": 6, "unit_cost": 55000, "batch_number": "B-2", "expiry_date": "2027-06-01"},
+            ],
+            "payment_method": "credit",
+            "payment_status": "unpaid",
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 200
+
+    detail = client.get(f"/api/v1/products/{product_id}/inventory", headers=headers).json()["data"]
+    lots = detail["lots"]
+    assert len(lots) == 2
+    by_batch = {lot["batch_number"]: lot for lot in lots}
+    assert by_batch["B-1"]["remaining_quantity"] == 4.0
+    assert by_batch["B-1"]["expiry_date"].startswith("2027-03-01")
+    assert by_batch["B-2"]["remaining_quantity"] == 6.0
+    assert by_batch["B-2"]["expiry_date"].startswith("2027-06-01")
+
+    report = client.get("/api/v1/reports/inventory", headers=headers).json()["data"]
+    row = next(item for item in report["items"] if item["product_id"] == product_id)
+    assert {lot["batch_number"] for lot in row["lots"]} == {"B-1", "B-2"}
+    assert all(lot["expiry_date"] for lot in row["lots"])
+
+
 def _seed_supplier(client, headers):
     return client.post("/api/v1/suppliers", json={"name": "Sup"}, headers=headers).json()["meta"]["id"]
 

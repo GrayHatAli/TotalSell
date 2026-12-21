@@ -42,7 +42,7 @@
 		payment_method: 'credit',
 		payment_status: 'unpaid',
 		notes: '',
-		items: [] as { product_id?: number; quantity: number; unit_cost: number; discount_pct: number; tax_pct: number; note?: string }[],
+		items: [] as { product_id?: number; quantity: number; unit_cost: number; discount_pct: number; tax_pct: number; note?: string; batch_number: string; expiry_date: string }[],
 	};
 
 	$: lineErrs = purchaseLineErrors(form.items);
@@ -74,7 +74,7 @@
 	});
 
 	function addItem() {
-		form.items = [...form.items, { product_id: undefined, quantity: 1, unit_cost: 0, discount_pct: 0, tax_pct: 9, note: '' }];
+		form.items = [...form.items, { product_id: undefined, quantity: 1, unit_cost: 0, discount_pct: 0, tax_pct: 9, note: '', batch_number: '', expiry_date: '' }];
 	}
 
 	function removeItem(idx: number) {
@@ -264,6 +264,14 @@
 						<input class="input" type="number" bind:value={item.discount_pct} min="0" max="100" placeholder={t('invoice.discPct')} />
 						<input class="input" type="number" bind:value={item.tax_pct} min="0" max="100" placeholder={t('invoice.taxPct')} />
 						<button class="btn btn-sm variant-soft-error" on:click={() => removeItem(idx)}>×</button>
+						<label class="sm:col-span-3 space-y-1">
+							<span class="text-xs text-muted">{t('invoice.batchNumber')}</span>
+							<input class="input w-full" bind:value={item.batch_number} maxlength="100" />
+						</label>
+						<label class="sm:col-span-3 space-y-1">
+							<span class="text-xs text-muted">{t('invoice.expiryDate')}</span>
+							<DateInput bind:value={item.expiry_date} fullWidth />
+						</label>
 						{#if lineErrs[idx]}
 							<p class="text-xs text-error-700 dark:text-error-300 sm:col-span-6">
 								{t(lineErrs[idx] ?? '')}

@@ -247,6 +247,8 @@ def _line_data(item: Any, rate_field: str) -> dict:
         "discount_pct": item.discount_pct,
         "tax_pct": item.tax_pct,
         "note": item.note,
+        "batch_number": getattr(item, "batch_number", None),
+        "expiry_date": getattr(item, "expiry_date", None),
     }
 
 
@@ -380,6 +382,8 @@ def _purchase_invoice_data(db: Session, invoice: PurchaseInvoice, items: list[di
                     received_quantity=qty,
                     remaining_quantity=qty,
                     unit_cost=cost,
+                    batch_number=(item.get("batch_number") or "").strip() or None,
+                    expiry_date=item.get("expiry_date"),
                 )
             )
             db.add(

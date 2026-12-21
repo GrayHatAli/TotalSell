@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { getInventoryReport, downloadExcel, downloadCsv } from '$lib/api/reports';
 	import { t, locale } from '$lib/i18n';
+	import { formatDate } from '$lib/dates';
 
 	let data: any = null;
 	let loading = true;
@@ -73,7 +74,9 @@
 								{#if item.lots && item.lots.length > 0}
 									<div class="space-y-0.5 text-xs">
 										{#each item.lots as lot}
-											<div>{Number(lot.remaining_quantity).toLocaleString()} × {Number(lot.unit_cost).toLocaleString()}{#if lot.batch_number}<span class="text-muted"> ({lot.batch_number})</span>{/if}</div>
+											<div>
+												{Number(lot.remaining_quantity).toLocaleString()} × {Number(lot.unit_cost).toLocaleString()}{#if lot.batch_number}<span class="text-muted"> ({lot.batch_number})</span>{/if}{#if lot.expiry_date}<span class="text-muted"> — {t('invoice.expiryDate')}: {formatDate(lot.expiry_date.slice(0, 10), $locale)}</span>{/if}
+											</div>
 										{/each}
 									</div>
 								{:else}

@@ -331,6 +331,8 @@
 	"invoice.discountPct": "Discount %",
 	"invoice.discPct": "Disc%",
 	"invoice.taxPct": "Tax %",
+	"invoice.batchNumber": "Batch No.",
+	"invoice.expiryDate": "Expiry date",
 	"invoice.statusPaid": "Paid",
 	"invoice.statusPartial": "Partial",
 	"invoice.statusUnpaid": "Unpaid",

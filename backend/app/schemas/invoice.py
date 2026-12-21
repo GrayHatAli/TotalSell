@@ -1,4 +1,6 @@
-from pydantic import BaseModel
+from datetime import datetime
+
+from pydantic import BaseModel, Field
 
 
 class LineItemBase(BaseModel):
@@ -11,6 +13,8 @@ class LineItemBase(BaseModel):
 
 class PurchaseItemCreate(LineItemBase):
     unit_cost: float
+    batch_number: str | None = Field(default=None, max_length=100)
+    expiry_date: datetime | None = None
 
 
 class PurchaseItemResponse(LineItemBase):

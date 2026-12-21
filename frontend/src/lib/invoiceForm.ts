@@ -15,6 +15,8 @@ export interface PurchaseLineValues {
 	unit_cost: number;
 	discount_pct: number;
 	tax_pct: number;
+	batch_number?: string;
+	expiry_date?: string;
 }
 
 interface LineRates {
@@ -123,7 +125,9 @@ export function purchaseInvoicePayload(form: PurchaseFormState): PurchaseInvoice
 			quantity: Number(item.quantity),
 			unit_cost: Number(item.unit_cost),
 			discount_pct: Number(item.discount_pct),
-			tax_pct: Number(item.tax_pct)
+			tax_pct: Number(item.tax_pct),
+			...(item.batch_number?.trim() ? { batch_number: item.batch_number.trim() } : {}),
+			...(item.expiry_date ? { expiry_date: item.expiry_date } : {})
 		}))
 	};
 }
