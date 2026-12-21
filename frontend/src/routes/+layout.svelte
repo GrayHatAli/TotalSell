@@ -144,7 +144,7 @@
 		<div class="sticky bottom-0 mt-4 border-t p-4 backdrop-blur" style="border-color: var(--app-border); background: color-mix(in srgb, var(--app-panel) 88%, transparent);">
 			<button
 				on:click={switchLocale}
-				class="btn w-full justify-start"
+				class="btn w-full"
 			>
 				<span class="grid h-7 w-7 place-items-center rounded-md bg-amber-100 text-xs font-black text-amber-800">{$locale === 'en' ? 'فا' : 'EN'}</span>
 				<span>{$locale === 'en' ? 'فارسی' : 'English'}</span>
