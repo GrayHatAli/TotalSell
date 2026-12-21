@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
-from sqlalchemy import or_
+from sqlalchemy import Integer, cast, or_
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -22,14 +22,18 @@ def list_categories(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     search: str | None = Query(default=None),
-    sort_by: str | None = Query(default="name"),
+    sort_by: str | None = Query(default="code"),
     sort_dir: str | None = Query(default="asc"),
 ):
     query = db.query(Category).filter(Category.deleted_at.is_(None))
     if search:
         like = f"%{search}%"
         query = query.filter(or_(Category.name.ilike(like), Category.slug.ilike(like)))
-    sort_col = Category.__table__.columns.get(sort_by or "name", Category.__table__.columns["name"])
+    sort_key = sort_by or "code"
+    if sort_key == "code":
+        sort_col = cast(Category.code, Integer)
+    else:
+        sort_col = Category.__table__.columns.get(sort_key, Category.__table__.columns["code"])
     query = query.order_by(sort_col.desc() if sort_dir == "desc" else sort_col.asc())
     total = query.count()
     items = query.offset((page - 1) * page_size).limit(page_size).all()
