@@ -249,6 +249,10 @@ def test_purchase_lines_create_lots_with_batch_and_expiry(client):
         headers=headers,
     )
     assert resp.status_code == 200
+    invoice_id = resp.json()["meta"]["id"]
+
+    invoice = client.get(f"/api/v1/purchase-invoices/{invoice_id}", headers=headers).json()["data"]
+    assert [(i["batch_number"], i["expiry_date"].startswith("2027")) for i in invoice["items"]] == [("B-1", True), ("B-2", True)]
 
     detail = client.get(f"/api/v1/products/{product_id}/inventory", headers=headers).json()["data"]
     lots = detail["lots"]
@@ -263,6 +267,22 @@ def test_purchase_lines_create_lots_with_batch_and_expiry(client):
     row = next(item for item in report["items"] if item["product_id"] == product_id)
     assert {lot["batch_number"] for lot in row["lots"]} == {"B-1", "B-2"}
     assert all(lot["expiry_date"] for lot in row["lots"])
+
+    sale = client.post(
+        "/api/v1/sale-invoices",
+        json={
+            "date": "2026-06-30T00:00:00",
+            "items": [{"product_id": product_id, "quantity": 5, "unit_price": 100}],
+            "payment_method": "cash",
+            "payment_status": "paid",
+        },
+        headers=headers,
+    )
+    assert sale.status_code == 200
+    sale_id = sale.json()["meta"]["id"]
+    sale_detail = client.get(f"/api/v1/sale-invoices/{sale_id}", headers=headers).json()["data"]
+    sold_lots = sale_detail["items"][0]["lots"]
+    assert {lot["batch_number"] for lot in sold_lots} == {"B-1", "B-2"}
 
 
 def _seed_supplier(client, headers):

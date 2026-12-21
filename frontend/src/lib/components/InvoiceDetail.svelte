@@ -164,6 +164,8 @@
 					<thead>
 						<tr>
 							<th>{t('inventory.product')}</th>
+							<th>{t('invoice.batchNumber')}</th>
+							<th>{t('invoice.expiryDate')}</th>
 							<th>{t('invoice.qty')}</th>
 							<th>{t('invoice.rate')}</th>
 							<th>{t('invoice.discPct')}</th>
@@ -175,6 +177,15 @@
 						{#each detail.items as item}
 							<tr>
 								<td class="font-semibold">{item.name}</td>
+								<td>
+									{item.lots.map((lot) => lot.batch_number).filter(Boolean).join('، ') || '—'}
+								</td>
+								<td>
+									{item.lots
+										.filter((lot) => lot.expiry_date)
+										.map((lot) => formatDate((lot.expiry_date as string).slice(0, 10), $locale))
+										.join('، ') || '—'}
+								</td>
 								<td>{item.quantity.toLocaleString()}</td>
 								<td>{item.rate.toLocaleString()}</td>
 								<td>{item.discount_pct.toLocaleString()}</td>

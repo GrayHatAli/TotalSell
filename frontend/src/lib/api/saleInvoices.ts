@@ -10,6 +10,7 @@ export interface SaleItem {
 	line_total: number;
 	unit_cost?: number;
 	note?: string;
+	lots?: { batch_number?: string | null; expiry_date?: string | null }[];
 }
 
 export interface SaleInvoice {

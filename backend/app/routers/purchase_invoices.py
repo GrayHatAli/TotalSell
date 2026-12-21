@@ -1,8 +1,11 @@
+from collections import defaultdict
+
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.models.inventory import InventoryLot
 from app.models.purchase import PurchaseInvoice, PurchaseReturn
 from app.schemas.common import ok
 from app.schemas.invoice import PurchaseItemResponse
@@ -19,10 +22,31 @@ from app.services.purchase_return import create_purchase_return
 router = APIRouter(prefix="/purchase-invoices", tags=["purchase-invoices"])
 
 
-def _to_response(invoice: PurchaseInvoice) -> dict:
+def _to_response(invoice: PurchaseInvoice, db: Session | None = None) -> dict:
     base = {c.name: getattr(invoice, c.name) for c in PurchaseInvoice.__table__.columns}
     data = PurchaseInvoiceResponse(**base).model_dump(mode="json")
-    data["items"] = [PurchaseItemResponse.model_validate(i).model_dump(mode="json") for i in invoice.items]
+    lots_by_product: dict[int, list[InventoryLot]] = defaultdict(list)
+    if db is not None:
+        # Each purchase line creates one lot in the same order, so lots are
+        # paired with lines per product in insertion order.
+        lots = (
+            db.query(InventoryLot)
+            .filter(InventoryLot.source_type == "PURCHASE_INVOICE", InventoryLot.source_id == invoice.id)
+            .order_by(InventoryLot.id)
+            .all()
+        )
+        for lot in lots:
+            lots_by_product[lot.product_id].append(lot)
+    items = []
+    for item in sorted(invoice.items, key=lambda i: i.id):
+        row = PurchaseItemResponse.model_validate(item).model_dump(mode="json")
+        queue = lots_by_product.get(item.product_id) if item.product_id else None
+        if queue:
+            lot = queue.pop(0)
+            row["batch_number"] = lot.batch_number
+            row["expiry_date"] = lot.expiry_date.isoformat() if lot.expiry_date else None
+        items.append(row)
+    data["items"] = items
     return data
 
 
@@ -76,7 +100,7 @@ def get_purchase_invoice(invoice_id: int, db: Session = Depends(get_db), _user=D
     invoice = db.get(PurchaseInvoice, invoice_id)
     if invoice is None:
         raise HTTPException(status_code=404, detail="Purchase invoice not found")
-    return ok(_to_response(invoice))
+    return ok(_to_response(invoice, db))
 
 
 @router.post("/{invoice_id}/returns")

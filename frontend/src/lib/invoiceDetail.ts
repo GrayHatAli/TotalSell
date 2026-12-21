@@ -34,6 +34,7 @@ export interface InvoiceLine {
 	discount_pct: number;
 	tax_pct: number;
 	line_total: number;
+	lots: { batch_number: string | null; expiry_date: string | null }[];
 }
 
 export interface InvoiceMovement extends InventoryMovement {
@@ -111,7 +112,12 @@ export async function loadInvoiceDetail(kind: InvoiceKind, id: number): Promise<
 			rate: Number(item.unit_price ?? item.unit_cost),
 			discount_pct: Number(item.discount_pct),
 			tax_pct: Number(item.tax_pct),
-			line_total: Number(item.line_total)
+			line_total: Number(item.line_total),
+			lots: sale
+				? (item.lots ?? [])
+				: item.batch_number || item.expiry_date
+					? [{ batch_number: item.batch_number ?? null, expiry_date: item.expiry_date ?? null }]
+					: []
 		})),
 		payments: payments.items,
 		movements: movements.items.map((movement) => ({

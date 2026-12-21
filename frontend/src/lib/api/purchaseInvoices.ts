@@ -9,6 +9,8 @@ export interface PurchaseItem {
 	tax_pct: number;
 	line_total: number;
 	note?: string;
+	batch_number?: string | null;
+	expiry_date?: string | null;
 }
 
 export interface PurchaseInvoice {

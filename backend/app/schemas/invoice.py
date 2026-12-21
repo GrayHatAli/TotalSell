@@ -22,6 +22,8 @@ class PurchaseItemResponse(LineItemBase):
     unit_cost: float
     line_total: float
     note: str | None = None
+    batch_number: str | None = None
+    expiry_date: datetime | None = None
 
     model_config = {"from_attributes": True}
 
@@ -30,11 +32,17 @@ class SaleItemCreate(LineItemBase):
     unit_price: float
 
 
+class SaleItemLot(BaseModel):
+    batch_number: str | None = None
+    expiry_date: datetime | None = None
+
+
 class SaleItemResponse(LineItemBase):
     id: int
     unit_price: float
     line_total: float
     unit_cost: float | None = None
     note: str | None = None
+    lots: list[SaleItemLot] = Field(default_factory=list)
 
     model_config = {"from_attributes": True}
