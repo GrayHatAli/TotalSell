@@ -4,6 +4,7 @@
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import { currentUser, isAuthenticated } from '$lib/stores/auth';
+	import { businessProfile, hasStoreName, loadBusinessProfile } from '$lib/stores/businessProfile';
 	import { locale, dir, setLocale, t } from '$lib/i18n';
 	import { fetchMe, logoutRequest } from '$lib/api/auth';
 	import { apiLogout, getRefreshToken } from '$lib/api/client';
@@ -13,7 +14,12 @@
 
 	let sidebarOpen = false;
 	let userMenuOpen = false;
+	let profileReady = false;
+	let profileLoadStarted = false;
+	let profileLoadFailed = false;
+	let userLoadStarted = false;
 	$: isLoginPage = $page.url.pathname === '/login';
+	$: isOnboardingPage = $page.url.pathname === '/onboarding';
 	$: activeNav = navItems.find((item) => $page.url.pathname.startsWith(item.href));
 
 	$: {
@@ -30,6 +36,7 @@
 		}
 
 		if ($isAuthenticated) {
+			userLoadStarted = true;
 			try {
 				const user = await fetchMe();
 				$currentUser = user;
@@ -44,6 +51,54 @@
 
 	$: if (browser && !$isAuthenticated && $page.url.pathname !== '/login') {
 		goto('/login');
+	}
+
+	// After login the layout stays mounted, so onMount does not run again. Load the
+	// user here too; the admin store-setup gate depends on the admin flag.
+	$: if (browser && $isAuthenticated && !$currentUser && !userLoadStarted) {
+		userLoadStarted = true;
+		fetchMe()
+			.then((user) => {
+				$currentUser = user;
+			})
+			.catch(() => {
+				$isAuthenticated = false;
+				goto('/login');
+			});
+	}
+
+	function startProfileLoad() {
+		profileLoadFailed = false;
+		// loadBusinessProfile returns null only on failure; GET always returns an object.
+		loadBusinessProfile().then((profile) => {
+			profileLoadFailed = profile === null;
+			profileReady = true;
+		});
+	}
+
+	// Load the store profile once per login so the setup gate and the sidebar can use it.
+	$: if (browser && $isAuthenticated && !profileLoadStarted) {
+		profileLoadStarted = true;
+		startProfileLoad();
+	}
+
+	// Only an admin sets the store name. A failed load must not look like an empty store name.
+	$: needsStoreSetup =
+		browser &&
+		$isAuthenticated &&
+		$currentUser?.is_admin &&
+		profileReady &&
+		!profileLoadFailed &&
+		!hasStoreName($businessProfile);
+
+	// First login without a store name: keep the user on the setup page.
+	$: if (needsStoreSetup && $page.url.pathname !== '/onboarding') {
+		goto('/onboarding');
+	}
+
+	// Setup is done: leave the setup page.
+	$: if (browser && $isAuthenticated && profileReady && hasStoreName($businessProfile) && isOnboardingPage) {
+		goto('/dashboard');
 	}
 
 	function toggleSidebar() {
@@ -62,6 +117,11 @@
 		apiLogout();
 		$currentUser = null;
 		$isAuthenticated = false;
+		businessProfile.set(null);
+		profileReady = false;
+		profileLoadStarted = false;
+		profileLoadFailed = false;
+		userLoadStarted = false;
 		userMenuOpen = false;
 		goto('/login');
 	}
@@ -90,8 +150,17 @@
 	];
 </script>
 
-{#if isLoginPage}
+{#if isLoginPage || isOnboardingPage}
 	<slot />
+{:else if browser && $isAuthenticated && profileLoadFailed}
+	<div class="grid min-h-screen place-items-center p-4">
+		<div class="card p-6 space-y-4 text-center">
+			<p class="font-medium">{t('common.loadFailed')}</p>
+			<button class="btn btn-primary" type="button" on:click={startProfileLoad}>{t('common.retry')}</button>
+		</div>
+	</div>
+{:else if browser && $isAuthenticated && (!profileReady || needsStoreSetup)}
+	<div class="grid min-h-screen place-items-center text-sm text-muted">{t('common.loading')}</div>
 {:else}
 <div class="app-shell flex h-screen overflow-hidden">
 	<!-- NOTE: no flex-row-reverse here. CSS flex `row` already starts from the
@@ -116,9 +185,11 @@
 	>
 		<div class="p-5 border-b" style="border-color: var(--app-border);">
 			<div class="flex items-center gap-3">
-				<div class="grid h-11 w-11 place-items-center rounded-xl bg-emerald-600 text-lg font-black text-white shadow-sm">T</div>
-				<div>
-					<p class="text-base font-black tracking-tight">{t('app.name')}</p>
+				<div class="grid h-11 w-11 place-items-center rounded-xl bg-emerald-600 text-lg font-black text-white shadow-sm">
+					{($businessProfile?.store_name?.trim() || 'T').charAt(0).toUpperCase()}
+				</div>
+				<div class="min-w-0">
+					<p class="truncate text-base font-black tracking-tight">{$businessProfile?.store_name?.trim() || t('app.name')}</p>
 					<p class="text-[11px] font-semibold uppercase tracking-wider text-muted">{t('app.tagline')}</p>
 				</div>
 			</div>
@@ -170,7 +241,7 @@
 				{#key $locale}
 					<div class="min-w-0">
 						<p class="truncate text-base font-bold tracking-tight">{activeNav ? t(activeNav.label) : t('app.name')}</p>
-						<p class="text-[11px] font-semibold uppercase tracking-wider text-muted">{t('app.name')}</p>
+						<p class="truncate text-[11px] font-semibold uppercase tracking-wider text-muted">{$businessProfile?.store_name?.trim() || t('app.name')}</p>
 					</div>
 				{/key}
 			</div>

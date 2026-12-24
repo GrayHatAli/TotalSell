@@ -12,7 +12,7 @@
 	let error = '';
 	let loading = false;
 
-	// If already authenticated, redirect to dashboard
+	// If already authenticated, let the layout gate pick the first page.
 	onMount(() => {
 		if ($isAuthenticated) {
 			goto('/dashboard');

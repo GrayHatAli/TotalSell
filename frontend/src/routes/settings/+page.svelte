@@ -4,6 +4,8 @@
 	import { listAuditLogs, type AuditLogRow } from '$lib/api/audit';
 	import { listFiscalYearLocks, lockFiscalYear, unlockFiscalYear, type FiscalYearLock } from '$lib/api/periods';
 	import { createAccount, listAccounts, type Account } from '$lib/api/accounts';
+	import { CURRENCY_OPTIONS, getBusinessProfile, saveBusinessProfile, type BusinessProfile } from '$lib/api/businessProfile';
+	import { businessProfile } from '$lib/stores/businessProfile';
 	import { t, locale } from '$lib/i18n';
 	import { formatDateTime } from '$lib/dates';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
@@ -30,7 +32,32 @@
 	let accountError = '';
 	let accountCreated = '';
 	let newAccount = { code: '', name: '', account_type: 'EXPENSE', parent_id: null as number | null };
+	let profile: BusinessProfile = {
+		id: 1,
+		store_name: '',
+		currency: 'IRT',
+		phone: '',
+		email: '',
+		address: '',
+		tax_id: '',
+		invoice_footer: ''
+	};
+	let profileLoaded = false;
+	let profileError = '';
+	let profileSaved = false;
+	let savingProfile = false;
 
+	// Nullable API fields are shown as empty inputs.
+	function toFormProfile(data: BusinessProfile): BusinessProfile {
+		return {
+			...data,
+			phone: data.phone ?? '',
+			email: data.email ?? '',
+			address: data.address ?? '',
+			tax_id: data.tax_id ?? '',
+			invoice_footer: data.invoice_footer ?? ''
+		};
+	}
 	$: parentOptions = accounts.filter(
 		(a) => !a.parent_id && a.account_type === newAccount.account_type
 	);
@@ -40,10 +67,46 @@
 	$: if ($currentUser && !usersLoaded) {
 		usersLoaded = true;
 		if ($currentUser.is_admin) {
+			loadProfile();
 			loadUsers();
 			loadAudit();
 			loadFiscalYears();
 			loadAccounts();
+		}
+	}
+
+	async function loadProfile() {
+		profileError = '';
+		try {
+			profile = toFormProfile(await getBusinessProfile());
+		} catch (e) {
+			profileError = e instanceof Error ? e.message : t('common.loadFailed');
+		} finally {
+			profileLoaded = true;
+		}
+	}
+
+	async function handleSaveProfile() {
+		profileError = '';
+		profileSaved = false;
+		savingProfile = true;
+		try {
+			const data = await saveBusinessProfile({
+				store_name: profile.store_name,
+				currency: profile.currency,
+				phone: profile.phone || null,
+				email: profile.email || null,
+				address: profile.address || null,
+				tax_id: profile.tax_id || null,
+				invoice_footer: profile.invoice_footer || null
+			});
+			profile = toFormProfile(data);
+			profileSaved = true;
+			businessProfile.set(data);
+		} catch (e) {
+			profileError = e instanceof Error ? e.message : t('common.saveFailed');
+		} finally {
+			savingProfile = false;
 		}
 	}
 
@@ -157,6 +220,56 @@
 
 <div class="max-w-5xl mx-auto space-y-6">
 	<h1 class="text-2xl font-bold">{t('settings.title')}</h1>
+
+	{#if $currentUser?.is_admin && profileLoaded}
+		<div class="card p-6 space-y-4">
+			<h2 class="text-xl font-semibold">{t('settings.businessInfo')}</h2>
+			<p class="text-sm text-muted">{t('settings.businessHint')}</p>
+
+			<form class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end" on:submit|preventDefault={handleSaveProfile}>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('settings.storeName')}</span>
+					<input class="input w-full" maxlength="200" bind:value={profile.store_name} required />
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('settings.currency')}</span>
+					<select class="select w-full" bind:value={profile.currency}>
+						{#each CURRENCY_OPTIONS as option (option.value)}
+							<option value={option.value}>{t(option.label)}</option>
+						{/each}
+					</select>
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('settings.phone')}</span>
+					<input class="input w-full" maxlength="50" bind:value={profile.phone} />
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('auth.email')}</span>
+					<input class="input w-full" type="email" maxlength="200" bind:value={profile.email} />
+				</label>
+				<label class="space-y-1 sm:col-span-2">
+					<span class="text-sm font-medium">{t('settings.address')}</span>
+					<textarea class="input w-full" rows="2" bind:value={profile.address}></textarea>
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('settings.taxId')}</span>
+					<input class="input w-full" maxlength="100" bind:value={profile.tax_id} />
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('settings.invoiceFooter')}</span>
+					<input class="input w-full" bind:value={profile.invoice_footer} />
+				</label>
+				<div class="sm:col-span-2 space-y-2">
+					{#if profileError}
+						<ErrorBanner message={profileError} />
+					{:else if profileSaved}
+						<p class="text-sm font-medium text-emerald-700">{t('settings.businessSaved')}</p>
+					{/if}
+					<button class="btn btn-primary" type="submit" disabled={savingProfile}>{t('common.save')}</button>
+				</div>
+			</form>
+		</div>
+	{/if}
 
 	<div class="card p-6 space-y-4">
 		<h2 class="text-xl font-semibold">{t('settings.changePassword')}</h2>
