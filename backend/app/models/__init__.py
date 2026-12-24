@@ -1,6 +1,7 @@
 from app.models.base import Base
 from app.models.account import Account
 from app.models.bank_account import BankAccount
+from app.models.business_profile import BusinessProfile
 from app.models.category import Category
 from app.models.customer import Customer
 from app.models.inventory import InventoryLot, InventoryMovement, LotAllocation
@@ -21,6 +22,7 @@ __all__ = [
     "AuditLog",
     "Base",
     "BankAccount",
+    "BusinessProfile",
     "Category",
     "Customer",
     "InventoryLot",

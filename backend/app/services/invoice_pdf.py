@@ -107,9 +107,11 @@ def render_invoice_html(
     doc_type: str,
     paid: Decimal,
     locale: str = "en",
+    store_name: str | None = None,
 ) -> str:
     labels = LABELS.get(locale, LABELS["en"])
     settings = get_settings()
+    brand = (store_name or "").strip() or settings.app_name
     total = Decimal(str(invoice.total or 0))
     # An invoice marked paid at posting carries no Payment row.
     settled = total if invoice.payment_status == "paid" and paid == 0 else paid
@@ -159,7 +161,7 @@ def render_invoice_html(
 <html lang="{escape(locale)}" dir="{'rtl' if locale == 'fa' else 'ltr'}">
 <head><meta charset="utf-8"><style>{STYLE}</style></head>
 <body>
-  <h1>{escape(settings.app_name)}</h1>
+  <h1>{escape(brand)}</h1>
   <div class="meta">{escape(title)} · {escape(labels["number"])} {escape(invoice.number)} · {escape(labels["date"])} {to_jalali(invoice.date) if locale == 'fa' else invoice.date.strftime('%Y-%m-%d')}</div>
   <div class="party"><strong>{escape(party_label)}:</strong> {escape(party_name)}{f' · {escape(phone)}' if phone else ''}</div>
   <table class="items">

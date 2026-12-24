@@ -169,6 +169,7 @@ def invoice_pdf(invoice_id: int, db: Session = Depends(get_db), _user=Depends(ex
     from weasyprint import HTML
     from app.models.customer import Customer
     from app.models.supplier import Supplier
+    from app.models.business_profile import BusinessProfile
     from app.services.invoice_pdf import render_invoice_html
     from app.services.payment import _settled_amount
 
@@ -190,7 +191,11 @@ def invoice_pdf(invoice_id: int, db: Session = Depends(get_db), _user=Depends(ex
             party = db.get(Supplier, invoice.supplier_id)
 
     paid = _settled_amount(db, "SALE" if type == "sale" else "PURCHASE", invoice.id)
-    html = render_invoice_html(invoice, party, doc_type=type, paid=paid, locale=locale)
+    profile = db.get(BusinessProfile, 1)
+    html = render_invoice_html(
+        invoice, party, doc_type=type, paid=paid, locale=locale,
+        store_name=profile.store_name if profile else None,
+    )
     pdf = HTML(string=html).write_pdf()
     filename = f"{'purchase' if type == 'purchase' else 'sale'}-invoice-{invoice.number}.pdf"
     return Response(

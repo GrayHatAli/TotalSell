@@ -1,0 +1,30 @@
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, StringConstraints
+
+Currency = Literal["IRR", "IRT", "USD", "AED"]
+
+
+class BusinessProfileBase(BaseModel):
+    store_name: str = Field(..., max_length=200)
+    currency: Currency = "IRT"
+    phone: str | None = Field(default=None, max_length=50)
+    email: str | None = Field(default=None, max_length=200)
+    address: str | None = None
+    tax_id: str | None = Field(default=None, max_length=100)
+    invoice_footer: str | None = None
+
+
+class BusinessProfileUpdate(BusinessProfileBase):
+    # The store name is required on save. The response allows an empty name
+    # so the GET endpoint can return defaults before the first save.
+    store_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class BusinessProfileResponse(BusinessProfileBase):
+    id: int
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+    model_config = {"from_attributes": True}
