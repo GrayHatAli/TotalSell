@@ -1,15 +1,9 @@
 import { expect, test } from '@playwright/test';
-
-const EMAIL = 'e2e@example.com';
-const PASSWORD = 'E2ePassword123!';
+import { login } from './auth';
 
 test('Persian layout stays RTL and fits the viewport', async ({ page }) => {
 	await page.addInitScript(() => localStorage.setItem('locale', 'fa'));
-	await page.goto('/login');
-	await page.locator('#email').fill(EMAIL);
-	await page.locator('#password').fill(PASSWORD);
-	await page.locator('button[type="submit"]').click();
-	await page.waitForURL('**/dashboard');
+	await login(page);
 
 	const width = page.viewportSize()?.width ?? 1280;
 	if (width < 1024) {

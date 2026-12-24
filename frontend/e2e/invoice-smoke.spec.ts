@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { API_BASE, EMAIL, PASSWORD, login } from './auth';
 
-const API = 'http://127.0.0.1:8000/api/v1';
-const EMAIL = 'e2e@example.com';
-const PASSWORD = 'E2ePassword123!';
+const API = API_BASE;
 
 let token = '';
 let supplierId = 0;
@@ -47,11 +46,7 @@ test.beforeAll(async () => {
 test('creates a purchase invoice through the form and opens its detail', async ({ page }) => {
 	// One long workflow: login, purchase, payment, return and reports.
 	test.setTimeout(150_000);
-	await page.goto('/login');
-	await page.locator('#email').fill(EMAIL);
-	await page.locator('#password').fill(PASSWORD);
-	await page.locator('button[type="submit"]').click();
-	await page.waitForURL('**/dashboard');
+	await login(page);
 
 	await page.goto('/purchases');
 	await page.waitForLoadState('networkidle');

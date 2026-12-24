@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { API_BASE, EMAIL, PASSWORD, login } from './auth';
 
-const API = 'http://127.0.0.1:8000/api/v1';
-const EMAIL = 'e2e@example.com';
-const PASSWORD = 'E2ePassword123!';
+const API = API_BASE;
 const COST = 75;
 
 let token = '';
@@ -43,11 +42,7 @@ test.beforeAll(async () => {
 });
 
 test('fills an invoice line from a typed code and reports an unknown code', async ({ page }) => {
-	await page.goto('/login');
-	await page.locator('#email').fill(EMAIL);
-	await page.locator('#password').fill(PASSWORD);
-	await page.locator('button[type="submit"]').click();
-	await page.waitForURL('**/dashboard');
+	await login(page);
 
 	await page.goto('/purchases');
 	await page.waitForLoadState('networkidle');
