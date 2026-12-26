@@ -42,6 +42,14 @@
 			<h2 class="text-lg font-semibold">{t('reports.stockMovements')}</h2>
 			<p class="text-sm text-gray-500 dark:text-gray-400 mt-2">{t('reports.descriptionStockMovements')}</p>
 		</a>
+		<a href="/reports/product-prices" class="card p-6 hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors">
+			<h2 class="text-lg font-semibold">{t('reports.productPriceHistory')}</h2>
+			<p class="text-sm text-gray-500 dark:text-gray-400 mt-2">{t('reports.descriptionProductPriceHistory')}</p>
+		</a>
+		<a href="/reports/product-inventory-history" class="card p-6 hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors">
+			<h2 class="text-lg font-semibold">{t('reports.productInventoryHistory')}</h2>
+			<p class="text-sm text-gray-500 dark:text-gray-400 mt-2">{t('reports.descriptionProductInventoryHistory')}</p>
+		</a>
 		<a href="/reports/expiry" class="card p-6 hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors">
 			<h2 class="text-lg font-semibold">{t('reports.expiryWarning')}</h2>
 			<p class="text-sm text-gray-500 dark:text-gray-400 mt-2">{t('reports.descriptionExpiryWarning')}</p>

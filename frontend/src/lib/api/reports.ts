@@ -160,6 +160,53 @@ export interface StockMovementsReport {
 	}[];
 }
 
+export interface PriceHistoryEvent {
+	id: number;
+	date: string | null;
+	price: number;
+	source_type: string;
+	source_id: number | null;
+}
+
+export interface ProductPriceHistoryReport {
+	from_date: string | null;
+	to_date: string | null;
+	product: {
+		id: number;
+		name: string;
+		sku: string | null;
+		unit: string | null;
+		cost_price: number;
+		sale_price: number;
+	};
+	purchase_history: PriceHistoryEvent[];
+	sale_history: PriceHistoryEvent[];
+}
+
+export interface StockHistoryPoint {
+	id: number;
+	date: string | null;
+	movement_type: string;
+	quantity_change: number;
+	quantity: number;
+	balance: number;
+	unit_cost: number;
+	reference_type: string | null;
+	reference_id: number | null;
+	note: string | null;
+}
+
+export interface ProductStockHistoryReport {
+	from_date: string | null;
+	to_date: string | null;
+	product: { id: number; name: string; sku: string | null; unit: string | null };
+	opening_quantity: number;
+	closing_quantity: number;
+	net_change: number;
+	movement_count: number;
+	points: StockHistoryPoint[];
+}
+
 export interface SalesByCategoryReport {
 	from_date: string;
 	to_date: string;
@@ -266,6 +313,35 @@ export async function getStockMovementsReport(
 	if (productId) qs += `&product_id=${productId}`;
 	const body = await apiRequest<any>(`/reports/stock-movements${withPage(qs, page)}`);
 	if (!body?.data) throw new Error('Failed to fetch stock movements');
+	return body.data;
+}
+
+function historyQuery(productId: number, fromDate?: string, toDate?: string): string {
+	const parts = [`product_id=${productId}`];
+	if (fromDate) parts.push(`from_date=${encodeURIComponent(fromDate)}`);
+	if (toDate) parts.push(`to_date=${encodeURIComponent(toDate)}`);
+	return `?${parts.join('&')}`;
+}
+
+export async function getProductPriceHistoryReport(
+	productId: number,
+	fromDate?: string,
+	toDate?: string
+): Promise<ProductPriceHistoryReport> {
+	const body = await apiRequest<any>(`/reports/product-prices${historyQuery(productId, fromDate, toDate)}`);
+	if (!body?.data) throw new Error('Failed to fetch product price history');
+	return body.data;
+}
+
+export async function getProductStockHistoryReport(
+	productId: number,
+	fromDate?: string,
+	toDate?: string
+): Promise<ProductStockHistoryReport> {
+	const body = await apiRequest<any>(
+		`/reports/product-inventory-history${historyQuery(productId, fromDate, toDate)}`
+	);
+	if (!body?.data) throw new Error('Failed to fetch product inventory history');
 	return body.data;
 }
 
