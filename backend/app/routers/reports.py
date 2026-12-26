@@ -21,8 +21,11 @@ from app.services.reports import (
     get_sales_by_category_report,
     get_sales_report,
     get_tax_summary_report,
+    get_product_price_history_report,
+    get_product_stock_history_report,
 )
 from app.models.customer import Customer
+from app.models.product import Product
 from app.models.purchase import PurchaseInvoice
 from app.models.sale import SaleInvoice
 
@@ -151,6 +154,30 @@ def tax_summary_report(db: Session = Depends(get_db), _user=Depends(get_current_
     data = get_tax_summary_report(db, f, t)
     data["accounts"], accounts_total = _slice(data["accounts"], page, page_size)
     return ok(data, meta=_report_meta(page, page_size, {"accounts": accounts_total}))
+
+
+@router.get("/product-prices")
+def product_price_history_report(db: Session = Depends(get_db), _user=Depends(get_current_user), product_id: int | None = None, from_date: str | None = None, to_date: str | None = None):
+    if product_id is None:
+        raise HTTPException(status_code=400, detail="product_id is required")
+    f = parse_date_or_400(from_date) if from_date else None
+    t = parse_date_or_400(to_date, end_of_day=True) if to_date else None
+    product = db.get(Product, product_id)
+    if product is None or product.deleted_at is not None:
+        raise HTTPException(status_code=404, detail="Product not found")
+    return ok(get_product_price_history_report(db, product, f, t))
+
+
+@router.get("/product-inventory-history")
+def product_inventory_history_report(db: Session = Depends(get_db), _user=Depends(get_current_user), product_id: int | None = None, from_date: str | None = None, to_date: str | None = None):
+    if product_id is None:
+        raise HTTPException(status_code=400, detail="product_id is required")
+    f = parse_date_or_400(from_date) if from_date else None
+    t = parse_date_or_400(to_date, end_of_day=True) if to_date else None
+    product = db.get(Product, product_id)
+    if product is None or product.deleted_at is not None:
+        raise HTTPException(status_code=404, detail="Product not found")
+    return ok(get_product_stock_history_report(db, product, f, t))
 
 
 @router.get("/stock-movements")

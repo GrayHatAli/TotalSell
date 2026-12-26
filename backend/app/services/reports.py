@@ -11,7 +11,7 @@ from app.models.customer import Customer
 from app.models.journal import JournalEntry, JournalLine
 from app.models.inventory import InventoryLot, InventoryMovement
 from app.models.payment import Payment
-from app.models.product import Product
+from app.models.product import Product, ProductPriceHistory
 from app.models.purchase import PurchaseInvoice, PurchaseReturn
 from app.models.sale import SaleInvoice, SaleItem, SaleReturn, SaleReturnItem
 from app.models.supplier import Supplier
@@ -681,4 +681,112 @@ def get_expiry_report(db: Session, days: int) -> dict:
         "expired_count": expired_count,
         "expiring_count": len(items) - expired_count,
         "items": items,
+    }
+
+
+def get_product_price_history_report(
+    db: Session,
+    product: Product,
+    from_date: datetime | None,
+    to_date: datetime | None,
+) -> dict:
+    """Purchase and sale price observations for one product."""
+    query = db.query(ProductPriceHistory).filter(ProductPriceHistory.product_id == product.id)
+    if from_date is not None:
+        query = query.filter(ProductPriceHistory.effective_at >= from_date)
+    if to_date is not None:
+        query = query.filter(ProductPriceHistory.effective_at <= to_date)
+    rows = query.order_by(ProductPriceHistory.effective_at.asc(), ProductPriceHistory.id.asc()).all()
+
+    def _row(row: ProductPriceHistory) -> dict:
+        return {
+            "id": row.id,
+            "date": row.effective_at.isoformat() if row.effective_at else None,
+            "price": float(_rounded(row.price)),
+            "source_type": row.source_type,
+            "source_id": row.source_id,
+        }
+
+    purchase_history = [_row(r) for r in rows if r.price_type == "purchase"]
+    sale_history = [_row(r) for r in rows if r.price_type == "sale"]
+    return {
+        "from_date": from_date.isoformat() if from_date else None,
+        "to_date": to_date.isoformat() if to_date else None,
+        "product": {
+            "id": product.id,
+            "name": product.name,
+            "sku": product.sku,
+            "unit": product.unit,
+            "cost_price": float(_d(product.cost_price)),
+            "sale_price": float(_d(product.sale_price)),
+        },
+        "purchase_history": purchase_history,
+        "sale_history": sale_history,
+    }
+
+
+def get_product_stock_history_report(
+    db: Session,
+    product: Product,
+    from_date: datetime | None,
+    to_date: datetime | None,
+) -> dict:
+    """Running stock balance for one product from its inventory movements.
+
+    IN adds stock; OUT and ADJ remove it (the only adjustment flow is
+    shrinkage). ``opening_quantity`` sums everything recorded before the
+    window so ``closing_quantity`` is the balance at the window end.
+    """
+    def signed(movement_type: str, qty: Decimal) -> Decimal:
+        return qty if movement_type == "IN" else -qty
+
+    opening = Decimal("0")
+    if from_date is not None:
+        prior = (
+            db.query(InventoryMovement)
+            .filter(
+                InventoryMovement.product_id == product.id,
+                InventoryMovement.created_at < from_date,
+            )
+            .all()
+        )
+        opening = sum((signed(m.movement_type, _rounded(m.quantity)) for m in prior), Decimal("0"))
+
+    query = db.query(InventoryMovement).filter(InventoryMovement.product_id == product.id)
+    if from_date is not None:
+        query = query.filter(InventoryMovement.created_at >= from_date)
+    if to_date is not None:
+        query = query.filter(InventoryMovement.created_at <= to_date)
+    rows = query.order_by(InventoryMovement.created_at.asc(), InventoryMovement.id.asc()).all()
+
+    balance = opening
+    points = []
+    for movement in rows:
+        qty = _rounded(movement.quantity)
+        change = signed(movement.movement_type, qty)
+        balance += change
+        points.append(
+            {
+                "id": movement.id,
+                "date": movement.created_at.isoformat() if movement.created_at else None,
+                "movement_type": movement.movement_type,
+                "quantity_change": float(change),
+                "quantity": float(qty),
+                "balance": float(balance),
+                "unit_cost": float(_rounded(movement.unit_cost)),
+                "reference_type": movement.reference_type,
+                "reference_id": movement.reference_id,
+                "note": movement.note,
+            }
+        )
+
+    return {
+        "from_date": from_date.isoformat() if from_date else None,
+        "to_date": to_date.isoformat() if to_date else None,
+        "product": {"id": product.id, "name": product.name, "sku": product.sku, "unit": product.unit},
+        "opening_quantity": float(opening),
+        "closing_quantity": float(balance),
+        "net_change": float(balance - opening),
+        "movement_count": len(points),
+        "points": points,
     }

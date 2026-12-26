@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, JSON, Numeric, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin
@@ -32,3 +32,20 @@ class Product(TimestampMixin, Base):
 
     category: Mapped["Category | None"] = relationship("Category")
     tags: Mapped[list["Tag"]] = relationship(secondary="product_tags", back_populates="products")
+
+
+class ProductPriceHistory(TimestampMixin, Base):
+    """One observed purchase or sale price for a product.
+
+    Written when a product price is created or edited, and for every invoice
+    line, so the price trend can be rebuilt for any date range.
+    """
+    __tablename__ = "product_price_history"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    price_type: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
+    price: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False)
+    source_type: Mapped[str] = mapped_column(String(50), nullable=False, default="MANUAL")
+    source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    effective_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)

@@ -9,7 +9,7 @@ from app.models.invoice_counter import InvoiceCounter
 from app.models.journal import JournalEntry, JournalLine
 from app.models.period import FiscalYearLock
 from app.models.payment import Payment
-from app.models.product import Product
+from app.models.product import Product, ProductPriceHistory
 from app.models.product_tag import ProductTag
 from app.models.purchase import PurchaseInvoice, PurchaseItem, PurchaseReturn, PurchaseReturnItem
 from app.models.sale import SaleInvoice, SaleItem, SaleReturn, SaleReturnItem
@@ -34,6 +34,7 @@ __all__ = [
     "LotAllocation",
     "Payment",
     "Product",
+    "ProductPriceHistory",
     "ProductTag",
     "PurchaseInvoice",
     "PurchaseItem",

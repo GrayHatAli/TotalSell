@@ -16,6 +16,7 @@ from app.models.purchase import PurchaseInvoice, PurchaseItem
 from app.models.sale import SaleInvoice, SaleItem
 from app.models.supplier import Supplier
 from app.services.periods import ensure_period_open
+from app.services.price_history import record_price_history
 from app.models.user import AuditLog
 from app.schemas.purchase import PurchaseInvoiceCreate
 from app.schemas.sale import SaleInvoiceCreate
@@ -270,6 +271,8 @@ def _sale_invoice_data(db: Session, invoice: SaleInvoice, items: list[dict], use
         subtotal += net
         tax_total += line_tax
         product = db.get(Product, item["product_id"]) if item["product_id"] else None
+        if product:
+            record_price_history(db, product.id, "sale", price, "SALE_INVOICE", invoice.id, invoice.date)
         line_cost = Decimal("0")
         if product and product.product_type == "physical":
             # FIFO: consume cost layers and persist the allocation so COGS is
@@ -372,6 +375,8 @@ def _purchase_invoice_data(db: Session, invoice: PurchaseInvoice, items: list[di
         )
 
         product = db.get(Product, item["product_id"]) if item["product_id"] else None
+        if product:
+            record_price_history(db, product.id, "purchase", cost, "PURCHASE_INVOICE", invoice.id, invoice.date)
         if product and product.product_type == "physical":
             # Create a FIFO cost layer for the received quantity.
             db.add(
