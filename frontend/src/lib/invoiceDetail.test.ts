@@ -131,7 +131,16 @@ describe('invoice detail loader', () => {
 		expect(detail.party).toBe('Ada');
 		expect(detail.invoice).toMatchObject({ number: 'S-7', shipping: 0, total: 1090 });
 		expect(detail.items).toEqual([
-			{ product_id: 11, name: 'Widget', quantity: 2, rate: 500, discount_pct: 0, tax_pct: 9, line_total: 1000 }
+			{
+				product_id: 11,
+				name: 'Widget',
+				quantity: 2,
+				rate: 500,
+				discount_pct: 0,
+				tax_pct: 9,
+				line_total: 1000,
+				lots: []
+			}
 		]);
 		expect(detail.movements[0]).toMatchObject({ product_name: 'Widget', movement_type: 'OUT' });
 		expect(detail.journal).toEqual([
