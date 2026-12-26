@@ -7,22 +7,32 @@
 		createProduct,
 		updateProduct,
 		deleteProduct,
-		type Product
+		getProductBatches,
+		type Product,
+		type ProductBatch
 	} from '$lib/api/products';
 	import { listCategories, type Category } from '$lib/api/categories';
 	import { listTags, type Tag } from '$lib/api/tags';
+	import { formatDate } from '$lib/dates';
 	import BarcodeScanner from '$lib/components/BarcodeScanner.svelte';
+	import DateInput from '$lib/components/DateInput.svelte';
+	import TagPicker from '$lib/components/TagPicker.svelte';
 	import { onlineBarcodeLookup } from '$lib/api/barcode';
 	import TableSkeleton from '$lib/components/TableSkeleton.svelte';
 	import TableEmptyRow from '$lib/components/TableEmptyRow.svelte';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 	import Modal from '$lib/components/Modal.svelte';
+	import Pagination from '$lib/components/Pagination.svelte';
+	import { sortableTable } from '$lib/actions/sortableTable';
 
 	let products: Product[] = [];
 	let categories: Category[] = [];
 	let tags: Tag[] = [];
 	let loading = false;
 	let search = '';
+	let page = 1;
+	let pageSize = 20;
+	let total = 0;
 	let showModal = false;
 	let saving = false;
 	let editingProduct: Product | null = null;
@@ -43,6 +53,7 @@
 				return '';
 		}
 	}
+	let existingBatches: ProductBatch[] = [];
 	let formData = {
 		name: '',
 		brand: '',
@@ -54,11 +65,64 @@
 		min_stock: '',
 		category_id: '',
 		selectedTagIds: [] as number[],
+		batches: [] as { batch_number: string; expiry_date: string; quantity: string; unit_cost: string }[],
 		active: true
 	};
 
 	function errMessage(e: unknown): string {
 		return e instanceof Error ? e.message : String(e);
+	}
+
+	/** Show numbers with a comma every three digits, e.g. 1,234,567.89 */
+	function formatMoneyInput(raw: string): string {
+		const cleaned = String(raw ?? '').replace(/[^\d.]/g, '');
+		const [intRaw, ...rest] = cleaned.split('.');
+		const intPart = (intRaw || '').replace(/^0+(?=\d)/, '');
+		const intFormatted = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+		if (rest.length === 0) return intFormatted;
+		const decimals = rest.join('').slice(0, 2);
+		return `${intFormatted || '0'}.${decimals}`;
+	}
+
+	function parseMoneyInput(value: string): number | undefined {
+		const n = parseFloat(String(value ?? '').replace(/,/g, ''));
+		return Number.isFinite(n) ? n : undefined;
+	}
+
+	function buildUnitOptions(_localeValue: string, current: string): string[] {
+		const keys = [
+			'products.unitPcs',
+			'products.unitKg',
+			'products.unitG',
+			'products.unitL',
+			'products.unitM',
+			'products.unitPack',
+			'products.unitBox',
+			'products.unitCarton'
+		];
+		const base = keys.map((key) => t(key));
+		return current && !base.includes(current) ? [current, ...base] : base;
+	}
+
+	$: unitOptions = buildUnitOptions($locale, formData.unit);
+
+	function addBatchRow() {
+		formData.batches = [
+			...formData.batches,
+			{ batch_number: '', expiry_date: '', quantity: '', unit_cost: '' }
+		];
+	}
+
+	function removeBatchRow(idx: number) {
+		formData.batches = formData.batches.filter((_, i) => i !== idx);
+	}
+
+	async function loadBatches(productId: number) {
+		try {
+			existingBatches = await getProductBatches(productId);
+		} catch {
+			existingBatches = [];
+		}
 	}
 
 	/**
@@ -110,11 +174,30 @@
 		}
 	}
 
-	async function loadProducts() {
+	async function loadProducts(targetPage = page, targetSize = pageSize) {
 		loading = true;
 		try {
-			const response = await listProducts({ search });
-			products = response.items;
+			if (targetSize === 0) {
+				let all: Product[] = [];
+				let p = 1;
+				let tot = 0;
+				do {
+					const res = await listProducts({ search, page: p, page_size: 100 });
+					all = all.concat(res.items);
+					tot = res.total;
+					p++;
+				} while (all.length < tot );
+				products = all;
+				total = tot;
+				page = 1;
+				pageSize = 0;
+			} else {
+				const response = await listProducts({ search, page: targetPage, page_size: targetSize });
+				products = response.items;
+				total = response.total;
+				page = targetPage;
+				pageSize = targetSize;
+			}
 		} catch (e) {
 			toast.error(errMessage(e), t('common.error'));
 		} finally {
@@ -124,12 +207,25 @@
 
 	async function loadReferenceData() {
 		try {
-			const [cats, tgs] = await Promise.all([listCategories(), listTags()]);
+			const [cats, allTags] = await Promise.all([listCategories(), loadAllTags()]);
 			categories = cats.items;
-			tags = tgs;
+			tags = allTags;
 		} catch {
 			// Non-critical: dropdowns stay empty
 		}
+	}
+
+	async function loadAllTags(): Promise<Tag[]> {
+		let all: Tag[] = [];
+		let pageNo = 1;
+		let tot = 0;
+		do {
+			const res = await listTags({ page: pageNo, page_size: 100 });
+			all = all.concat(res.items);
+			tot = res.total;
+			pageNo++;
+		} while (all.length < tot);
+		return all;
 	}
 
 	onMount(() => {
@@ -139,6 +235,7 @@
 
 	function openAddModal() {
 		editingProduct = null;
+		existingBatches = [];
 		formData = {
 			name: '',
 			brand: '',
@@ -150,6 +247,7 @@
 			min_stock: '',
 			category_id: '',
 			selectedTagIds: [],
+			batches: [],
 			active: true
 		};
 		showModal = true;
@@ -159,22 +257,25 @@
 
 	function openEditModal(product: Product) {
 		editingProduct = product;
+		existingBatches = [];
 		formData = {
 			name: product.name,
 			brand: product.brand || '',
 			sku: product.sku || '',
 			barcode: product.barcode || '',
-			sale_price: product.sale_price?.toString() || '',
-			cost_price: product.cost_price?.toString() || '',
+			sale_price: product.sale_price != null ? formatMoneyInput(String(product.sale_price)) : '',
+			cost_price: product.cost_price != null ? formatMoneyInput(String(product.cost_price)) : '',
 			unit: product.unit || '',
 			min_stock: product.min_stock?.toString() || '',
 			category_id: product.category_id?.toString() || '',
 			selectedTagIds: (product.tags || []).map((t) => t.id),
+			batches: [],
 			active: product.active
 		};
 		showModal = true;
 		scanNote = '';
 		scanNoteType = '';
+		loadBatches(product.id);
 	}
 
 	function closeModal() {
@@ -237,18 +338,32 @@
 			toast.error(t('validation.nameRequired'), t('common.error'));
 			return;
 		}
+				const batchesPayload = formData.batches
+			.filter((b) => b.batch_number.trim() || b.expiry_date || b.quantity.trim() || b.unit_cost.trim())
+			.map((b) => ({
+				batch_number: b.batch_number.trim() || undefined,
+				expiry_date: b.expiry_date || undefined,
+				quantity: parseFloat(b.quantity.replace(/,/g, '')),
+				unit_cost: parseMoneyInput(b.unit_cost) ?? 0
+			}));
+		if (batchesPayload.some((b) => !(b.quantity > 0))) {
+			toast.error(t('products.batchQtyRequired'), t('common.error'));
+			return;
+		}
 		saving = true;
 		try {
 			const data = {
 				name: formData.name.trim(),
+				brand: formData.brand.trim() || null,
 				sku: formData.sku || undefined,
 				barcode: formData.barcode || undefined,
-				sale_price: formData.sale_price ? parseFloat(formData.sale_price) : undefined,
-				cost_price: formData.cost_price ? parseFloat(formData.cost_price) : undefined,
+				sale_price: parseMoneyInput(formData.sale_price),
+				cost_price: parseMoneyInput(formData.cost_price),
 				unit: formData.unit || undefined,
 				min_stock: formData.min_stock ? parseFloat(formData.min_stock) : undefined,
 				category_id: formData.category_id ? parseInt(formData.category_id) : undefined,
 				tag_ids: formData.selectedTagIds,
+				batches: batchesPayload.length > 0 ? batchesPayload : undefined,
 				active: formData.active
 			};
 			if (editingProduct) {
@@ -286,7 +401,7 @@
 		};
 	}
 
-	const onSearch = debounce(() => loadProducts(), 300);
+	const onSearch = debounce(() => { page = 1; loadProducts(1, pageSize || 20); }, 300);
 </script>
 
 {#key $locale}
@@ -297,7 +412,14 @@
 			<p class="mt-0.5 text-sm text-muted">{t('products.subtitle')}</p>
 		</div>
 		<div class="flex items-center gap-2">
-			<input type="text" placeholder="{t('common.search')}..." class="input !w-56" bind:value={search} on:input={onSearch} />
+			<input
+				type="text"
+				placeholder={t('products.searchPlaceholder')}
+				class="input !w-72"
+				aria-label={t('products.searchPlaceholder')}
+				bind:value={search}
+				on:input={onSearch}
+			/>
 			<button class="btn btn-primary" on:click={openAddModal}>
 				<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
 				{t('common.add')}
@@ -306,12 +428,12 @@
 	</div>
 
 	<div class="card overflow-hidden">
-		<table class="table">
+		<table class="table" use:sortableTable>
 			<thead>
 				<tr>
+					<th>{t('products.sku')}</th>
 					<th>{t('products.name')}</th>
 					<th>{t('products.brand')}</th>
-					<th>{t('products.sku')}</th>
 					<th>{t('products.price')}</th>
 					<th>{t('products.cost')}</th>
 					<th>{t('products.category')}</th>
@@ -328,9 +450,9 @@
 				{:else}
 					{#each products as product}
 						<tr>
+							<td>{product.sku || '—'}</td>
 							<td class="font-semibold">{product.name}</td>
 							<td>{product.brand || '—'}</td>
-							<td>{product.sku || '—'}</td>
 							<td>{product.sale_price?.toLocaleString() ?? '—'}</td>
 							<td>{product.cost_price?.toLocaleString() ?? '—'}</td>
 							<td>{product.category_name || '—'}</td>
@@ -362,6 +484,13 @@
 			</tbody>
 		</table>
 	</div>
+	<Pagination
+		total={pageSize === 0 ? products.length : total}
+		page={page}
+		pageSize={pageSize}
+		onChange={(p) => loadProducts(p, pageSize)}
+		onPageSizeChange={(s) => loadProducts(1, s)}
+	/>
 </div>
 
 {#if showModal}
@@ -372,26 +501,34 @@
 		onConfirm={handleSubmit}
 		busy={saving}
 	>
-		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-			<div>
-				<label class="mb-1 block text-sm font-medium" for="prod-name">{t('products.name')} *</label>
-				<input id="prod-name" type="text" class="input" bind:value={formData.name} required />
-			</div>
-			<div>
-				<label class="mb-1 block text-sm font-medium" for="prod-brand">{t('products.brand')}</label>
-				<input id="prod-brand" type="text" class="input" bind:value={formData.brand} placeholder={t('products.brandPlaceholder')} />
-			</div>
+		<div>
+			<label class="mb-1 block text-sm font-medium" for="prod-name">{t('products.name')} *</label>
+			<input id="prod-name" type="text" class="input w-full" bind:value={formData.name} required />
 		</div>
 		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 			<div>
-				<label class="mb-1 block text-sm font-medium" for="prod-sku">
-					{t('products.sku')} <span class="text-xs font-normal text-surface-500">({t('products.skuHint')})</span>
-				</label>
-				<input id="prod-sku" type="text" class="input" bind:value={formData.sku} placeholder={t('products.skuPlaceholder')} />
+				<label class="mb-1 block text-sm font-medium" for="prod-brand">{t('products.brand')}</label>
+				<input id="prod-brand" type="text" class="input w-full" bind:value={formData.brand} placeholder={t('products.brandPlaceholder')} />
 			</div>
 			<div>
-				<label class="mb-1 block text-sm font-medium" for="prod-unit">{t('products.unit')}</label>
-				<input id="prod-unit" type="text" class="input" bind:value={formData.unit} />
+				<label class="mb-1 block text-sm font-medium" for="prod-sku">
+					<span class="inline-flex items-center gap-1">
+						{t('products.sku')}
+						<button type="button" class="group relative inline-flex" aria-label={t('products.skuHint')}>
+							<svg class="h-4 w-4 text-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+								<circle cx="12" cy="12" r="10" />
+								<path stroke-linecap="round" d="M12 16v-4M12 8h.01" />
+							</svg>
+							<span
+								class="pointer-events-none absolute top-full start-0 z-40 mt-1 hidden w-56 rounded-lg border p-2 text-xs font-normal shadow-lg group-hover:block group-focus:block"
+								style="border-color: var(--app-border); background: var(--app-panel);"
+							>
+								{t('products.skuHint')}
+							</span>
+						</button>
+					</span>
+				</label>
+				<input id="prod-sku" type="text" class="input w-full" bind:value={formData.sku} placeholder={t('products.skuPlaceholder')} />
 			</div>
 		</div>
 		<div>
@@ -414,11 +551,27 @@
 		<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
 			<div>
 				<label class="mb-1 block text-sm font-medium" for="prod-price">{t('products.price')}</label>
-				<input id="prod-price" type="number" class="input" bind:value={formData.sale_price} step="0.01" min="0" />
+				<input
+					id="prod-price"
+					type="text"
+					inputmode="decimal"
+					dir="ltr"
+					class="input"
+					bind:value={formData.sale_price}
+					on:input={(e) => (formData.sale_price = formatMoneyInput(e.currentTarget.value))}
+				/>
 			</div>
 			<div>
 				<label class="mb-1 block text-sm font-medium" for="prod-cost">{t('products.cost')}</label>
-				<input id="prod-cost" type="number" class="input" bind:value={formData.cost_price} step="0.01" min="0" />
+				<input
+					id="prod-cost"
+					type="text"
+					inputmode="decimal"
+					dir="ltr"
+					class="input"
+					bind:value={formData.cost_price}
+					on:input={(e) => (formData.cost_price = formatMoneyInput(e.currentTarget.value))}
+				/>
 			</div>
 			<div>
 				<label class="mb-1 block text-sm font-medium" for="prod-minstock">{t('products.minStock')}</label>
@@ -436,33 +589,114 @@
 				</select>
 			</div>
 			<div>
-				<span class="mb-1 block text-sm font-medium">{t('products.tags')}</span>
-				<div class="flex max-h-28 flex-wrap gap-2 overflow-y-auto rounded-xl border p-2" style="border-color: var(--app-border);">
-					{#each tags as tag}
-						<label class="flex items-center gap-1.5 text-xs font-medium">
-							<input type="checkbox" bind:group={formData.selectedTagIds} value={tag.id} />
-							{tag.name}
-						</label>
+				<label class="mb-1 block text-sm font-medium" for="prod-unit">{t('products.unit')}</label>
+				<select id="prod-unit" class="select" bind:value={formData.unit}>
+					<option value="">{t('products.unitPlaceholder')}</option>
+					{#each unitOptions as option}
+						<option value={option}>{option}</option>
 					{/each}
-				</div>
-				{#if suggestedTags.length > 0}
-					<div class="mt-2">
-						<span class="mb-1 block text-xs font-medium text-muted">{t('products.suggestedTags')}</span>
-						<div class="flex flex-wrap gap-2">
-							{#each suggestedTags as tag (tag.id)}
-								<button
-									type="button"
-									class="badge variant-soft-secondary cursor-pointer"
-									title={t('products.addSuggestedTag')}
-									on:click={() => addSuggestedTag(tag.id)}
-								>
-									+ {tag.name}
-								</button>
-							{/each}
-						</div>
-					</div>
-				{/if}
+				</select>
 			</div>
+		</div>
+		<div class="space-y-3 rounded-xl border p-3" style="border-color: var(--app-border);">
+			<div class="flex items-start justify-between gap-2">
+				<div>
+					<h3 class="text-sm font-semibold">{t('products.batches')}</h3>
+					<p class="mt-0.5 text-xs text-muted">{t('products.batchesHint')}</p>
+				</div>
+				<button type="button" class="btn btn-sm variant-soft shrink-0" on:click={addBatchRow}>
+					+ {t('products.addBatch')}
+				</button>
+			</div>
+			{#if editingProduct}
+				<div class="space-y-1">
+					<span class="text-xs font-medium text-muted">{t('products.existingBatches')}</span>
+					{#if existingBatches.length === 0}
+						<p class="text-xs text-muted">{t('products.noBatches')}</p>
+					{:else}
+						<ul class="space-y-1">
+							{#each existingBatches as batch (batch.id)}
+								<li
+									class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-1 text-xs"
+									style="background: var(--app-panel-muted);"
+								>
+									<span class="font-semibold">{batch.batch_number || '—'}</span>
+									<span>
+										{t('products.expiryDate')}:
+										{batch.expiry_date ? formatDate(batch.expiry_date.slice(0, 10), $locale) : '—'}
+									</span>
+									<span>{t('products.remaining')}: {Number(batch.remaining_quantity).toLocaleString()}</span>
+									<span>{Number(batch.unit_cost).toLocaleString()}</span>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				</div>
+			{/if}
+			{#each formData.batches as batch, idx}
+				<div class="grid grid-cols-1 items-end gap-2 sm:grid-cols-5">
+					<label class="space-y-1 sm:col-span-2">
+						<span class="text-xs text-muted">{t('products.batchNumber')}</span>
+						<input class="input w-full" maxlength="100" bind:value={batch.batch_number} />
+					</label>
+					<label class="space-y-1">
+						<span class="text-xs text-muted">{t('products.expiryDate')}</span>
+						<DateInput bind:value={batch.expiry_date} fullWidth />
+					</label>
+					<label class="space-y-1">
+						<span class="text-xs text-muted">{t('products.batchQty')}</span>
+						<input
+							class="input w-full"
+							type="text"
+							inputmode="decimal"
+							dir="ltr"
+							bind:value={batch.quantity}
+							on:input={(e) => (batch.quantity = e.currentTarget.value.replace(/[^\d.]/g, ''))}
+						/>
+					</label>
+					<div class="flex items-end gap-1">
+						<label class="flex-1 space-y-1">
+							<span class="text-xs text-muted">{t('products.batchCost')}</span>
+							<input
+								class="input w-full"
+								type="text"
+								inputmode="decimal"
+								dir="ltr"
+								bind:value={batch.unit_cost}
+								on:input={(e) => (batch.unit_cost = formatMoneyInput(e.currentTarget.value))}
+							/>
+						</label>
+						<button
+							type="button"
+							class="btn btn-sm variant-soft-error"
+							title={t('common.delete')}
+							aria-label={t('common.delete')}
+							on:click={() => removeBatchRow(idx)}>×</button
+						>
+					</div>
+				</div>
+			{/each}
+		</div>
+		<div>
+			<span class="mb-1 block text-sm font-medium">{t('products.tags')}</span>
+			<TagPicker {tags} bind:selectedIds={formData.selectedTagIds} placeholder={t('products.tagsSearch')} />
+			{#if suggestedTags.length > 0}
+				<div class="mt-2">
+					<span class="mb-1 block text-xs font-medium text-muted">{t('products.suggestedTags')}</span>
+					<div class="flex flex-wrap gap-2">
+						{#each suggestedTags as tag (tag.id)}
+							<button
+								type="button"
+								class="badge variant-soft-secondary cursor-pointer"
+								title={t('products.addSuggestedTag')}
+								on:click={() => addSuggestedTag(tag.id)}
+							>
+								+ {tag.name}
+							</button>
+						{/each}
+					</div>
+				</div>
+			{/if}
 		</div>
 		<label class="flex items-center gap-2 text-sm font-medium">
 			<input type="checkbox" bind:checked={formData.active} />

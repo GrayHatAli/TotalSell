@@ -25,9 +25,28 @@ export interface Product {
 	updated_at: string;
 }
 
+export interface ProductBatchPayload {
+	batch_number?: string;
+	expiry_date?: string;
+	quantity: number;
+	unit_cost: number;
+}
+
+export interface ProductBatch {
+	id: number;
+	product_id: number;
+	source_type?: string | null;
+	source_id?: number | null;
+	batch_number?: string | null;
+	expiry_date?: string | null;
+	received_quantity: number;
+	remaining_quantity: number;
+	unit_cost: number;
+}
+
 export interface ProductPayload {
 	name: string;
-	brand?: string;
+	brand?: string | null;
 	sku?: string;
 	barcode?: string;
 	category_id?: number;
@@ -38,6 +57,7 @@ export interface ProductPayload {
 	min_stock?: number;
 	active?: boolean;
 	tag_ids?: number[];
+	batches?: ProductBatchPayload[];
 }
 
 export interface ProductParams {
@@ -50,6 +70,12 @@ export async function listProducts(params: ProductParams = {}): Promise<ListResp
 	const query = new URLSearchParams();
 	Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== '') query.set(k, String(v)); });
 	return normalizeList<Product>(await apiRequest<Product[]>(`/products?${query}`));
+}
+
+export async function getProductBatches(id: number): Promise<ProductBatch[]> {
+	const body = await apiRequest<{ lots: ProductBatch[] }>(`/products/${id}/inventory`);
+	if (!body.success || !body.data) throw new Error(body.error?.message || 'Failed to load product batches');
+	return body.data.lots || [];
 }
 
 export async function createProduct(data: ProductPayload): Promise<Product> {
