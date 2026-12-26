@@ -6,10 +6,15 @@
 	import TableSkeleton from '$lib/components/TableSkeleton.svelte';
 	import TableEmptyRow from '$lib/components/TableEmptyRow.svelte';
 	import Modal from '$lib/components/Modal.svelte';
+	import Pagination from '$lib/components/Pagination.svelte';
+	import { sortableTable } from '$lib/actions/sortableTable';
 
 	let customers: Customer[] = [];
 	let loading = false;
 	let search = '';
+	let page = 1;
+	let pageSize = 20;
+	let total = 0;
 	let showModal = false;
 	let saving = false;
 	let editingCustomer: Customer | null = null;
@@ -26,11 +31,30 @@
 		return e instanceof Error ? e.message : String(e);
 	}
 
-	async function loadCustomers() {
+	async function loadCustomers(targetPage = page, targetSize = pageSize) {
 		loading = true;
 		try {
-			const response = await listCustomers({ search });
-			customers = response.items;
+			if (targetSize === 0) {
+				let all: Customer[] = [];
+				let p = 1;
+				let tot = 0;
+				do {
+					const res = await listCustomers({ search, page: p, page_size: 100 });
+					all = all.concat(res.items);
+					tot = res.total;
+					p++;
+				} while (all.length < tot );
+				customers = all;
+				total = tot;
+				page = 1;
+				pageSize = 0;
+			} else {
+				const response = await listCustomers({ search, page: targetPage, page_size: targetSize });
+				customers = response.items;
+				total = response.total;
+				page = targetPage;
+				pageSize = targetSize;
+			}
 		} catch (e) {
 			toast.error(errMessage(e), t('common.error'));
 		} finally {
@@ -113,7 +137,7 @@
 		};
 	}
 
-	const onSearch = debounce(() => loadCustomers(), 300);
+	const onSearch = debounce(() => { page = 1; loadCustomers(1, pageSize || 20); }, 300);
 </script>
 
 {#key $locale}
@@ -141,7 +165,7 @@
 	</div>
 
 	<div class="card overflow-hidden">
-		<table class="table">
+		<table class="table" use:sortableTable>
 			<thead>
 				<tr>
 					<th>{t('customers.name')}</th>
@@ -187,6 +211,7 @@
 			</tbody>
 		</table>
 	</div>
+	<Pagination total={pageSize === 0 ? customers.length : total} page={page} pageSize={pageSize} onChange={(p) => loadCustomers(p, pageSize)} onPageSizeChange={(s) => loadCustomers(1, s)} />
 </div>
 
 {#if showModal}

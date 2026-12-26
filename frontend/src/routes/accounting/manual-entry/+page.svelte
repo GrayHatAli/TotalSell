@@ -3,6 +3,7 @@
 	import { createJournalEntry } from '$lib/api/journalEntries';
 	import { listAccounts } from '$lib/api/accounts';
 	import { t, locale } from '$lib/i18n';
+	import { accountName } from '$lib/accountLabels';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 
 	let accounts: { id: number; code: string; name: string }[] = [];
@@ -23,7 +24,16 @@
 	$: balanced = lines.length > 0 && totalDebit === totalCredit;
 
 	onMount(async () => {
-		accounts = await listAccounts();
+		const _accs = await listAccounts({ page: 1, page_size: 100 });
+		let _all = _accs.items;
+		let _p = 2;
+		while (_all.length < _accs.total) {
+			const _r = await listAccounts({ page: _p, page_size: 100 });
+			_all = _all.concat(_r.items);
+			_p++;
+			if (_r.items.length === 0) break;
+		}
+		accounts = _all;
 	});
 
 	async function handleSave() {
@@ -69,7 +79,7 @@
 						<select class="select w-full" bind:value={line.account_id}>
 							<option value={0}>{t('accounting.selectAccount')}</option>
 							{#each accounts as a}
-								<option value={a.id}>{a.code} — {a.name}</option>
+								<option value={a.id}>{a.code} — {accountName(a)}</option>
 							{/each}
 						</select>
 					</label>

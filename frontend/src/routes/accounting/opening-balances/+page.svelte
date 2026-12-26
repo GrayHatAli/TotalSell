@@ -3,10 +3,13 @@
 	import { listAccounts, type Account } from '$lib/api/accounts';
 	import { createOpeningBalance } from '$lib/api/journalEntries';
 	import { t, locale } from '$lib/i18n';
+	import { accountName } from '$lib/accountLabels';
+	import { fromDisplayYear, toDisplayYear } from '$lib/dates';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
+	import { sortableTable } from '$lib/actions/sortableTable';
 
 	let accounts: Account[] = [];
-	let year = new Date().getFullYear();
+	let year = toDisplayYear(new Date().getFullYear(), $locale);
 	let values: Record<number, { debit: number; credit: number }> = {};
 	let error = '';
 	let saved = false;
@@ -16,7 +19,16 @@
 	$: balanced = totalDebit > 0 && totalDebit === totalCredit;
 
 	onMount(async () => {
-		accounts = await listAccounts();
+		const _accs = await listAccounts({ page: 1, page_size: 100 });
+		let _all = _accs.items;
+		let _p = 2;
+		while (_all.length < _accs.total) {
+			const _r = await listAccounts({ page: _p, page_size: 100 });
+			_all = _all.concat(_r.items);
+			_p++;
+			if (_r.items.length === 0) break;
+		}
+		accounts = _all;
 		values = Object.fromEntries(accounts.map((a) => [a.id, { debit: 0, credit: 0 }]));
 	});
 
@@ -31,7 +43,7 @@
 			}))
 			.filter((line) => line.debit !== 0 || line.credit !== 0);
 		try {
-			await createOpeningBalance({ year, lines });
+			await createOpeningBalance({ year: fromDisplayYear(Number(year), $locale), lines });
 			values = Object.fromEntries(accounts.map((a) => [a.id, { debit: 0, credit: 0 }]));
 			saved = true;
 		} catch (e) {
@@ -54,11 +66,17 @@
 	<div class="card p-6 space-y-4">
 		<label class="space-y-1 max-w-40">
 			<span class="text-sm font-medium">{t('openingBalances.year')}</span>
-			<input class="input w-full" type="number" min="2000" max="2100" bind:value={year} />
+			<input
+				class="input w-full"
+				type="number"
+				min={$locale === 'fa' ? 1300 : 2000}
+				max={$locale === 'fa' ? 1500 : 2100}
+				bind:value={year}
+			/>
 		</label>
 
 		<div class="overflow-x-auto">
-			<table class="table">
+			<table class="table" use:sortableTable>
 				<thead>
 					<tr>
 						<th>{t('accounting.account')}</th>
@@ -69,7 +87,7 @@
 				<tbody>
 					{#each accounts as account (account.id)}
 						<tr>
-							<td>{account.code} — {account.name}</td>
+							<td>{account.code} — {accountName(account)}</td>
 							<td>
 								<input
 									class="input w-32"

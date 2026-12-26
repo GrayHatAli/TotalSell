@@ -7,10 +7,15 @@
 	import TableEmptyRow from '$lib/components/TableEmptyRow.svelte';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 	import Modal from '$lib/components/Modal.svelte';
+	import Pagination from '$lib/components/Pagination.svelte';
+	import { sortableTable } from '$lib/actions/sortableTable';
 
 	let tags: Tag[] = [];
 	let loading = false;
 	let search = '';
+	let page = 1;
+	let pageSize = 20;
+	let total = 0;
 	let showModal = false;
 	let saving = false;
 	let editingTag: Tag | null = null;
@@ -57,10 +62,30 @@
 		return e instanceof Error ? e.message : String(e);
 	}
 
-	async function loadTags() {
+	async function loadTags(targetPage = page, targetSize = pageSize) {
 		loading = true;
 		try {
-			tags = await listTags();
+			if (targetSize === 0) {
+				let all: Tag[] = [];
+				let p = 1;
+				let tot = 0;
+				do {
+					const res = await listTags({ search, page: p, page_size: 100 });
+					all = all.concat(res.items);
+					tot = res.total;
+					p++;
+				} while (all.length < tot );
+				tags = all;
+				total = tot;
+				page = 1;
+				pageSize = 0;
+			} else {
+				const response = await listTags({ search, page: targetPage, page_size: targetSize });
+				tags = response.items;
+				total = response.total;
+				page = targetPage;
+				pageSize = targetSize;
+			}
 			selected = [];
 		} catch (e) {
 			toast.error(errMessage(e), t('common.error'));
@@ -156,9 +181,7 @@
 		}
 	}
 
-	$: filteredTags = tags.filter(
-		(tag) => !search || tag.name.toLowerCase().includes(search.toLowerCase())
-	);
+	$: filteredTags = tags;
 </script>
 
 {#key $locale}
@@ -169,7 +192,7 @@
 			<p class="mt-0.5 text-sm text-muted">{t('tags.subtitle')}</p>
 		</div>
 		<div class="flex items-center gap-2">
-			<input type="text" placeholder="{t('common.search')}..." class="input !w-56" bind:value={search} />
+			<input type="text" placeholder="{t('common.search')}..." class="input !w-56" bind:value={search} on:input={() => { page = 1; loadTags(1, pageSize || 20); }} />
 			{#if selected.length > 0}
 				<button class="btn btn-danger" on:click={deleteSelected}>
 					{t('common.deleteSelected')} ({selected.length})
@@ -187,7 +210,7 @@
 	</div>
 
 	<div class="card overflow-hidden">
-		<table class="table">
+		<table class="table" use:sortableTable>
 			<thead>
 				<tr>
 					<th class="w-10">
@@ -237,6 +260,7 @@
 			</tbody>
 		</table>
 	</div>
+	<Pagination total={pageSize === 0 ? tags.length : total} page={page} pageSize={pageSize} onChange={(p) => loadTags(p, pageSize)} onPageSizeChange={(s) => loadTags(1, s)} />
 </div>
 
 {#if showModal}

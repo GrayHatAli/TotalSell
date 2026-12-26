@@ -11,8 +11,10 @@
 	import { invoiceTotals } from '$lib/money';
 	import BarcodeScanner from '$lib/components/BarcodeScanner.svelte';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
+	import Pagination from '$lib/components/Pagination.svelte';
 	import SearchSelect from '$lib/components/SearchSelect.svelte';
 	import DateInput from '$lib/components/DateInput.svelte';
+	import { sortableTable } from '$lib/actions/sortableTable';
 	import { getInventoryReport } from '$lib/api/reports';
 	import {
 		createSubmitLock,
@@ -27,6 +29,30 @@
 	let customers: { items: any[]; total: number; page: number; page_size: number } = { items: [], total: 0, page: 1, page_size: 50 };
 	let customersList: any[] = [];
 	let loading = true;
+
+	async function loadSaleInvoices(targetPage = invoices.page, targetSize = invoices.page_size || 50) {
+		loading = true;
+		try {
+			if (targetSize === 0) {
+				let all: any[] = [];
+				let p = 1;
+				let tot = 0;
+				do {
+					const res = await listSaleInvoices({ page: p, page_size: 100 });
+					all = all.concat(res.items);
+					tot = res.total;
+					p++;
+				} while (all.length < tot );
+				invoices = { items: all, total: tot, page: 1, page_size: 0 };
+			} else {
+				invoices = await listSaleInvoices({ page: targetPage, page_size: targetSize });
+			}
+		} catch (e) {
+			error = e instanceof Error ? e.message : t('common.loadFailed');
+		} finally {
+			loading = false;
+		}
+	}
 	let error = '';
 	let saving = false;
 	let stock: Record<number, number> = {};
@@ -111,7 +137,7 @@
 			try {
 				await createSaleInvoice(saleInvoicePayload(form));
 				showModal = false;
-				invoices = await listSaleInvoices({ page: 1, page_size: 50 });
+				await loadSaleInvoices(1, invoices.page_size || 50);
 			} catch (e) {
 				error = e instanceof Error ? e.message : t('invoice.createFailed');
 			} finally {
@@ -156,7 +182,7 @@
 		<p>{t('common.loading')}</p>
 	{:else}
 		<div class="card overflow-x-auto">
-			<table class="table">
+			<table class="table" use:sortableTable>
 				<thead>
 					<tr>
 						<th>{t('invoice.number')}</th>
@@ -189,6 +215,7 @@
 				</tbody>
 			</table>
 		</div>
+		<Pagination total={invoices.total} page={invoices.page} pageSize={invoices.page_size} onChange={(p) => loadSaleInvoices(p, invoices.page_size || 50)} onPageSizeChange={(s) => loadSaleInvoices(1, s)} />
 	{/if}
 </div>
 

@@ -3,8 +3,10 @@
 	import { localDay } from '$lib/dates';
 	import { getTaxSummaryReport, type TaxSummaryReport } from '$lib/api/reports';
 	import { t, locale } from '$lib/i18n';
+	import { accountName } from '$lib/accountLabels';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 	import DateInput from '$lib/components/DateInput.svelte';
+	import { sortableTable } from '$lib/actions/sortableTable';
 
 	let fromDate = '';
 	let toDate = '';
@@ -75,7 +77,7 @@
 		{:else}
 			<div class="card overflow-x-auto">
 				<h2 class="px-4 pt-4 text-lg font-semibold">{t('reports.account')}</h2>
-				<table class="table">
+				<table class="table" use:sortableTable>
 					<thead>
 						<tr>
 							<th>{t('reports.account')}</th>
@@ -86,7 +88,7 @@
 					<tbody>
 						{#each data.accounts as account (account.code)}
 							<tr>
-								<td>{account.code} — {account.name}</td>
+								<td>{account.code} — {accountName(account)}</td>
 								<td>{account.debit.toLocaleString()}</td>
 								<td>{account.credit.toLocaleString()}</td>
 							</tr>

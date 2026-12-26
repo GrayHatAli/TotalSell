@@ -1,4 +1,4 @@
-import { apiRequest } from '$lib/api/client';
+import { apiRequest, normalizeList, type ListResponse } from '$lib/api/client';
 
 export interface Account {
 	id: number;
@@ -9,9 +9,16 @@ export interface Account {
 	is_active: boolean;
 }
 
-export async function listAccounts(): Promise<Account[]> {
-	const body = await apiRequest<any>('/accounts');
-	return (body?.data || []) as Account[];
+export interface AccountParams {
+	page?: number;
+	page_size?: number;
+}
+
+export async function listAccounts(params: AccountParams = {}): Promise<ListResponse<Account>> {
+	const query = new URLSearchParams();
+	Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== '') query.set(k, String(v)); });
+	const qs = query.toString();
+	return normalizeList<Account>(await apiRequest<Account[]>(`/accounts${qs ? `?${qs}` : ''}`));
 }
 
 export async function createAccount(payload: {

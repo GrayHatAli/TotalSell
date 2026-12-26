@@ -4,9 +4,14 @@
 	import { t, locale } from '$lib/i18n';
 	import { goto } from '$app/navigation';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
+	import Pagination from '$lib/components/Pagination.svelte';
+	import { sortableTable } from '$lib/actions/sortableTable';
 
 	let accounts: { id: number; name: string; account_type: string; bank_name?: string; current_balance: number; active: boolean }[] = [];
 	let loading = true;
+	let page = 1;
+	let pageSize = 20;
+	let total = 0;
 	let error = '';
 	let showModal = false;
 	let editingId: number | null = null;
@@ -16,11 +21,31 @@
 		await load();
 	});
 
-	async function load() {
+	async function load(targetPage = page, targetSize = pageSize) {
 		loading = true;
 		error = '';
 		try {
-			accounts = await listBankAccounts();
+			if (targetSize === 0) {
+				let all: any[] = [];
+				let p = 1;
+				let tot = 0;
+				do {
+					const res = await listBankAccounts({ page: p, page_size: 100 });
+					all = all.concat(res.items);
+					tot = res.total;
+					p++;
+				} while (all.length < tot );
+				accounts = all;
+				total = tot;
+				page = 1;
+				pageSize = 0;
+			} else {
+				const res = await listBankAccounts({ page: targetPage, page_size: targetSize });
+				accounts = res.items;
+				total = res.total;
+				page = targetPage;
+				pageSize = targetSize;
+			}
 		} catch (e) {
 			error = e instanceof Error ? e.message : t('common.loadFailed');
 		} finally {
@@ -83,7 +108,7 @@
 		<p>{t('common.noResults')}</p>
 	{:else}
 		<div class="card overflow-x-auto">
-			<table class="table">
+			<table class="table" use:sortableTable>
 				<thead>
 					<tr>
 						<th>{t('bankAccounts.name')}</th>
@@ -113,6 +138,7 @@
 				</tbody>
 			</table>
 		</div>
+		<Pagination total={pageSize === 0 ? accounts.length : total} page={page} pageSize={pageSize} onChange={(p) => load(p, pageSize)} onPageSizeChange={(s) => load(1, s)} />
 	{/if}
 </div>
 

@@ -7,10 +7,15 @@
 	import TableEmptyRow from '$lib/components/TableEmptyRow.svelte';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 	import Modal from '$lib/components/Modal.svelte';
+	import Pagination from '$lib/components/Pagination.svelte';
+	import { sortableTable } from '$lib/actions/sortableTable';
 
 	let categories: Category[] = [];
 	let loading = false;
 	let search = '';
+	let page = 1;
+	let pageSize = 20;
+	let total = 0;
 	let showModal = false;
 	let saving = false;
 	let editingCategory: Category | null = null;
@@ -63,11 +68,30 @@
 		return e instanceof Error ? e.message : String(e);
 	}
 
-	async function loadCategories() {
+	async function loadCategories(targetPage = page, targetSize = pageSize) {
 		loading = true;
 		try {
-			const response = await listCategories({ search });
-			categories = response.items;
+			if (targetSize === 0) {
+				let all: Category[] = [];
+				let p = 1;
+				let tot = 0;
+				do {
+					const res = await listCategories({ search, page: p, page_size: 100 });
+					all = all.concat(res.items);
+					tot = res.total;
+					p++;
+				} while (all.length < tot );
+				categories = all;
+				total = tot;
+				page = 1;
+				pageSize = 0;
+			} else {
+				const response = await listCategories({ search, page: targetPage, page_size: targetSize });
+				categories = response.items;
+				total = response.total;
+				page = targetPage;
+				pageSize = targetSize;
+			}
 			selected = [];
 		} catch (e) {
 			toast.error(errMessage(e), t('common.error'));
@@ -183,7 +207,7 @@
 		};
 	}
 
-	const onSearch = debounce(() => loadCategories(), 300);
+	const onSearch = debounce(() => { page = 1; loadCategories(1, pageSize || 20); }, 300);
 </script>
 
 {#key $locale}
@@ -212,7 +236,7 @@
 	</div>
 
 	<div class="card overflow-hidden">
-		<table class="table">
+		<table class="table" use:sortableTable>
 			<thead>
 				<tr>
 					<th class="w-10">
@@ -263,6 +287,7 @@
 			</tbody>
 		</table>
 	</div>
+	<Pagination total={pageSize === 0 ? categories.length : total} page={page} pageSize={pageSize} onChange={(p) => loadCategories(p, pageSize)} onPageSizeChange={(s) => loadCategories(1, s)} />
 </div>
 
 {#if showModal}

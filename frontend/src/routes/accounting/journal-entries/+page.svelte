@@ -4,20 +4,42 @@
 	import { t, locale } from '$lib/i18n';
 	import { formatDate } from '$lib/dates';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
+	import Pagination from '$lib/components/Pagination.svelte';
+	import { sortableTable } from '$lib/actions/sortableTable';
 
-	let entries: any[] = [];
+	let entries: { items: any[]; total: number; page: number; page_size: number } = { items: [], total: 0, page: 1, page_size: 20 };
+	let pageSize = 20;
 	let loading = true;
 	let error = '';
 
-	onMount(async () => {
+	async function loadEntries(targetPage = entries.page, targetSize = pageSize) {
+		loading = true;
 		try {
-			const resp = await listJournalEntries({ page: 1, page_size: 200 });
-			entries = resp.items;
+			if (targetSize === 0) {
+				let all: any[] = [];
+				let p = 1;
+				let tot = 0;
+				do {
+					const res = await listJournalEntries({ page: p, page_size: 200 });
+					all = all.concat(res.items);
+					tot = res.total;
+					p++;
+				} while (all.length < tot );
+				entries = { items: all, total: tot, page: 1, page_size: 0 };
+				pageSize = 0;
+			} else {
+				entries = await listJournalEntries({ page: targetPage, page_size: targetSize });
+				pageSize = targetSize;
+			}
 		} catch (e) {
 			error = e instanceof Error ? e.message : t('common.loadFailed');
 		} finally {
 			loading = false;
 		}
+	}
+
+	onMount(async () => {
+		await loadEntries(1, pageSize);
 	});
 </script>
 
@@ -34,11 +56,11 @@
 
 	{#if loading}
 		<p>{t('common.loading')}</p>
-	{:else if !entries || entries.length === 0}
+	{:else if !entries.items || entries.items.length === 0}
 		<p>{t('common.noResults')}</p>
 	{:else}
 		<div class="card overflow-x-auto">
-			<table class="table">
+			<table class="table" use:sortableTable>
 				<thead>
 					<tr>
 						<th>#</th>
@@ -49,7 +71,7 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each entries as e}
+					{#each entries.items as e}
 						<tr>
 							<td>{e.entry_id || e.id}</td>
 							<td>{formatDate(e.date, $locale)}</td>
@@ -61,6 +83,7 @@
 				</tbody>
 			</table>
 		</div>
+		<Pagination total={entries.total} page={entries.page} pageSize={pageSize} onChange={(p) => loadEntries(p, pageSize)} onPageSizeChange={(s) => loadEntries(1, s)} />
 	{/if}
 </div>
 {/key}

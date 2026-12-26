@@ -302,11 +302,23 @@
 	}
 
 	/* ---------- Surfaces ---------- */
-	.card {
+	/* Higher specificity than Skeleton's .card / .dark .card, whose undefined
+	   --color-surface-* variable made cards transparent in dark mode. */
+	:root .card,
+	:root.dark .card {
 		background: var(--app-panel);
 		border: 1px solid var(--app-border);
 		border-radius: var(--app-radius);
 		box-shadow: var(--app-shadow);
+	}
+
+	/* User menu in the top bar: always an opaque surface over page content. */
+	.user-menu {
+		background: var(--app-panel);
+		border: 1px solid var(--app-border);
+		border-radius: var(--app-radius);
+		box-shadow: var(--app-shadow-lg);
+		overflow: hidden;
 	}
 }
 
@@ -320,6 +332,7 @@
 	}
 
 	.table th {
+		position: relative;
 		padding: 0.7rem 1rem;
 		text-align: start;
 		font-size: 0.72rem;
@@ -350,6 +363,58 @@
 
 	.table tbody tr:hover {
 		background: color-mix(in srgb, var(--app-primary-soft) 55%, var(--app-panel));
+	}
+
+	/* Sortable column headers (see $lib/actions/sortableTable) */
+	.table th[data-sortable] {
+		cursor: pointer;
+		user-select: none;
+	}
+
+	.table th[data-sortable]:hover {
+		color: var(--app-ink);
+	}
+
+	.table th[data-sortable]::after {
+		content: ' ⇅';
+		font-size: 0.8em;
+		opacity: 0.45;
+	}
+
+	.table th[data-sortable][aria-sort='ascending']::after {
+		content: ' ▲';
+		opacity: 1;
+	}
+
+	.table th[data-sortable][aria-sort='descending']::after {
+		content: ' ▼';
+		opacity: 1;
+	}
+
+	/* Manual column resize handle (see $lib/actions/sortableTable) */
+	.col-resize-handle {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		inset-inline-end: -4px;
+		z-index: 2;
+		width: 9px;
+		cursor: col-resize;
+		touch-action: none;
+	}
+
+	.col-resize-handle:hover,
+	.col-resize-handle.dragging {
+		background: color-mix(in srgb, var(--app-primary) 45%, transparent);
+	}
+
+	.table[data-fixed-layout] th {
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	.table[data-fixed-layout] td {
+		overflow-wrap: anywhere;
 	}
 
 	/* ---------- Badges ---------- */

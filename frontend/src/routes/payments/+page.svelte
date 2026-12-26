@@ -5,10 +5,40 @@
 	import { t, locale } from '$lib/i18n';
 	import { formatDate } from '$lib/dates';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
+	import Pagination from '$lib/components/Pagination.svelte';
 	import DateInput from '$lib/components/DateInput.svelte';
+	import { sortableTable } from '$lib/actions/sortableTable';
 
 	let payments: { items: any[]; total: number; page: number; page_size: number } = { items: [], total: 0, page: 1, page_size: 20 };
+	let pageSize = 20;
 	let accounts: any[] = [];
+
+	async function loadPayments(targetPage = payments.page, targetSize = pageSize) {
+		loading = true;
+		try {
+			if (targetSize === 0) {
+				let all: any[] = [];
+				let p = 1;
+				let tot = 0;
+				do {
+					const res = await listPayments({ page: p, page_size: 100 });
+					all = all.concat(res.items);
+					tot = res.total;
+					p++;
+				} while (all.length < tot );
+				payments = { items: all, total: tot, page: 1, page_size: 0 };
+				pageSize = 0;
+			} else {
+				const res = await listPayments({ page: targetPage, page_size: targetSize });
+				payments = res;
+				pageSize = targetSize;
+			}
+		} catch (e) {
+			error = e instanceof Error ? e.message : t('common.loadFailed');
+		} finally {
+			loading = false;
+		}
+	}
 	let loading = true;
 	let error = '';
 	let page = 1;
@@ -25,8 +55,8 @@
 	};
 
 	onMount(async () => {
-		payments = await listPayments({ page: 1, page_size: 50 });
-		accounts = await listBankAccounts();
+		await loadPayments(1, pageSize);
+		accounts = (await listBankAccounts()).items;
 		loading = false;
 	});
 
@@ -42,7 +72,7 @@
 				note: form.note || undefined,
 			});
 			showModal = false;
-			payments = await listPayments({ page: 1, page_size: 50 });
+			await loadPayments(payments.page, pageSize);
 		} catch (e) {
 			error = e instanceof Error ? e.message : t('payments.createFailed');
 		}
@@ -64,7 +94,7 @@
 		<p>{t('common.loading')}</p>
 	{:else}
 		<div class="card overflow-x-auto">
-			<table class="table">
+			<table class="table" use:sortableTable>
 				<thead>
 					<tr>
 						<th>#</th>
@@ -91,6 +121,7 @@
 				</tbody>
 			</table>
 		</div>
+		<Pagination total={payments.total} page={payments.page} pageSize={pageSize} onChange={(p) => loadPayments(p, pageSize)} onPageSizeChange={(s) => loadPayments(1, s)} />
 	{/if}
 </div>
 

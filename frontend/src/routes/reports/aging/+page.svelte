@@ -5,6 +5,7 @@
 	import { t, locale } from '$lib/i18n';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 	import DateInput from '$lib/components/DateInput.svelte';
+	import { sortableTable } from '$lib/actions/sortableTable';
 
 	let asOf = localDay();
 	let data: AgingReport | null = null;
@@ -61,7 +62,7 @@
 		{#each sides as item (item.key)}
 			<div class="card overflow-x-auto">
 				<h2 class="px-4 pt-4 text-lg font-semibold">{item.title}</h2>
-				<table class="table">
+				<table class="table" use:sortableTable>
 					<thead>
 						<tr>
 							<th>{t('reports.party')}</th>

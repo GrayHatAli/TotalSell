@@ -3,6 +3,7 @@
 	import { getInventoryReport, downloadExcel, downloadCsv } from '$lib/api/reports';
 	import { t, locale } from '$lib/i18n';
 	import { formatDate } from '$lib/dates';
+	import { sortableTable } from '$lib/actions/sortableTable';
 
 	let data: any = null;
 	let loading = true;
@@ -50,7 +51,7 @@
 		</div>
 
 		<div class="card overflow-x-auto">
-			<table class="table">
+			<table class="table" use:sortableTable>
 				<thead>
 					<tr>
 						<th>{t('reports.product')}</th>

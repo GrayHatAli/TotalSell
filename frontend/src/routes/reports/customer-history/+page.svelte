@@ -7,6 +7,7 @@
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 	import DateInput from '$lib/components/DateInput.svelte';
 	import SearchSelect from '$lib/components/SearchSelect.svelte';
+	import { sortableTable } from '$lib/actions/sortableTable';
 
 	let customerId: number | null = null;
 	let options: { id: number; label: string }[] = [];
@@ -90,7 +91,7 @@
 			<p>{t('common.noResults')}</p>
 		{:else}
 			<div class="card overflow-x-auto">
-				<table class="table">
+				<table class="table" use:sortableTable>
 					<thead>
 						<tr>
 							<th>{t('invoice.number')}</th>

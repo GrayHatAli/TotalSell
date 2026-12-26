@@ -2,9 +2,14 @@
 	import { onMount } from 'svelte';
 	import { getTrialBalance } from '$lib/api/reports';
 	import { t, locale } from '$lib/i18n';
+	import { accountName } from '$lib/accountLabels';
 	import DateInput from '$lib/components/DateInput.svelte';
+	import Pagination from '$lib/components/Pagination.svelte';
+	import { sortableTable } from '$lib/actions/sortableTable';
 
 	let rows: any[] = [];
+	let page = 1;
+	let pageSize = 20;
 	let loading = true;
 	let date = '';
 
@@ -13,6 +18,7 @@
 	async function load() {
 		loading = true;
 		rows = await getTrialBalance(date || undefined);
+		page = 1;
 		loading = false;
 	}
 </script>
@@ -29,7 +35,7 @@
 		<p>{t('common.loading')}</p>
 	{:else}
 		<div class="card overflow-x-auto">
-			<table class="table">
+			<table class="table" use:sortableTable>
 				<thead>
 					<tr>
 						<th>{t('reports.code')}</th>
@@ -40,10 +46,10 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each rows as r}
+					{#each (pageSize === 0 ? rows : rows.slice((page-1)*pageSize, page*pageSize)) as r}
 						<tr>
 							<td>{r.code}</td>
-							<td>{r.name}</td>
+							<td>{accountName(r)}</td>
 							<td>{Number(r.debit).toLocaleString()}</td>
 							<td>{Number(r.credit).toLocaleString()}</td>
 							<td>{Number(r.balance).toLocaleString()}</td>
@@ -52,6 +58,7 @@
 				</tbody>
 			</table>
 		</div>
+		<Pagination total={rows.length} page={page} pageSize={pageSize} onChange={(p) => (page = p)} onPageSizeChange={(s) => { page = 1; pageSize = s; }} />
 	{/if}
 </div>
 {/key}

@@ -1,4 +1,4 @@
-import { apiRequest, normalizeList } from './client';
+import { apiRequest, normalizeList, type ListResponse } from './client';
 
 export interface Tag {
 	id: number;
@@ -8,9 +8,17 @@ export interface Tag {
 
 export type TagPayload = Omit<Tag, 'id'>;
 
-export async function listTags(): Promise<Tag[]> {
-	const { items } = normalizeList<Tag>(await apiRequest<Tag[]>('/tags'));
-	return items;
+export interface TagParams {
+	search?: string;
+	page?: number;
+	page_size?: number;
+}
+
+export async function listTags(params: TagParams = {}): Promise<ListResponse<Tag>> {
+	const query = new URLSearchParams();
+	Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== '') query.set(k, String(v)); });
+	const qs = query.toString();
+	return normalizeList<Tag>(await apiRequest<Tag[]>(`/tags${qs ? `?${qs}` : ''}`));
 }
 
 export async function createTag(data: Partial<TagPayload>): Promise<Tag> {

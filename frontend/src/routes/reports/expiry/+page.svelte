@@ -4,6 +4,7 @@
 	import { t, locale } from '$lib/i18n';
 	import { formatDate } from '$lib/dates';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
+	import { sortableTable } from '$lib/actions/sortableTable';
 
 	let days = 30;
 	let data: ExpiryReport | null = null;
@@ -48,7 +49,7 @@
 		</div>
 
 		<div class="card overflow-x-auto">
-			<table class="table">
+			<table class="table" use:sortableTable>
 				<thead>
 					<tr>
 						<th>{t('reports.product')}</th>

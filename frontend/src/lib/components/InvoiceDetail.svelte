@@ -8,6 +8,7 @@
 	import Modal from '$lib/components/Modal.svelte';
 	import TableEmptyRow from '$lib/components/TableEmptyRow.svelte';
 	import { createInvoiceReturn, listInvoiceReturns, type InvoiceReturn } from '$lib/api/returns';
+	import { sortableTable } from '$lib/actions/sortableTable';
 
 	export let kind: InvoiceKind;
 	export let id: number;
@@ -160,7 +161,7 @@
 			</div>
 
 			<div class="card overflow-x-auto">
-				<table class="table">
+				<table class="table" use:sortableTable>
 					<thead>
 						<tr>
 							<th>{t('inventory.product')}</th>
@@ -227,7 +228,7 @@
 			<div class="space-y-2">
 				<h2 class="text-lg font-semibold">{t('payments.title')}</h2>
 				<div class="card overflow-x-auto">
-					<table class="table">
+					<table class="table" use:sortableTable>
 						<thead>
 							<tr>
 								<th>{t('payments.date')}</th>
@@ -258,7 +259,7 @@
 					<button class="btn" on:click={openReturn}>{t('invoice.newReturn')}</button>
 				</div>
 				<div class="card overflow-x-auto">
-					<table class="table">
+					<table class="table" use:sortableTable>
 						<thead>
 							<tr>
 								<th>{t('invoice.number')}</th>
@@ -318,7 +319,7 @@
 			<div class="space-y-2">
 				<h2 class="text-lg font-semibold">{t('invoice.stockEffects')}</h2>
 				<div class="card overflow-x-auto">
-					<table class="table">
+					<table class="table" use:sortableTable>
 						<thead>
 							<tr>
 								<th>{t('inventory.product')}</th>
@@ -348,7 +349,7 @@
 			<div class="space-y-2">
 				<h2 class="text-lg font-semibold">{t('accounting.journalEntries')}</h2>
 				<div class="card overflow-x-auto">
-					<table class="table">
+					<table class="table" use:sortableTable>
 						<thead>
 							<tr>
 								<th>{t('accounting.account')}</th>

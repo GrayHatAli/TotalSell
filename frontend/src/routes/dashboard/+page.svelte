@@ -90,7 +90,7 @@
 			<div class="mt-8 grid gap-3 sm:grid-cols-4">
 				<a class="btn btn-primary justify-start" href="/sales">{t('sales.add')}</a>
 				<a class="btn justify-start" href="/purchases">{t('purchases.add')}</a>
-				<a class="btn justify-start" href="/reports">{t('reports.title')}</a>
+				<a class="btn" href="/reports">{t('reports.title')}</a>
 				<button class="btn" on:click={loadDashboard} disabled={loading}>{t('dashboard.refresh')}</button>
 			</div>
 		</section>

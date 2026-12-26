@@ -6,10 +6,15 @@
 	import TableSkeleton from '$lib/components/TableSkeleton.svelte';
 	import TableEmptyRow from '$lib/components/TableEmptyRow.svelte';
 	import Modal from '$lib/components/Modal.svelte';
+	import Pagination from '$lib/components/Pagination.svelte';
+	import { sortableTable } from '$lib/actions/sortableTable';
 
 	let suppliers: Supplier[] = [];
 	let loading = false;
 	let search = '';
+	let page = 1;
+	let pageSize = 20;
+	let total = 0;
 	let showModal = false;
 	let saving = false;
 	let editingSupplier: Supplier | null = null;
@@ -28,11 +33,30 @@
 		return e instanceof Error ? e.message : String(e);
 	}
 
-	async function loadSuppliers() {
+	async function loadSuppliers(targetPage = page, targetSize = pageSize) {
 		loading = true;
 		try {
-			const response = await listSuppliers({ search });
-			suppliers = response.items;
+			if (targetSize === 0) {
+				let all: Supplier[] = [];
+				let p = 1;
+				let tot = 0;
+				do {
+					const res = await listSuppliers({ search, page: p, page_size: 100 });
+					all = all.concat(res.items);
+					tot = res.total;
+					p++;
+				} while (all.length < tot );
+				suppliers = all;
+				total = tot;
+				page = 1;
+				pageSize = 0;
+			} else {
+				const response = await listSuppliers({ search, page: targetPage, page_size: targetSize });
+				suppliers = response.items;
+				total = response.total;
+				page = targetPage;
+				pageSize = targetSize;
+			}
 		} catch (e) {
 			toast.error(errMessage(e), t('common.error'));
 		} finally {
@@ -119,7 +143,7 @@
 		};
 	}
 
-	const onSearch = debounce(() => loadSuppliers(), 300);
+	const onSearch = debounce(() => { page = 1; loadSuppliers(1, pageSize || 20); }, 300);
 </script>
 
 {#key $locale}
@@ -139,7 +163,7 @@
 	</div>
 
 	<div class="card overflow-hidden">
-		<table class="table">
+		<table class="table" use:sortableTable>
 			<thead>
 				<tr>
 					<th>{t('suppliers.name')}</th>
@@ -179,6 +203,7 @@
 			</tbody>
 		</table>
 	</div>
+	<Pagination total={pageSize === 0 ? suppliers.length : total} page={page} pageSize={pageSize} onChange={(p) => loadSuppliers(p, pageSize)} onPageSizeChange={(s) => loadSuppliers(1, s)} />
 </div>
 
 {#if showModal}

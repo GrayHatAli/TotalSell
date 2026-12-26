@@ -4,6 +4,7 @@
 	import { getPurchaseReport, downloadExcel, downloadCsv } from '$lib/api/reports';
 	import { t, locale } from '$lib/i18n';
 	import DateInput from '$lib/components/DateInput.svelte';
+	import { sortableTable } from '$lib/actions/sortableTable';
 
 	let fromDate = '';
 	let toDate = '';
@@ -87,7 +88,7 @@
 
 		<div class="card overflow-x-auto mt-6">
 			<h3 class="font-semibold mb-4">{t('reports.bySupplier')}</h3>
-			<table class="table">
+			<table class="table" use:sortableTable>
 				<thead><tr><th>{t('purchases.supplier')}</th><th>{t('reports.total')}</th><th>{t('reports.count')}</th></tr></thead>
 				<tbody>
 					{#each data.by_supplier as row}
