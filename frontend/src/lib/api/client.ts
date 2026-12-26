@@ -1,7 +1,11 @@
 // Exposed to Vite through `envPrefix: ['VITE_', 'PUBLIC_']` in vite.config.ts.
 // The value is inlined at build time, so changing it requires a rebuild/redeploy.
 const configuredBase = import.meta.env.PUBLIC_API_BASE_URL as string | undefined;
-export const API_BASE = (configuredBase || 'http://localhost:8000/api/v1').replace(/\/+$/, '');
+// In production the browser calls the API on the same origin; on Vercel the
+// `/api/(.*)` rewrite in vercel.json sends it to the backend service. In local
+// dev the API runs on port 8000.
+const defaultBase = import.meta.env.DEV ? 'http://localhost:8000/api/v1' : '/api/v1';
+export const API_BASE = (configuredBase || defaultBase).replace(/\/+$/, '');
 
 export interface ErrorInfo {
 	code: string;
