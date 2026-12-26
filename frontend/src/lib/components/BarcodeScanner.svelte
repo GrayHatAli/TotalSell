@@ -1,77 +1,123 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser';
 	import { createEventDispatcher } from 'svelte';
+	import { BrowserMultiFormatReader } from '@zxing/browser';
 	import { t } from '$lib/i18n';
 	import { cameraErrorKey, normalizeBarcode } from '$lib/barcode';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 
 	const dispatch = createEventDispatcher();
 
+	/** Delay between frames, so decoding never blocks the UI. */
+	const SCAN_INTERVAL_MS = 150;
+
+	interface NativeDetector {
+		detect(source: CanvasImageSource): Promise<Array<{ rawValue?: string }>>;
+	}
+
 	let videoEl: HTMLVideoElement;
-	let reader: BrowserMultiFormatReader | null = null;
-	let controls: IScannerControls | null = null;
+	let stream: MediaStream | null = null;
 	let scanning = false;
 	let starting = false;
 	let error = '';
 	let manualCode = '';
 
-	/**
-	 * Scanning requires a user gesture: browsers are far more willing to show
-	 * the camera permission prompt from a direct click than from an automatic
-	 * onMount() call.
-	 */
+	function stopScanning() {
+		starting = false;
+		scanning = false;
+		if (stream) {
+			stream.getTracks().forEach((track) => track.stop());
+			stream = null;
+		}
+		if (videoEl) videoEl.srcObject = null;
+	}
+
 	async function startScanning() {
 		error = '';
 		if (!navigator.mediaDevices?.getUserMedia) {
 			error = t('barcode.unsupported');
 			return;
 		}
+		if (starting || scanning) return;
+
 		starting = true;
 		try {
-			reader = new BrowserMultiFormatReader();
-
-			// Best effort: pick a video input device. This list can legitimately
-			// be EMPTY the very first time a site is visited, before the user has
-			// granted camera permission (enumerateDevices() only lists non-default
-			// devices once permission is granted). So we must NOT treat "empty
-			// list" as "no camera". decodeFromVideoDevice() without an id falls
-			// back to getUserMedia({ video: { facingMode: 'environment' } }),
-			// which triggers the permission prompt and only errors with
-			// NotFoundError when no camera actually exists.
-			let deviceId: string | undefined;
-			try {
-				const devices = await BrowserMultiFormatReader.listVideoInputDevices();
-				deviceId = devices[0]?.deviceId || undefined;
-			} catch {
-				deviceId = undefined;
-			}
-
-			controls = await reader.decodeFromVideoDevice(deviceId, videoEl, (result) => {
-				if (result) {
-					dispatch('scanned', normalizeBarcode(result.getText()));
-					stopScanning();
-				}
+			const media = await navigator.mediaDevices.getUserMedia({
+				video: {
+					facingMode: { ideal: 'environment' },
+					width: { ideal: 1280 },
+					height: { ideal: 720 }
+				},
+				audio: false
 			});
-			scanning = true;
-		} catch (e) {
-			error = t(`barcode.${cameraErrorKey(e)}`);
-			stopScanning();
-		} finally {
+			// Cancelled or closed while waiting for permission.
+			if (!starting) {
+				media.getTracks().forEach((track) => track.stop());
+				return;
+			}
+			stream = media;
+			videoEl.srcObject = media;
+			await videoEl.play();
+			if (!starting) return;
+
 			starting = false;
+			scanning = true;
+			void scanLoop(media);
+		} catch (e) {
+			stopScanning();
+			error = t(`barcode.${cameraErrorKey(e)}`);
 		}
 	}
 
-	function stopScanning() {
+	function createNativeDetector(): NativeDetector | null {
+		const Detector = (globalThis as { BarcodeDetector?: new () => NativeDetector }).BarcodeDetector;
+		if (!Detector) return null;
 		try {
-			controls?.stop();
+			return new Detector();
 		} catch {
-			// ignore cleanup errors
+			return null;
 		}
-		controls = null;
-		reader = null;
-		scanning = false;
-		starting = false;
+	}
+
+	/** One loop: the browser's native detector when it exists, ZXing otherwise. */
+	async function scanLoop(session: MediaStream) {
+		const canvas = document.createElement('canvas');
+		const ctx = canvas.getContext('2d', { willReadFrequently: true });
+		let detector = createNativeDetector();
+		let reader: BrowserMultiFormatReader | null = detector ? null : new BrowserMultiFormatReader();
+
+		while (scanning && stream === session) {
+			let text = '';
+			try {
+				if (detector) {
+					const [hit] = await detector.detect(videoEl);
+					text = hit?.rawValue ?? '';
+				} else if (ctx && videoEl.videoWidth) {
+					if (canvas.width !== videoEl.videoWidth || canvas.height !== videoEl.videoHeight) {
+						canvas.width = videoEl.videoWidth;
+						canvas.height = videoEl.videoHeight;
+					}
+					ctx.drawImage(videoEl, 0, 0);
+					text = reader!.decodeFromCanvas(canvas).getText();
+				}
+			} catch {
+				// A frame without a barcode is normal. If the native detector itself
+				// fails, switch to ZXing instead of repeating the same error.
+				if (detector) {
+					detector = null;
+					reader = new BrowserMultiFormatReader();
+				}
+			}
+			if (!scanning || stream !== session) return;
+
+			const code = normalizeBarcode(text);
+			if (code) {
+				stopScanning();
+				dispatch('scanned', code);
+				return;
+			}
+			await new Promise((resolve) => setTimeout(resolve, SCAN_INTERVAL_MS));
+		}
 	}
 
 	/** The fallback for denied cameras, missing hardware and damaged labels. */
@@ -87,16 +133,14 @@
 		dispatch('scanned', code);
 	}
 
-	onDestroy(() => {
-		stopScanning();
-	});
+	onDestroy(stopScanning);
 </script>
 
 <div class="space-y-3">
 	{#if error}
 		<ErrorBanner message={error} compact />
 	{/if}
-	<video bind:this={videoEl} class="w-full rounded border" style="max-height: 240px;">
+	<video bind:this={videoEl} class="w-full rounded border" style="max-height: 240px;" muted playsinline>
 		<track kind="captions" />
 	</video>
 	<div class="flex items-center justify-between gap-2">
@@ -104,7 +148,7 @@
 			{#if starting}<span class="loading-ring me-2"></span>{/if}
 			{t('barcode.start')}
 		</button>
-		<button class="btn btn-sm variant-soft-error" on:click={stopScanning} disabled={!scanning}>
+		<button class="btn btn-sm variant-soft-error" on:click={stopScanning} disabled={!scanning && !starting}>
 			{t('common.cancel')}
 		</button>
 	</div>
