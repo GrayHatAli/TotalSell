@@ -1,14 +1,18 @@
 from datetime import UTC, datetime
+from decimal import Decimal
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import JSONResponse, Response
-from sqlalchemy import or_, select
+from sqlalchemy import String, cast, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.database import get_db
 from app.models.category import Category
 from app.models.inventory import InventoryLot, InventoryMovement
+from app.models.journal import JournalEntry, JournalLine
 from app.models.product import Product
 from app.models.tag import Tag
+from app.services.invoice import _get_account, _round
+from app.services.periods import PeriodLockedError, ensure_period_open
 from app.services.reports import _d
 from app.schemas.common import fail, ok
 from app.schemas.product import ProductCreate, ProductResponse, ProductUpdate
@@ -17,8 +21,64 @@ from app.services.barcode_lookup import lookup_barcode_online
 from app.services.category_codes import next_product_sku
 from app.services.excel import XLSX_MEDIA_TYPE, build_template, parse_active, parse_decimal, read_spreadsheet_rows
 from app.services.inventory import serialize_lot
+from app.services.price_history import record_price_history
 
 router = APIRouter(prefix="/products", tags=["products"])
+
+
+def _add_opening_batches(db: Session, product: Product, batches, user_id: int | None) -> None:
+    """Create FIFO lots for batches typed on the product form.
+
+    Each batch is an opening-stock layer: an IN movement plus a journal entry
+    (inventory debit / owner's equity credit) so the ledger matches the lots.
+    Batches received through purchases stay on the purchase invoice.
+    """
+    if not batches:
+        return
+    try:
+        ensure_period_open(db, datetime.now(UTC))
+    except PeriodLockedError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    for batch in batches:
+        qty = _round(Decimal(str(batch.quantity)))
+        cost = _round(Decimal(str(batch.unit_cost or 0)))
+        lot = InventoryLot(
+            product_id=product.id,
+            source_type="OPENING_STOCK",
+            source_id=None,
+            received_quantity=qty,
+            remaining_quantity=qty,
+            unit_cost=cost,
+            batch_number=(batch.batch_number or "").strip() or None,
+            expiry_date=batch.expiry_date,
+        )
+        db.add(lot)
+        db.flush()
+        db.add(
+            InventoryMovement(
+                product_id=product.id,
+                movement_type="IN",
+                quantity=qty,
+                unit_cost=cost,
+                reference_type="OPENING_STOCK",
+                reference_id=lot.id,
+                note=f"Batch {lot.batch_number}" if lot.batch_number else "Opening batch",
+            )
+        )
+        if cost > 0:
+            total_cost = _round(qty * cost)
+            entry = JournalEntry(
+                date=datetime.now(UTC),
+                description=f"Opening stock for {product.name}",
+                reference_type="OPENING_STOCK",
+                reference_id=lot.id,
+                created_by=user_id,
+            )
+            db.add(entry)
+            db.flush()
+            db.add(JournalLine(entry_id=entry.id, account_id=_get_account(db, "1140").id, debit=total_cost, credit=Decimal("0")))
+            db.add(JournalLine(entry_id=entry.id, account_id=_get_account(db, "3100").id, debit=Decimal("0"), credit=total_cost))
+            record_price_history(db, product.id, "purchase", cost, "PRODUCT_BATCH", lot.id)
 
 
 def _to_response(product: Product) -> dict:
@@ -95,9 +155,25 @@ def list_products(
     sort_dir: str | None = Query(default="asc"),
 ):
     query = db.query(Product).options(joinedload(Product.category), selectinload(Product.tags)).filter(Product.deleted_at.is_(None))
-    if search:
-        like = f"%{search}%"
-        query = query.filter(or_(Product.name.ilike(like), Product.sku.ilike(like), Product.barcode.ilike(like)))
+    if search and search.strip():
+        term = search.strip()
+        like = f"%{term}%"
+        conditions = [
+            Product.name.ilike(like),
+            Product.brand.ilike(like),
+            Product.sku.ilike(like),
+            Product.barcode.ilike(like),
+            Product.unit.ilike(like),
+            Product.category.has(Category.name.ilike(like)),
+            Product.tags.any(Tag.name.ilike(like)),
+        ]
+        # Numeric search (prices / stock) on columns the user sees in the table.
+        numeric = term.replace(",", "").replace("٬", "").replace(" ", "")
+        if numeric.replace(".", "", 1).isdigit():
+            like_plain = f"%{numeric}%"
+            conditions.append(cast(Product.sale_price, String).like(like_plain))
+            conditions.append(cast(Product.cost_price, String).like(like_plain))
+        query = query.filter(or_(*conditions))
     if category_id is not None:
         query = query.filter(Product.category_id == category_id)
     if product_type is not None:
@@ -118,6 +194,7 @@ def list_products(
 @router.post("")
 def create_product(payload: ProductCreate, db: Session = Depends(get_db), _user=Depends(get_current_user)):
     tag_ids = payload.tag_ids or []
+    batches = payload.batches or []
     category = None
     if payload.category_id is not None:
         # SELECT ... FOR UPDATE so concurrent product creations for the same
@@ -132,7 +209,7 @@ def create_product(payload: ProductCreate, db: Session = Depends(get_db), _user=
         exists = db.query(Product).filter(Product.sku == payload.sku, Product.deleted_at.is_(None)).first()
         if exists:
             raise HTTPException(status_code=400, detail="SKU already exists")
-    product_data = payload.model_dump(exclude={"tag_ids"})
+    product_data = payload.model_dump(exclude={"tag_ids", "batches"})
     if not product_data.get("sku") and category is not None:
         # Auto SKU from the category's hierarchical code, e.g. 1210-0001.
         product_data["sku"] = next_product_sku(db, category)
@@ -141,6 +218,10 @@ def create_product(payload: ProductCreate, db: Session = Depends(get_db), _user=
         tags = db.query(Tag).filter(Tag.id.in_(tag_ids)).all()
         product.tags = tags
     db.add(product)
+    db.flush()
+    _add_opening_batches(db, product, batches, getattr(_user, "id", None))
+    record_price_history(db, product.id, "purchase", product.cost_price, "PRODUCT_CREATE", effective_at=product.created_at)
+    record_price_history(db, product.id, "sale", product.sale_price, "PRODUCT_CREATE", effective_at=product.created_at)
     db.commit()
     db.refresh(product)
     audit_event(db, "product_created", actor_user_id=getattr(_user, "id", None), details=f"product_id={product.id} sku={product.sku}")
@@ -223,7 +304,7 @@ def import_products(file: UploadFile = File(...), dry_run: bool = Query(default=
         except ValueError as exc:
             errors.append({"row": row_num, "reason": str(exc)})
             continue
-        db.add(Product(
+        product = Product(
             name=name,
             sku=sku or (next_product_sku(db, category) if category else None),
             barcode=cell(row, "barcode"),
@@ -235,9 +316,12 @@ def import_products(file: UploadFile = File(...), dry_run: bool = Query(default=
             sale_price=sale_price,
             min_stock=min_stock,
             active=parse_active(cell(row, "active")),
-        ))
+        )
+        db.add(product)
         # Flush so auto-SKUs and duplicate checks see earlier rows in this file.
         db.flush()
+        record_price_history(db, product.id, "purchase", product.cost_price, "PRODUCT_CREATE", effective_at=product.created_at)
+        record_price_history(db, product.id, "sale", product.sale_price, "PRODUCT_CREATE", effective_at=product.created_at)
         created += 1
 
     if errors:
@@ -333,6 +417,7 @@ def update_product(product_id: int, payload: ProductUpdate, db: Session = Depend
         raise HTTPException(status_code=404, detail="Product not found")
     data = payload.model_dump(exclude_unset=True)
     tag_ids = data.pop("tag_ids", None)
+    batches = data.pop("batches", None)
     if "category_id" in data and data["category_id"] is not None:
         category = db.get(Category, data["category_id"])
         if category is None or category.deleted_at is not None:
@@ -341,11 +426,25 @@ def update_product(product_id: int, payload: ProductUpdate, db: Session = Depend
         exists = db.query(Product).filter(Product.sku == data["sku"], Product.id != product_id, Product.deleted_at.is_(None)).first()
         if exists:
             raise HTTPException(status_code=400, detail="SKU already exists")
+    old_cost = product.cost_price
+    old_sale = product.sale_price
     for key, value in data.items():
         setattr(product, key, value)
     if tag_ids is not None:
         tags = db.query(Tag).filter(Tag.id.in_(tag_ids)).all()
         product.tags = tags
+
+    def _changed(old, new) -> bool:
+        if new is None:
+            return False
+        return old is None or _d(old) != _d(new)
+
+    if "cost_price" in data and _changed(old_cost, data["cost_price"]):
+        record_price_history(db, product.id, "purchase", data["cost_price"], "PRODUCT_UPDATE")
+    if "sale_price" in data and _changed(old_sale, data["sale_price"]):
+        record_price_history(db, product.id, "sale", data["sale_price"], "PRODUCT_UPDATE")
+    if batches:
+        _add_opening_batches(db, product, batches, getattr(_user, "id", None))
     db.commit()
     db.refresh(product)
     audit_event(db, "product_updated", actor_user_id=getattr(_user, "id", None), details=f"product_id={product_id} fields={','.join(sorted(data))}")

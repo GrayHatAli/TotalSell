@@ -62,6 +62,38 @@ def test_product_list_filtering(client):
     assert resp.json()["meta"]["total"] == 1
 
 
+def test_product_search_all_columns(client):
+    headers = login(client)
+    cat_id = client.post("/api/v1/categories", json={"name": "Electronics"}, headers=headers).json()["meta"]["id"]
+    tag_id = client.post("/api/v1/tags", json={"name": "fragile"}, headers=headers).json()["meta"]["id"]
+
+    client.post(
+        "/api/v1/products",
+        json={
+            "name": "Test Product",
+            "brand": "Samsung",
+            "sku": "TP-001",
+            "category_id": cat_id,
+            "sale_price": 250000,
+            "cost_price": 180000,
+            "product_type": "physical",
+            "tag_ids": [tag_id],
+        },
+        headers=headers,
+    )
+    client.post("/api/v1/products", json={"name": "Other Item", "product_type": "physical"}, headers=headers)
+
+    for term in ("Samsung", "sams", "TP-001", "fragile", "Electronics", "250000", "250,000", "180,000", "Test Product"):
+        resp = client.get("/api/v1/products", params={"search": term}, headers=headers)
+        assert resp.status_code == 200, term
+        data = resp.json()["data"]
+        assert [p["name"] for p in data] == ["Test Product"], term
+
+    resp = client.get("/api/v1/products", params={"search": "does-not-exist"}, headers=headers)
+    assert resp.status_code == 200
+    assert resp.json()["meta"]["total"] == 0
+
+
 def test_list_sort_ignores_non_column_names(client):
     headers = login(client)
     for path in ("products", "customers", "suppliers", "categories"):

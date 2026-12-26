@@ -18,8 +18,17 @@ class ProductBase(BaseModel):
     active: bool = True
 
 
+class ProductBatchCreate(BaseModel):
+    """An opening-stock batch entered on the product form."""
+    batch_number: str | None = Field(default=None, max_length=100)
+    expiry_date: datetime | None = None
+    quantity: float = Field(..., gt=0)
+    unit_cost: float = Field(default=0, ge=0)
+
+
 class ProductCreate(ProductBase):
     tag_ids: list[int] = Field(default_factory=list)
+    batches: list[ProductBatchCreate] = Field(default_factory=list)
 
 
 class ProductUpdate(BaseModel):
@@ -36,6 +45,7 @@ class ProductUpdate(BaseModel):
     custom_attributes: dict | None = None
     active: bool | None = None
     tag_ids: list[int] | None = None
+    batches: list[ProductBatchCreate] | None = None
 
 
 class ProductResponse(ProductBase):
