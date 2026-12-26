@@ -3,11 +3,13 @@
 	import { currentUser } from '$lib/stores/auth';
 	import { CURRENCY_OPTIONS, saveBusinessProfile, type Currency } from '$lib/api/businessProfile';
 	import { businessProfile } from '$lib/stores/businessProfile';
-	import { t } from '$lib/i18n';
+	import { t, locale } from '$lib/i18n';
+	import { fromDisplayYear, toDisplayYear } from '$lib/dates';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 
 	let storeName = '';
 	let currency: Currency = 'IRT';
+	let fiscalYear = toDisplayYear(new Date().getFullYear(), $locale);
 	let phone = '';
 	let email = '';
 	let address = '';
@@ -28,6 +30,7 @@
 			const data = await saveBusinessProfile({
 				store_name: storeName,
 				currency,
+				fiscal_year: fromDisplayYear(Number(fiscalYear), $locale),
 				phone: phone || null,
 				email: email || null,
 				address: address || null,
@@ -64,6 +67,17 @@
 							<option value={option.value}>{t(option.label)}</option>
 						{/each}
 					</select>
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('onboarding.fiscalYear')}</span>
+					<input
+						class="input w-full"
+						type="number"
+						min={$locale === 'fa' ? 1300 : 2000}
+						max={$locale === 'fa' ? 1500 : 2100}
+						bind:value={fiscalYear}
+						required
+					/>
 				</label>
 				<label class="space-y-1">
 					<span class="text-sm font-medium">{t('settings.phone')}</span>

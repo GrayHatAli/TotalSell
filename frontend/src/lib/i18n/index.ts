@@ -6,7 +6,13 @@ export type Locale = 'en' | 'fa';
 
 const translations: Record<Locale, Record<string, string>> = { en, fa };
 
-export const locale = writable<Locale>('en');
+const initialLocale: Locale = (() => {
+	if (typeof localStorage === 'undefined') return 'en';
+	const saved = localStorage.getItem('locale');
+	return saved === 'fa' || saved === 'en' ? saved : 'en';
+})();
+
+export const locale = writable<Locale>(initialLocale);
 export const dir = derived(locale, ($locale) => ($locale === 'fa' ? 'rtl' : 'ltr'));
 
 let currentLocale: Locale = 'en';

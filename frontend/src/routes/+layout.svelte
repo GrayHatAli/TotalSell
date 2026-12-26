@@ -18,6 +18,8 @@
 	let profileLoadStarted = false;
 	let profileLoadFailed = false;
 	let userLoadStarted = false;
+	let localeReady = false;
+	let localeChosen = false;
 	$: isLoginPage = $page.url.pathname === '/login';
 	$: isOnboardingPage = $page.url.pathname === '/onboarding';
 	$: activeNav = navItems.find((item) => $page.url.pathname.startsWith(item.href));
@@ -30,10 +32,12 @@
 	}
 
 	onMount(async () => {
-		const saved = localStorage.getItem('locale') as 'en' | 'fa' | null;
-		if (saved) {
+		const saved = localStorage.getItem('locale');
+		if (saved === 'en' || saved === 'fa') {
 			setLocale(saved);
+			localeChosen = true;
 		}
+		localeReady = true;
 
 		if ($isAuthenticated) {
 			userLoadStarted = true;
@@ -49,8 +53,17 @@
 		}
 	});
 
-	$: if (browser && !$isAuthenticated && $page.url.pathname !== '/login') {
+	$: if (browser && localeReady && localeChosen && !$isAuthenticated && $page.url.pathname !== '/login') {
 		goto('/login');
+	}
+
+	function chooseLocale(next: 'en' | 'fa') {
+		setLocale(next);
+		localStorage.setItem('locale', next);
+		localeChosen = true;
+		if (!$isAuthenticated) {
+			goto('/login');
+		}
 	}
 
 	// After login the layout stays mounted, so onMount does not run again. Load the
@@ -126,12 +139,6 @@
 		goto('/login');
 	}
 
-	function switchLocale() {
-		const next = $locale === 'en' ? 'fa' : 'en';
-		setLocale(next);
-		localStorage.setItem('locale', next);
-	}
-
 	const navItems = [
 		{ label: 'nav.dashboard', href: '/dashboard', icon: 'M4 13h6V4H4v9Zm10 7h6V4h-6v16ZM4 20h6v-5H4v5Z' },
 		{ label: 'nav.sales', href: '/sales', icon: 'M3 3v18h18M8 16v-5m4 5V8m4 8v-3' },
@@ -150,7 +157,20 @@
 	];
 </script>
 
-{#if isLoginPage || isOnboardingPage}
+{#if browser && localeReady && !localeChosen}
+	<div class="min-h-screen flex items-center justify-center px-4">
+		<div class="card w-full max-w-md space-y-6 p-8 text-center">
+			<div class="space-y-2">
+				<h1 class="text-2xl font-black">{t('language.choose')}</h1>
+				<p class="text-sm text-muted">{t('language.subtitle')}</p>
+			</div>
+			<div class="grid grid-cols-2 gap-3">
+				<button type="button" class="btn btn-primary !min-h-12 text-base" on:click={() => chooseLocale('fa')}>{t('language.persian')}</button>
+				<button type="button" class="btn !min-h-12 text-base" on:click={() => chooseLocale('en')}>{t('language.english')}</button>
+			</div>
+		</div>
+	</div>
+{:else if isLoginPage || isOnboardingPage}
 	<slot />
 {:else if browser && $isAuthenticated && profileLoadFailed}
 	<div class="grid min-h-screen place-items-center p-4">
@@ -212,15 +232,6 @@
 			{/each}
 		</nav>
 
-		<div class="sticky bottom-0 mt-4 border-t p-4 backdrop-blur" style="border-color: var(--app-border); background: color-mix(in srgb, var(--app-panel) 88%, transparent);">
-			<button
-				on:click={switchLocale}
-				class="btn w-full"
-			>
-				<span class="grid h-7 w-7 place-items-center rounded-md bg-amber-100 text-xs font-black text-amber-800">{$locale === 'en' ? 'فا' : 'EN'}</span>
-				<span>{$locale === 'en' ? 'فارسی' : 'English'}</span>
-			</button>
-		</div>
 	</aside>
 	{/key}
 
@@ -266,11 +277,15 @@
 							aria-label={t('common.closeMenu')}
 							on:click={() => { userMenuOpen = false; }}
 						></button>
-						<div class="card absolute end-0 z-20 mt-2 w-56 overflow-hidden">
-							<div class="border-b px-4 py-3" style="border-color: var(--app-border);">
-								<p class="truncate text-sm font-bold">{$currentUser?.email || ''}</p>
-								<p class="text-xs text-muted">{$currentUser?.is_admin ? t('auth.adminRole') : t('settings.roleStaff')}</p>
-							</div>
+						<div class="user-menu absolute end-0 top-full z-20 mt-2 w-56">
+							<a
+								href="/settings#account"
+								on:click={() => { userMenuOpen = false; }}
+								class="block w-full border-b px-4 py-3 text-start text-sm font-bold transition-colors hover:bg-teal-50 hover:text-teal-700 dark:hover:bg-teal-950/40"
+								style="border-color: var(--app-border);"
+							>
+								{t('settings.account')}
+							</a>
 							<button
 								on:click={handleLogout}
 								class="w-full px-4 py-3 text-start text-sm font-bold transition-colors hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/40"

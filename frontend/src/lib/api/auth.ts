@@ -1,8 +1,9 @@
-import { apiRequest, type TokenPair } from './client';
+import { apiRequest, normalizeList, type ListResponse, type TokenPair } from './client';
 
 export interface UserResponse {
 	id: number;
 	email: string;
+	full_name?: string | null;
 	is_active: boolean;
 	is_admin: boolean;
 }
@@ -29,9 +30,16 @@ export async function fetchMe(): Promise<UserResponse> {
 	return body.data;
 }
 
-export async function listUsers(): Promise<UserResponse[]> {
-	const body = await apiRequest<UserResponse[]>('/auth/users');
-	return body.data ?? [];
+export interface UserParams {
+	page?: number;
+	page_size?: number;
+}
+
+export async function listUsers(params: UserParams = {}): Promise<ListResponse<UserResponse>> {
+	const query = new URLSearchParams();
+	Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== '') query.set(k, String(v)); });
+	const qs = query.toString();
+	return normalizeList<UserResponse>(await apiRequest<UserResponse[]>(`/auth/users${qs ? `?${qs}` : ''}`));
 }
 
 export async function createUser(payload: {
@@ -52,4 +60,16 @@ export async function changePassword(currentPassword: string, newPassword: strin
 		method: 'POST',
 		body: JSON.stringify({ current_password: currentPassword, new_password: newPassword })
 	});
+}
+
+export async function updateProfile(payload: {
+	full_name?: string | null;
+	email?: string;
+}): Promise<UserResponse> {
+	const body = await apiRequest<UserResponse>('/auth/me', {
+		method: 'PATCH',
+		body: JSON.stringify(payload)
+	});
+	if (!body.data) throw new Error('Failed to update account');
+	return body.data;
 }

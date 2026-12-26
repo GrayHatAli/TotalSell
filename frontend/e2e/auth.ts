@@ -11,6 +11,9 @@ export const STORE_NAME = 'E2E Store';
  * Leaves the page on /dashboard.
  */
 export async function login(page: Page): Promise<void> {
+	await page.addInitScript(() => {
+		if (!localStorage.getItem('locale')) localStorage.setItem('locale', 'en');
+	});
 	await page.goto('/login');
 	await page.locator('#email').fill(EMAIL);
 	await page.locator('#password').fill(PASSWORD);

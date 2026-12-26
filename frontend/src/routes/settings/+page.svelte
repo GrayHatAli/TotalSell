@@ -1,17 +1,26 @@
 <script lang="ts">
 	import { currentUser } from '$lib/stores/auth';
-	import { changePassword, createUser, listUsers, type UserResponse } from '$lib/api/auth';
+	import { changePassword, createUser, listUsers, updateProfile, type UserResponse } from '$lib/api/auth';
 	import { listAuditLogs, type AuditLogRow } from '$lib/api/audit';
 	import { listFiscalYearLocks, lockFiscalYear, unlockFiscalYear, type FiscalYearLock } from '$lib/api/periods';
 	import { createAccount, listAccounts, type Account } from '$lib/api/accounts';
 	import { CURRENCY_OPTIONS, getBusinessProfile, saveBusinessProfile, type BusinessProfile } from '$lib/api/businessProfile';
 	import { businessProfile } from '$lib/stores/businessProfile';
 	import { t, locale } from '$lib/i18n';
-	import { formatDateTime } from '$lib/dates';
+	import { accountName, accountTypeLabel } from '$lib/accountLabels';
+	import { formatDateTime, fromDisplayYear, toDisplayYear } from '$lib/dates';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 	import DateInput from '$lib/components/DateInput.svelte';
+	import Pagination from '$lib/components/Pagination.svelte';
+	import { sortableTable } from '$lib/actions/sortableTable';
 
-	let users: UserResponse[] = [];
+	let accountNameValue = $currentUser?.full_name ?? '';
+	let accountEmail = $currentUser?.email ?? '';
+	let myAccountError = '';
+	let myAccountSaved = false;
+	let savingAccount = false;
+	let users: { items: UserResponse[]; total: number; page: number; page_size: number } = { items: [], total: 0, page: 1, page_size: 20 };
+	let userPageSize = 20;
 	let usersLoaded = false;
 	let usersError = '';
 	let createError = '';
@@ -23,12 +32,17 @@
 	let passwords = { current: '', next: '' };
 	let auditLogs: AuditLogRow[] = [];
 	let auditTotal = 0;
+	let auditPage = 1;
+	let auditPageSize = 20;
 	let auditError = '';
 	let auditFilters = { search: '', from_date: '', to_date: '' };
 	let fiscalYears: FiscalYearLock[] = [];
-	let fiscalYear = new Date().getFullYear();
+	let fiscalYear = toDisplayYear(new Date().getFullYear(), $locale);
 	let fiscalError = '';
 	let accounts: Account[] = [];
+	let accountPage = 1;
+	let accountPageSize = 20;
+	$: pagedAccounts = accountPageSize === 0 ? accounts : accounts.slice((accountPage - 1) * accountPageSize, accountPage * accountPageSize);
 	let accountError = '';
 	let accountCreated = '';
 	let newAccount = { code: '', name: '', account_type: 'EXPENSE', parent_id: null as number | null };
@@ -36,6 +50,7 @@
 		id: 1,
 		store_name: '',
 		currency: 'IRT',
+		fiscal_year: new Date().getFullYear(),
 		phone: '',
 		email: '',
 		address: '',
@@ -51,6 +66,7 @@
 	function toFormProfile(data: BusinessProfile): BusinessProfile {
 		return {
 			...data,
+			fiscal_year: toDisplayYear(data.fiscal_year ?? new Date().getFullYear(), $locale),
 			phone: data.phone ?? '',
 			email: data.email ?? '',
 			address: data.address ?? '',
@@ -94,6 +110,7 @@
 			const data = await saveBusinessProfile({
 				store_name: profile.store_name,
 				currency: profile.currency,
+				fiscal_year: fromDisplayYear(Number(profile.fiscal_year), $locale),
 				phone: profile.phone || null,
 				email: profile.email || null,
 				address: profile.address || null,
@@ -110,21 +127,54 @@
 		}
 	}
 
-	async function loadUsers() {
+	async function loadUsers(targetPage = users.page, targetSize = userPageSize) {
 		usersError = '';
 		try {
-			users = await listUsers();
+			if (targetSize === 0) {
+				let all: UserResponse[] = [];
+				let p = 1;
+				let tot = 0;
+				do {
+					const res = await listUsers({ page: p, page_size: 100 });
+					all = all.concat(res.items);
+					tot = res.total;
+					p++;
+				} while (all.length < tot );
+				users = { items: all, total: tot, page: 1, page_size: 0 };
+				userPageSize = 0;
+			} else {
+				users = await listUsers({ page: targetPage, page_size: targetSize });
+				userPageSize = targetSize;
+			}
 		} catch (e) {
 			usersError = e instanceof Error ? e.message : t('common.loadFailed');
 		}
 	}
 
-	async function loadAudit() {
+	async function loadAudit(targetPage = auditPage, targetSize = auditPageSize) {
 		auditError = '';
 		try {
-			const result = await listAuditLogs({ ...auditFilters, page: 1, page_size: 100 });
-			auditLogs = result.items;
-			auditTotal = result.total;
+			if (targetSize === 0) {
+				let all: AuditLogRow[] = [];
+				let p = 1;
+				let tot = 0;
+				do {
+					const result = await listAuditLogs({ ...auditFilters, page: p, page_size: 100 });
+					all = all.concat(result.items);
+					tot = result.total;
+					p++;
+				} while (all.length < tot );
+				auditLogs = all;
+				auditTotal = tot;
+				auditPage = 1;
+				auditPageSize = 0;
+			} else {
+				const result = await listAuditLogs({ ...auditFilters, page: targetPage, page_size: targetSize });
+				auditLogs = result.items;
+				auditTotal = result.total;
+				auditPage = targetPage;
+				auditPageSize = targetSize;
+			}
 		} catch (e) {
 			auditError = e instanceof Error ? e.message : t('common.loadFailed');
 		}
@@ -142,7 +192,7 @@
 	async function handleLockYear() {
 		fiscalError = '';
 		try {
-			await lockFiscalYear(fiscalYear);
+			await lockFiscalYear(fromDisplayYear(Number(fiscalYear), $locale));
 			await loadFiscalYears();
 		} catch (e) {
 			fiscalError = e instanceof Error ? e.message : t('common.saveFailed');
@@ -162,7 +212,16 @@
 	async function loadAccounts() {
 		accountError = '';
 		try {
-			accounts = await listAccounts();
+			let all: Account[] = [];
+			let p = 1;
+			let tot = 0;
+			do {
+				const res = await listAccounts({ page: p, page_size: 100 });
+				all = all.concat(res.items);
+				tot = res.total;
+				p++;
+			} while (all.length < tot );
+			accounts = all;
 		} catch (e) {
 			accountError = e instanceof Error ? e.message : t('common.loadFailed');
 		}
@@ -199,6 +258,35 @@
 			createError = e instanceof Error ? e.message : t('common.saveFailed');
 		} finally {
 			saving = false;
+		}
+	}
+
+	// Fill the account form once the layout has loaded the user.
+	let accountPrefilled = false;
+	$: if ($currentUser && !accountPrefilled) {
+		accountPrefilled = true;
+		accountNameValue = $currentUser.full_name ?? '';
+		accountEmail = $currentUser.email;
+	}
+
+	async function handleSaveAccount() {
+		myAccountError = '';
+		myAccountSaved = false;
+		savingAccount = true;
+		try {
+			const user = await updateProfile({
+				full_name: accountNameValue.trim() || null,
+				email: accountEmail.trim()
+			});
+			$currentUser = user;
+			accountNameValue = user.full_name ?? '';
+			accountEmail = user.email;
+			myAccountSaved = true;
+			if (user.is_admin && usersLoaded) loadUsers();
+		} catch (e) {
+			myAccountError = e instanceof Error ? e.message : t('common.saveFailed');
+		} finally {
+			savingAccount = false;
 		}
 	}
 
@@ -240,6 +328,16 @@
 					</select>
 				</label>
 				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('onboarding.fiscalYear')}</span>
+					<input
+						class="input w-full"
+						type="number"
+						min={$locale === 'fa' ? 1300 : 2000}
+						max={$locale === 'fa' ? 1500 : 2100}
+						bind:value={profile.fiscal_year}
+					/>
+				</label>
+				<label class="space-y-1">
 					<span class="text-sm font-medium">{t('settings.phone')}</span>
 					<input class="input w-full" maxlength="50" bind:value={profile.phone} />
 				</label>
@@ -271,28 +369,54 @@
 		</div>
 	{/if}
 
-	<div class="card p-6 space-y-4">
-		<h2 class="text-xl font-semibold">{t('settings.changePassword')}</h2>
-		<form class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end" on:submit|preventDefault={handleChangePassword}>
+	<div id="account" class="card p-6 space-y-6 scroll-mt-24">
+		<div class="space-y-1">
+			<h2 class="text-xl font-semibold">{t('settings.account')}</h2>
+			<p class="text-sm text-muted">{t('settings.accountSectionHint')}</p>
+		</div>
+
+		<form class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end" on:submit|preventDefault={handleSaveAccount}>
 			<label class="space-y-1">
-				<span class="text-sm font-medium">{t('settings.currentPassword')}</span>
-				<input class="input w-full" type="password" autocomplete="current-password" bind:value={passwords.current} required />
+				<span class="text-sm font-medium">{t('settings.name')}</span>
+				<input class="input w-full" maxlength="200" bind:value={accountNameValue} />
 			</label>
 			<label class="space-y-1">
-				<span class="text-sm font-medium">{t('settings.newPassword')}</span>
-				<input class="input w-full" type="password" autocomplete="new-password" minlength="8" bind:value={passwords.next} required />
+				<span class="text-sm font-medium">{t('auth.email')}</span>
+				<input class="input w-full" type="email" maxlength="320" autocomplete="email" bind:value={accountEmail} required />
 			</label>
-			<div class="sm:col-span-2">
-				{#if passwordError}
-					<ErrorBanner message={passwordError} />
-				{:else if passwordSaved}
-					<p class="text-sm font-medium text-emerald-700">{t('settings.passwordChanged')}</p>
+			<div class="sm:col-span-2 space-y-2">
+				{#if myAccountError}
+					<ErrorBanner message={myAccountError} />
+				{:else if myAccountSaved}
+					<p class="text-sm font-medium text-emerald-700">{t('settings.accountSaved')}</p>
 				{/if}
-			</div>
-			<div>
-				<button class="btn btn-primary" type="submit" disabled={saving}>{t('common.save')}</button>
+				<button class="btn btn-primary" type="submit" disabled={savingAccount}>{t('common.save')}</button>
 			</div>
 		</form>
+
+		<div class="border-t pt-5" style="border-color: var(--app-border);">
+			<h3 class="text-lg font-semibold">{t('settings.changePassword')}</h3>
+			<form class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4 items-end" on:submit|preventDefault={handleChangePassword}>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('settings.currentPassword')}</span>
+					<input class="input w-full" type="password" autocomplete="current-password" bind:value={passwords.current} required />
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('settings.newPassword')}</span>
+					<input class="input w-full" type="password" autocomplete="new-password" minlength="8" bind:value={passwords.next} required />
+				</label>
+				<div class="sm:col-span-2">
+					{#if passwordError}
+						<ErrorBanner message={passwordError} />
+					{:else if passwordSaved}
+						<p class="text-sm font-medium text-emerald-700">{t('settings.passwordChanged')}</p>
+					{/if}
+				</div>
+				<div>
+					<button class="btn btn-primary" type="submit" disabled={saving}>{t('common.save')}</button>
+				</div>
+			</form>
+		</div>
 	</div>
 
 	{#if $currentUser?.is_admin}
@@ -304,7 +428,7 @@
 			{/if}
 
 			<div class="overflow-x-auto">
-				<table class="table">
+				<table class="table" use:sortableTable>
 					<thead>
 						<tr>
 							<th>{t('auth.email')}</th>
@@ -312,7 +436,7 @@
 						</tr>
 					</thead>
 					<tbody>
-						{#each users as user (user.id)}
+						{#each users.items as user (user.id)}
 							<tr>
 								<td class="font-medium">{user.email}</td>
 								<td>{user.is_admin ? t('settings.roleAdmin') : t('settings.roleStaff')}</td>
@@ -321,6 +445,7 @@
 					</tbody>
 				</table>
 			</div>
+			<Pagination total={users.total} page={users.page} pageSize={userPageSize} onChange={(p) => loadUsers(p, userPageSize)} onPageSizeChange={(s) => loadUsers(1, s)} />
 
 			<form class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end" on:submit|preventDefault={handleCreateUser}>
 				<label class="space-y-1">
@@ -354,7 +479,7 @@
 				<ErrorBanner message={auditError} />
 			{/if}
 
-			<form class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end" on:submit|preventDefault={loadAudit}>
+			<form class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end" on:submit|preventDefault={() => loadAudit(1, auditPageSize || 20)}>
 				<label class="space-y-1">
 					<span class="text-sm font-medium">{t('settings.auditSearch')}</span>
 					<input class="input w-full" type="search" bind:value={auditFilters.search} />
@@ -373,7 +498,7 @@
 			</form>
 
 			<div class="overflow-x-auto">
-				<table class="table">
+				<table class="table" use:sortableTable>
 					<thead>
 						<tr>
 							<th>{t('settings.auditTime')}</th>
@@ -396,7 +521,7 @@
 				{#if auditLogs.length === 0}
 					<p class="py-3 text-sm text-muted">{t('settings.auditEmpty')}</p>
 				{:else}
-					<p class="py-3 text-xs text-muted">{auditTotal}</p>
+					<Pagination total={auditTotal} page={auditPage} pageSize={auditPageSize} onChange={(p) => loadAudit(p, auditPageSize)} onPageSizeChange={(s) => loadAudit(1, s)} />
 				{/if}
 			</div>
 		</div>
@@ -412,7 +537,14 @@
 			<form class="flex flex-wrap items-end gap-4" on:submit|preventDefault={handleLockYear}>
 				<label class="space-y-1">
 					<span class="text-sm font-medium">{t('settings.fiscalYear')}</span>
-					<input class="input w-32" type="number" min="2000" max="2100" bind:value={fiscalYear} required />
+					<input
+						class="input w-32"
+						type="number"
+						min={$locale === 'fa' ? 1300 : 2000}
+						max={$locale === 'fa' ? 1500 : 2100}
+						bind:value={fiscalYear}
+						required
+					/>
 				</label>
 				<button class="btn btn-primary" type="submit">{t('settings.fiscalLock')}</button>
 			</form>
@@ -423,7 +555,7 @@
 				<ul class="space-y-2">
 					{#each fiscalYears as lock (lock.year)}
 						<li class="flex items-center justify-between gap-4">
-							<span class="font-mono">{lock.year}</span>
+							<span class="font-mono">{toDisplayYear(lock.year, $locale)}</span>
 							<button class="btn" type="button" on:click={() => handleUnlockYear(lock.year)}>{t('settings.fiscalUnlock')}</button>
 						</li>
 					{/each}
@@ -442,7 +574,7 @@
 			{/if}
 
 			<div class="overflow-x-auto">
-				<table class="table">
+				<table class="table" use:sortableTable>
 					<thead>
 						<tr>
 							<th>{t('settings.accountCode')}</th>
@@ -452,17 +584,24 @@
 						</tr>
 					</thead>
 					<tbody>
-						{#each accounts as account (account.id)}
+						{#each pagedAccounts as account (account.id)}
 							<tr>
 								<td class="font-mono">{account.code}</td>
-								<td>{account.parent_id ? '↳ ' : ''}{account.name}</td>
-								<td>{account.account_type}</td>
-								<td>{accounts.find((a) => a.id === account.parent_id)?.name || '—'}</td>
+								<td>{account.parent_id ? '↳ ' : ''}{accountName(account)}</td>
+								<td>{accountTypeLabel(account.account_type)}</td>
+								<td>
+									{#if account.parent_id}
+										{accountName(accounts.find((a) => a.id === account.parent_id) ?? { code: '', name: '—' })}
+									{:else}
+										—
+									{/if}
+								</td>
 							</tr>
 						{/each}
 					</tbody>
 				</table>
 			</div>
+			<Pagination total={accounts.length} page={accountPage} pageSize={accountPageSize} onChange={(p) => (accountPage = p)} onPageSizeChange={(s) => { accountPage = 1; accountPageSize = s; }} />
 
 			<form class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end" on:submit|preventDefault={handleCreateAccount}>
 				<label class="space-y-1">
@@ -475,18 +614,18 @@
 				</label>
 				<label class="space-y-1">
 					<span class="text-sm font-medium">{t('settings.accountType')}</span>
-					<select class="select w-full" bind:value={newAccount.account_type}>
-						{#each ['ASSET', 'LIABILITY', 'EQUITY', 'REVENUE', 'EXPENSE'] as type}
-							<option value={type}>{type}</option>
-						{/each}
-					</select>
+											<select class="select w-full" bind:value={newAccount.account_type}>
+							{#each ['ASSET', 'LIABILITY', 'EQUITY', 'REVENUE', 'EXPENSE'] as type}
+								<option value={type}>{accountTypeLabel(type)}</option>
+							{/each}
+						</select>
 				</label>
 				<label class="space-y-1">
 					<span class="text-sm font-medium">{t('settings.accountParent')}</span>
 					<select class="select w-full" bind:value={newAccount.parent_id}>
 						<option value={null}>{t('settings.noParent')}</option>
 						{#each parentOptions as parent (parent.id)}
-							<option value={parent.id}>{parent.code} — {parent.name}</option>
+							<option value={parent.id}>{parent.code} — {accountName(parent)}</option>
 						{/each}
 					</select>
 				</label>

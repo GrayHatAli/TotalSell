@@ -6,6 +6,7 @@ export interface BusinessProfile {
 	id: number;
 	store_name: string;
 	currency: Currency;
+	fiscal_year: number;
 	phone?: string | null;
 	email?: string | null;
 	address?: string | null;

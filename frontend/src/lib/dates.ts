@@ -24,6 +24,16 @@ export function parseDayInput(text: string, locale: string): string | null {
 	return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : null;
 }
 
+// Fiscal years are stored as Gregorian years. Persian users see and type the
+// Solar Hijri year for the same start year (1404 <-> 2025).
+export function toDisplayYear(gregorianYear: number, locale: string): number {
+	return locale === 'fa' ? gregorianYear - 621 : gregorianYear;
+}
+
+export function fromDisplayYear(displayYear: number, locale: string): number {
+	return locale === 'fa' ? displayYear + 621 : displayYear;
+}
+
 export function formatDate(iso: string | null | undefined, locale: string): string {
 	if (!iso) return '—';
 	// A bare YYYY-MM-DD is a calendar day, not an instant; parse it as UTC
