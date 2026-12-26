@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
@@ -9,6 +9,7 @@ Currency = Literal["IRR", "IRT", "USD", "AED"]
 class BusinessProfileBase(BaseModel):
     store_name: str = Field(..., max_length=200)
     currency: Currency = "IRT"
+    fiscal_year: int = Field(default_factory=lambda: date.today().year, ge=1900, le=2200)
     phone: str | None = Field(default=None, max_length=50)
     email: str | None = Field(default=None, max_length=200)
     address: str | None = None

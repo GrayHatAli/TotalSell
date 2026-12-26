@@ -11,6 +11,8 @@ class BusinessProfile(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     store_name: Mapped[str] = mapped_column(String(200), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="IRT")
+    # Stored as a Gregorian year. Persian users see the Solar Hijri form of it.
+    fiscal_year: Mapped[int] = mapped_column(Integer, nullable=False, default=2026, server_default="2026")
     phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
     email: Mapped[str | None] = mapped_column(String(200), nullable=True)
     address: Mapped[str | None] = mapped_column(Text, nullable=True)

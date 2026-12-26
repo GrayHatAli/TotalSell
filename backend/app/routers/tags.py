@@ -16,13 +16,16 @@ def list_tags(
     db: Session = Depends(get_db),
     _user=Depends(get_current_user),
     search: str | None = Query(default=None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
 ):
     query = db.query(Tag)
     if search:
         like = f"%{search}%"
         query = query.filter(Tag.name.ilike(like))
-    items = query.order_by(Tag.name).all()
-    return ok([TagResponse.model_validate(i).model_dump(mode="json") for i in items])
+    total = query.count()
+    items = query.order_by(Tag.name).offset((page - 1) * page_size).limit(page_size).all()
+    return ok([TagResponse.model_validate(i).model_dump(mode="json") for i in items], meta={"page": page, "page_size": page_size, "total": total})
 
 
 @router.post("")

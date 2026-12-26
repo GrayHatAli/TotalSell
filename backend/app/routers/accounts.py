@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -41,9 +41,16 @@ def _payload(account: Account) -> dict:
 
 
 @router.get("")
-def list_accounts(db: Session = Depends(get_db), _user=Depends(get_current_user)):
-    accounts = db.query(Account).filter(Account.is_active.is_(True)).order_by(Account.code).all()
-    return ok([_payload(a) for a in accounts])
+def list_accounts(
+    db: Session = Depends(get_db),
+    _user=Depends(get_current_user),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+):
+    query = db.query(Account).filter(Account.is_active.is_(True))
+    total = query.count()
+    accounts = query.order_by(Account.code).offset((page - 1) * page_size).limit(page_size).all()
+    return ok([_payload(a) for a in accounts], meta={"page": page, "page_size": page_size, "total": total})
 
 
 @router.post("", status_code=201)

@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -12,6 +12,7 @@ from app.schemas.auth import (
     RefreshRequest,
     UserCreate,
     UserResponse,
+    UserUpdate,
 )
 from app.schemas.common import ok
 from app.security import hash_password, verify_password
@@ -72,6 +73,7 @@ def _user_payload(user: User) -> dict:
     return UserResponse(
         id=user.id,
         email=user.email,
+        full_name=user.full_name,
         is_active=user.is_active,
         is_admin=user.is_admin,
     ).model_dump(mode="json")
@@ -82,9 +84,42 @@ def me(current_user: User = Depends(get_current_user)) -> dict:
     return ok(_user_payload(current_user))
 
 
+@router.patch("/me")
+def update_me(
+    payload: UserUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    changes = payload.model_dump(exclude_unset=True)
+
+    if "email" in changes and changes["email"] is not None and changes["email"] != current_user.email:
+        if db.query(User).filter(User.email == changes["email"]).first() is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A user with this email already exists",
+            )
+        current_user.email = changes["email"]
+
+    if "full_name" in changes:
+        current_user.full_name = (changes["full_name"] or "").strip() or None
+
+    db.commit()
+    db.refresh(current_user)
+    audit_event(db, "profile_updated", actor_user_id=current_user.id)
+    return ok(_user_payload(current_user))
+
+
 @router.get("/users")
-def list_users(_admin: User = Depends(get_current_admin), db: Session = Depends(get_db)) -> dict:
-    return ok([_user_payload(user) for user in db.query(User).order_by(User.id).all()])
+def list_users(
+    _admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+) -> dict:
+    query = db.query(User).order_by(User.id)
+    total = query.count()
+    users = query.offset((page - 1) * page_size).limit(page_size).all()
+    return ok([_user_payload(user) for user in users], meta={"page": page, "page_size": page_size, "total": total})
 
 
 @router.post("/users", status_code=status.HTTP_201_CREATED)

@@ -26,6 +26,7 @@ class TokenResponse(BaseModel):
 class UserResponse(BaseModel):
     id: int
     email: EmailStr
+    full_name: str | None = None
     is_active: bool
     is_admin: bool
 
@@ -39,4 +40,9 @@ class UserCreate(BaseModel):
 class PasswordChangeRequest(BaseModel):
     current_password: str
     new_password: str = Field(min_length=8)
+
+
+class UserUpdate(BaseModel):
+    full_name: str | None = Field(default=None, max_length=200)
+    email: EmailStr | None = None
 
