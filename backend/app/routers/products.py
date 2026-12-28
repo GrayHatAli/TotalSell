@@ -8,10 +8,11 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from app.database import get_db
 from app.models.category import Category
 from app.models.inventory import InventoryLot, InventoryMovement
-from app.models.journal import JournalEntry, JournalLine
 from app.models.product import Product
+from app.models.purchase import PurchaseInvoice
+from app.models.supplier import Supplier
 from app.models.tag import Tag
-from app.services.invoice import _get_account, _round
+from app.services.invoice import _next_number, _purchase_invoice_data, _round
 from app.services.periods import PeriodLockedError, ensure_period_open
 from app.services.reports import _d
 from app.schemas.common import fail, ok
@@ -26,62 +27,79 @@ from app.services.price_history import record_price_history
 router = APIRouter(prefix="/products", tags=["products"])
 
 
-def _add_opening_batches(db: Session, product: Product, batches, user_id: int | None) -> None:
-    """Create FIFO lots for batches typed on the product form.
+def _opening_supplier(db: Session) -> Supplier:
+    """Find or create the supplier used by batches entered on the product form."""
+    supplier = db.query(Supplier).filter(Supplier.name == "Opening Stock", Supplier.deleted_at.is_(None)).first()
+    if supplier is None:
+        supplier = Supplier(
+            name="Opening Stock",
+            notes="Auto-created for batches entered on the product form",
+        )
+        db.add(supplier)
+        db.flush()
+    return supplier
 
-    Each batch is an opening-stock layer: an IN movement plus a journal entry
-    (inventory debit / owner's equity credit) so the ledger matches the lots.
-    Batches received through purchases stay on the purchase invoice.
+
+def _add_opening_batches(db: Session, product: Product, batches, user_id: int | None) -> None:
+    """Create a purchase invoice (with FIFO lot, movement and journal) per batch.
+
+    Each batch typed on the product form is a purchase dated at the batch's
+    purchase date, so it appears in the purchases list and stock report.
     """
     if not batches:
         return
-    try:
-        ensure_period_open(db, datetime.now(UTC))
-    except PeriodLockedError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    now = datetime.now(UTC)
+    supplier = _opening_supplier(db)
     for batch in batches:
+        when = getattr(batch, "purchase_date", None) or now
+        try:
+            ensure_period_open(db, when)
+        except PeriodLockedError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         qty = _round(Decimal(str(batch.quantity)))
         cost = _round(Decimal(str(batch.unit_cost or 0)))
-        lot = InventoryLot(
-            product_id=product.id,
-            source_type="OPENING_STOCK",
-            source_id=None,
-            received_quantity=qty,
-            remaining_quantity=qty,
-            unit_cost=cost,
-            batch_number=(batch.batch_number or "").strip() or None,
-            expiry_date=batch.expiry_date,
+        invoice = PurchaseInvoice(
+            number=_next_number(db, "purchase"),
+            date=when,
+            supplier_id=supplier.id,
+            payment_method="credit",
+            payment_status="unpaid",
+            discount_pct=Decimal("0"),
+            tax_pct=Decimal("0"),
+            shipping=Decimal("0"),
+            notes="Batch entered on the product form",
+            created_by=user_id,
         )
-        db.add(lot)
+        db.add(invoice)
         db.flush()
         # Batch number is optional on the form; generate one when it is empty.
-        if not lot.batch_number:
-            lot.batch_number = f"AUTO-{lot.id:06d}"
-        db.add(
-            InventoryMovement(
-                product_id=product.id,
-                movement_type="IN",
-                quantity=qty,
-                unit_cost=cost,
-                reference_type="OPENING_STOCK",
-                reference_id=lot.id,
-                note=f"Batch {lot.batch_number}",
-            )
+        batch_number = (batch.batch_number or "").strip() or f"AUTO-{invoice.number}"
+        _purchase_invoice_data(
+            db,
+            invoice,
+            [
+                {
+                    "product_id": product.id,
+                    "quantity": qty,
+                    "rate": cost,
+                    "discount_pct": Decimal("0"),
+                    "tax_pct": Decimal("0"),
+                    "note": None,
+                    "batch_number": batch_number,
+                    "expiry_date": batch.expiry_date,
+                }
+            ],
+            user_id,
         )
-        if cost > 0:
-            total_cost = _round(qty * cost)
-            entry = JournalEntry(
-                date=datetime.now(UTC),
-                description=f"Opening stock for {product.name}",
-                reference_type="OPENING_STOCK",
-                reference_id=lot.id,
-                created_by=user_id,
-            )
-            db.add(entry)
-            db.flush()
-            db.add(JournalLine(entry_id=entry.id, account_id=_get_account(db, "1140").id, debit=total_cost, credit=Decimal("0")))
-            db.add(JournalLine(entry_id=entry.id, account_id=_get_account(db, "3100").id, debit=Decimal("0"), credit=total_cost))
-            record_price_history(db, product.id, "purchase", cost, "PRODUCT_BATCH", lot.id)
+    # Opening batch cost becomes the product purchase cost when it was left empty.
+    if product.cost_price is None:
+        total_qty = sum((_round(Decimal(str(b.quantity))) for b in batches), Decimal("0"))
+        total_value = sum(
+            (_round(Decimal(str(b.quantity))) * _round(Decimal(str(b.unit_cost or 0))) for b in batches),
+            Decimal("0"),
+        )
+        if total_qty > 0 and total_value > 0:
+            product.cost_price = _round(total_value / total_qty)
 
 
 def _to_response(product: Product) -> dict:

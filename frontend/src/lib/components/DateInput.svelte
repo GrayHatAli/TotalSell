@@ -1,9 +1,10 @@
 <script lang="ts">
-	// A date filter. Persian readers type and see Solar Hijri days; the bound
+	// A date picker. Persian readers type and see Solar Hijri days; the bound
 	// value is always the Gregorian day the API expects.
 	import { createEventDispatcher } from 'svelte';
-	import { locale } from '$lib/i18n';
-	import { formatDayInput, parseDayInput } from '$lib/dates';
+	import { t, locale } from '$lib/i18n';
+	import { formatDayInput, localDay, parseDayInput } from '$lib/dates';
+	import { jalaliMonthLength, toGregorian, toJalali } from '$lib/jalali';
 
 	export let value = '';
 	export let id: string | undefined = undefined;
@@ -14,15 +15,28 @@
 	export let calendar: 'auto' | 'jalali' | 'gregorian' = 'auto';
 
 	const dispatch = createEventDispatcher<{ change: string }>();
+	const pad2 = (n: number) => String(n).padStart(2, '0');
+	const JALALI_MONTHS = [
+		'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
+		'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
+	];
+	const GREGORIAN_MONTHS = [
+		'January', 'February', 'March', 'April', 'May', 'June',
+		'July', 'August', 'September', 'October', 'November', 'December'
+	];
+	const JALALI_WEEKDAYS = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
+	const GREGORIAN_WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
+	const today = localDay();
 	let text = '';
 	let synced = '';
 	let syncedLocale = '';
 	let invalid = false;
+	let open = false;
+	let viewYear = 0;
+	let viewMonth = 1;
+	let viewLocale = '';
 	$: dateLocale = calendar === 'jalali' ? 'fa' : calendar === 'gregorian' ? 'en' : $locale;
-
-	function show(iso: string): string {
-		return formatDayInput(iso, dateLocale);
-	}
 
 	function read(input: string): string | null {
 		return parseDayInput(input, dateLocale);
@@ -52,23 +66,154 @@
 	function handleBlur() {
 		const typed = text.trim() !== '';
 		invalid = typed && !read(text);
-		text = show(value);
+		text = formatDayInput(value, dateLocale);
+	}
+
+	function setViewFromValue(loc: string) {
+		const base = value || today;
+		if (loc === 'fa') {
+			const [y, m] = toJalali(base).split('/').map(Number);
+			viewYear = y;
+			viewMonth = m;
+		} else {
+			const [y, m] = base.split('-').map(Number);
+			viewYear = y;
+			viewMonth = m;
+		}
+	}
+
+	function togglePicker() {
+		open = !open;
+		if (open) setViewFromValue(dateLocale);
+	}
+
+	// A calendar switch while the picker is open must move the view too.
+	$: if (dateLocale !== viewLocale) {
+		viewLocale = dateLocale;
+		if (open) setViewFromValue(dateLocale);
+	}
+
+	function shiftMonth(step: number) {
+		viewMonth += step;
+		if (viewMonth < 1) {
+			viewMonth = 12;
+			viewYear -= 1;
+		} else if (viewMonth > 12) {
+			viewMonth = 1;
+			viewYear += 1;
+		}
+	}
+
+	function buildDays(loc: string, y: number, m: number) {
+		const jalali = loc === 'fa';
+		const length = jalali ? jalaliMonthLength(y, m) : new Date(Date.UTC(y, m, 0)).getUTCDate();
+		const days: { label: string; iso: string }[] = [];
+		for (let d = 1; d <= length; d += 1) {
+			const iso = jalali ? toGregorian(`${y}/${pad2(m)}/${pad2(d)}`) : `${y}-${pad2(m)}-${pad2(d)}`;
+			if (iso) days.push({ label: String(d), iso });
+		}
+		return days;
+	}
+
+	$: days = open ? buildDays(dateLocale, viewYear, viewMonth) : [];
+	$: firstDay = days.length > 0 ? days[0].iso : '';
+	$: firstWeekday = firstDay ? new Date(`${firstDay}T00:00:00Z`).getUTCDay() : 0;
+	// Persian weeks start on Saturday, English weeks on Sunday.
+	$: offset = dateLocale === 'fa' ? (firstWeekday + 1) % 7 : firstWeekday;
+	$: weekdays = dateLocale === 'fa' ? JALALI_WEEKDAYS : GREGORIAN_WEEKDAYS;
+	$: monthLabel = `${dateLocale === 'fa' ? JALALI_MONTHS[viewMonth - 1] : GREGORIAN_MONTHS[viewMonth - 1]} ${viewYear}`;
+
+	function pick(iso: string) {
+		const changed = iso !== value;
+		value = iso;
+		synced = iso;
+		syncedLocale = dateLocale;
+		text = formatDayInput(iso, dateLocale);
+		invalid = false;
+		open = false;
+		if (changed) dispatch('change', iso);
 	}
 </script>
 
-<input
-	{id}
-	{required}
-	class="input"
-	class:input-sm={small}
-	class:w-36={!fullWidth}
-	class:w-full={fullWidth}
-	class:border-error-500={invalid}
-	aria-invalid={invalid}
-	dir="ltr"
-	inputmode="numeric"
-	placeholder={dateLocale === 'fa' ? '1405/01/01' : '2026-03-21'}
-	value={text}
-	on:input={handleInput}
-	on:blur={handleBlur}
-/>
+<div class="relative" class:w-36={!fullWidth} class:w-full={fullWidth}>
+	<input
+		{id}
+		{required}
+		class="input pe-8"
+		class:input-sm={small}
+		class:border-error-500={invalid}
+		aria-invalid={invalid}
+		dir="ltr"
+		inputmode="numeric"
+		placeholder={dateLocale === 'fa' ? '1405/01/01' : '2026-03-21'}
+		value={text}
+		on:input={handleInput}
+		on:blur={handleBlur}
+	/>
+	<button
+		type="button"
+		class="absolute inset-y-0 end-1 flex items-center px-1 text-muted hover:text-[var(--app-ink)]"
+		aria-label={t('date.choose')}
+		aria-expanded={open}
+		on:click={togglePicker}
+	>
+		<svg class="{small ? 'h-3.5 w-3.5' : 'h-4 w-4'}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+			<rect x="3" y="4" width="18" height="18" rx="2" />
+			<path stroke-linecap="round" d="M16 2v4M8 2v4M3 10h18" />
+		</svg>
+	</button>
+	{#if open}
+		<div
+			class="absolute top-full start-0 z-40 mt-1 w-60 rounded-lg border p-2 shadow-lg"
+			style="border-color: var(--app-border); background: var(--app-panel);"
+		>
+			<div class="mb-1 flex items-center justify-between gap-1">
+				<button
+					type="button"
+					class="btn btn-ghost btn-sm !min-h-0 !px-2 !py-1"
+					aria-label={t('date.prevMonth')}
+					on:click={() => shiftMonth(-1)}
+				>
+					‹
+				</button>
+				<span class="text-xs font-semibold">{monthLabel}</span>
+				<button
+					type="button"
+					class="btn btn-ghost btn-sm !min-h-0 !px-2 !py-1"
+					aria-label={t('date.nextMonth')}
+					on:click={() => shiftMonth(1)}
+				>
+					›
+				</button>
+			</div>
+			<div class="grid grid-cols-7 gap-0.5 text-center">
+				{#each weekdays as w}
+					<span class="py-1 text-[0.65rem] text-muted">{w}</span>
+				{/each}
+				{#each Array(offset) as _, i (i)}
+					<span></span>
+				{/each}
+				{#each days as day (day.iso)}
+					<button
+						type="button"
+						class="h-7 w-7 rounded-md text-xs {day.iso === value
+							? 'bg-[var(--app-primary)] text-white'
+							: day.iso === today
+								? 'border border-[var(--app-primary)] text-[var(--app-primary)]'
+								: 'hover:bg-[var(--app-panel-muted)]'}"
+						on:click={() => pick(day.iso)}
+					>
+						{day.label}
+					</button>
+				{/each}
+			</div>
+			<button
+				type="button"
+				class="mt-1 w-full rounded-md py-1 text-xs text-muted hover:bg-[var(--app-panel-muted)]"
+				on:click={() => pick(today)}
+			>
+				{t('date.today')}
+			</button>
+		</div>
+	{/if}
+</div>

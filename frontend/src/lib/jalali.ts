@@ -88,6 +88,13 @@ export function toJalali(iso: string | null | undefined): string {
 	return `${jy}/${pad(jm)}/${pad(jd)}`;
 }
 
+/** Number of days in a Solar Hijri month (month 12 is 30 in leap years). */
+export function jalaliMonthLength(jy: number, jm: number): number {
+	if (jm <= 6) return 31;
+	if (jm <= 11) return 30;
+	return jalCal(jy).leap === 0 ? 30 : 29;
+}
+
 /** Solar Hijri `YYYY/MM/DD` (or `YYYY-MM-DD`, Persian digits too) to Gregorian. */
 export function toGregorian(jalali: string | null | undefined): string | null {
 	const text = latinDigits((jalali ?? '').trim()).replace(/[-.]/g, '/');

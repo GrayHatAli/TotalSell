@@ -13,7 +13,7 @@
 	} from '$lib/api/products';
 	import { listCategories, type Category } from '$lib/api/categories';
 	import { listTags, type Tag } from '$lib/api/tags';
-	import { formatDate } from '$lib/dates';
+	import { formatDate, localDay } from '$lib/dates';
 	import BarcodeScanner from '$lib/components/BarcodeScanner.svelte';
 	import DateInput from '$lib/components/DateInput.svelte';
 	import TagPicker from '$lib/components/TagPicker.svelte';
@@ -57,6 +57,7 @@
 		batch_number: string;
 		expiry_date: string;
 		expiry_enabled: boolean;
+		purchase_date: string;
 		calendar: 'jalali' | 'gregorian';
 		quantity: string;
 		unit_cost: string;
@@ -121,6 +122,7 @@
 				batch_number: '',
 				expiry_date: '',
 				expiry_enabled: false,
+				purchase_date: localDay(),
 				calendar: $locale === 'fa' ? 'jalali' : 'gregorian',
 				quantity: '',
 				unit_cost: ''
@@ -371,6 +373,7 @@
 			.map((b) => ({
 				batch_number: b.batch_number.trim() || undefined,
 				expiry_date: b.expiry_enabled && b.expiry_date ? b.expiry_date : undefined,
+				purchase_date: b.purchase_date || undefined,
 				quantity: parseFloat(b.quantity.replace(/,/g, '')),
 				unit_cost: parseMoneyInput(b.unit_cost) ?? 0
 			}));
@@ -612,7 +615,7 @@
 				<select id="prod-cat" class="select" bind:value={formData.category_id}>
 					<option value="">{t('categories.none')}</option>
 					{#each categories as cat}
-						<option value={cat.id}>{cat.name}</option>
+						<option value={cat.id.toString()}>{cat.name}</option>
 					{/each}
 				</select>
 			</div>
@@ -733,6 +736,10 @@
 								</div>
 							</div>
 						{/if}
+						<label class="w-32 space-y-1">
+							<span class="text-xs text-muted">{t('products.purchaseDate')}</span>
+							<DateInput bind:value={batch.purchase_date} calendar={batch.calendar} small fullWidth />
+						</label>
 						<label class="w-36 space-y-1">
 							<span class="text-xs text-muted">{t('products.batchCost')}</span>
 							<input

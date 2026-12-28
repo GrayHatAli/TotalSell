@@ -101,7 +101,7 @@ def test_opening_batch_generates_number_and_ignores_absent_expiry(client):
         json={
             "name": "Batch Product",
             "product_type": "physical",
-            "batches": [{"quantity": 5, "unit_cost": 1000}],
+            "batches": [{"quantity": 5, "unit_cost": 1000, "purchase_date": "2026-06-15"}],
         },
         headers=headers,
     )
@@ -113,6 +113,17 @@ def test_opening_batch_generates_number_and_ignores_absent_expiry(client):
     assert lots[0]["batch_number"].startswith("AUTO-")
     assert lots[0]["expiry_date"] is None
     assert lots[0]["remaining_quantity"] == 5
+    # Batch cost fills the product purchase cost when it was left empty.
+    assert resp.json()["data"]["cost_price"] == 1000
+    stored = client.get(f"/api/v1/products/{product_id}", headers=headers).json()["data"]
+    assert stored["cost_price"] == 1000
+    # The batch is recorded as a purchase invoice dated at the batch purchase date.
+    purchases = client.get("/api/v1/purchase-invoices", headers=headers).json()["data"]
+    batch_purchase = [p for p in purchases if p["date"].startswith("2026-06-15")]
+    assert len(batch_purchase) == 1
+    assert batch_purchase[0]["number"].startswith("INV-P-")
+    assert batch_purchase[0]["total"] == 5000.0
+    assert batch_purchase[0]["payment_status"] == "unpaid"
 
 
 def test_list_sort_ignores_non_column_names(client):

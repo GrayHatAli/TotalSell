@@ -19,9 +19,10 @@ class ProductBase(BaseModel):
 
 
 class ProductBatchCreate(BaseModel):
-    """An opening-stock batch entered on the product form."""
+    """A received batch entered on the product form (saved as a purchase)."""
     batch_number: str | None = Field(default=None, max_length=100)
     expiry_date: datetime | None = None
+    purchase_date: datetime | None = None
     quantity: float = Field(..., gt=0)
     unit_cost: float = Field(default=0, ge=0)
 

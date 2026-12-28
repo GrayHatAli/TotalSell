@@ -28,6 +28,7 @@ export interface Product {
 export interface ProductBatchPayload {
 	batch_number?: string;
 	expiry_date?: string;
+	purchase_date?: string;
 	quantity: number;
 	unit_cost: number;
 }
