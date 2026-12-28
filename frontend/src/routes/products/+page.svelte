@@ -204,6 +204,12 @@
 		}
 	}
 
+	function addCreatedTag(tag: Tag) {
+		if (!tags.some((item) => item.id === tag.id)) {
+			tags = [...tags, tag];
+		}
+	}
+
 	async function loadProducts(targetPage = page, targetSize = pageSize) {
 		loading = true;
 		try {
@@ -757,7 +763,7 @@
 		</div>
 		<div>
 			<span class="mb-1 block text-sm font-medium">{t('products.tags')}</span>
-			<TagPicker {tags} bind:selectedIds={formData.selectedTagIds} placeholder={t('products.tagsSearch')} />
+			<TagPicker {tags} bind:selectedIds={formData.selectedTagIds} placeholder={t('products.tagsSearch')} on:created={(e) => addCreatedTag(e.detail)} />
 			{#if suggestedTags.length > 0}
 				<div class="mt-2">
 					<span class="mb-1 block text-xs font-medium text-muted">{t('products.suggestedTags')}</span>

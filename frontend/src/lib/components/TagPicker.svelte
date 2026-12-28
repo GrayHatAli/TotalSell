@@ -1,19 +1,30 @@
 <script lang="ts">
+	import { createEventDispatcher } from 'svelte';
 	import { t } from '$lib/i18n';
+	import { createTag, type Tag } from '$lib/api/tags';
 
-	export let tags: { id: number; name: string; color?: string | null }[] = [];
+	export let tags: Tag[] = [];
 	export let selectedIds: number[] = [];
 	export let placeholder = '';
 
+	const dispatch = createEventDispatcher<{ created: Tag }>();
+
 	let query = '';
 	let open = false;
+	let newColor = '#64748b';
+	let creating = false;
+	let createError = '';
 
 	$: selectedTags = selectedIds
 		.map((id) => tags.find((tag) => tag.id === id))
-		.filter((tag): tag is { id: number; name: string; color?: string | null } => !!tag);
+		.filter((tag): tag is Tag => !!tag);
+	$: trimmedQuery = query.trim();
 	$: filtered = tags.filter(
-		(tag) => !selectedIds.includes(tag.id) && tag.name.toLowerCase().includes(query.trim().toLowerCase())
+		(tag) => !selectedIds.includes(tag.id) && tag.name.toLowerCase().includes(trimmedQuery.toLowerCase())
 	);
+	$: canCreate =
+		trimmedQuery.length > 0 &&
+		!tags.some((tag) => tag.name.toLowerCase() === trimmedQuery.toLowerCase());
 
 	function addTag(id: number) {
 		if (!selectedIds.includes(id)) selectedIds = [...selectedIds, id];
@@ -23,6 +34,25 @@
 
 	function removeTag(id: number) {
 		selectedIds = selectedIds.filter((x) => x !== id);
+	}
+
+	async function createNewTag() {
+		const name = trimmedQuery;
+		if (!name || creating) return;
+		creating = true;
+		createError = '';
+		try {
+			const tag = await createTag({ name, color: newColor });
+			tags = [...tags, tag];
+			selectedIds = [...selectedIds, tag.id];
+			dispatch('created', tag);
+			query = '';
+			open = false;
+		} catch (e) {
+			createError = e instanceof Error ? e.message : t('common.error');
+		} finally {
+			creating = false;
+		}
 	}
 
 	function tagColor(tag: { color?: string | null }): string {
@@ -72,10 +102,33 @@
 						{tag.name}
 					</button>
 				</li>
-			{:else}
-				<li class="px-2 py-1.5 text-xs text-muted">{t('products.noTagsFound')}</li>
 			{/each}
+			{#if filtered.length === 0 && !canCreate}
+				<li class="px-2 py-1.5 text-xs text-muted">{t('products.noTagsFound')}</li>
+			{/if}
+			{#if canCreate}
+				<li class="flex items-center gap-2 border-t px-2 py-1.5" style="border-color: var(--app-border);">
+					<input
+						type="color"
+						class="h-6 w-6 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0"
+						bind:value={newColor}
+						title={t('products.createTagColor')}
+						aria-label={t('products.createTagColor')}
+					/>
+					<button
+						type="button"
+						class="flex-1 text-start text-sm font-medium text-[var(--app-primary)]"
+						disabled={creating}
+						on:mousedown|preventDefault={createNewTag}
+					>
+						{creating ? t('products.creatingTag') : t('products.createTag').replace('{name}', trimmedQuery)}
+					</button>
+				</li>
+			{/if}
 		</ul>
+	{/if}
+	{#if createError}
+		<p class="mt-1 text-xs text-error-700 dark:text-error-300">{createError}</p>
 	{/if}
 
 	{#if selectedTags.length > 0}
