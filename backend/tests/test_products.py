@@ -94,6 +94,27 @@ def test_product_search_all_columns(client):
     assert resp.json()["meta"]["total"] == 0
 
 
+def test_opening_batch_generates_number_and_ignores_absent_expiry(client):
+    headers = login(client)
+    resp = client.post(
+        "/api/v1/products",
+        json={
+            "name": "Batch Product",
+            "product_type": "physical",
+            "batches": [{"quantity": 5, "unit_cost": 1000}],
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    product_id = resp.json()["meta"]["id"]
+
+    lots = client.get(f"/api/v1/products/{product_id}/inventory", headers=headers).json()["data"]["lots"]
+    assert len(lots) == 1
+    assert lots[0]["batch_number"].startswith("AUTO-")
+    assert lots[0]["expiry_date"] is None
+    assert lots[0]["remaining_quantity"] == 5
+
+
 def test_list_sort_ignores_non_column_names(client):
     headers = login(client)
     for path in ("products", "customers", "suppliers", "categories"):

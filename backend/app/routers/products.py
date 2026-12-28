@@ -54,6 +54,9 @@ def _add_opening_batches(db: Session, product: Product, batches, user_id: int | 
         )
         db.add(lot)
         db.flush()
+        # Batch number is optional on the form; generate one when it is empty.
+        if not lot.batch_number:
+            lot.batch_number = f"AUTO-{lot.id:06d}"
         db.add(
             InventoryMovement(
                 product_id=product.id,
@@ -62,7 +65,7 @@ def _add_opening_batches(db: Session, product: Product, batches, user_id: int | 
                 unit_cost=cost,
                 reference_type="OPENING_STOCK",
                 reference_id=lot.id,
-                note=f"Batch {lot.batch_number}" if lot.batch_number else "Opening batch",
+                note=f"Batch {lot.batch_number}",
             )
         )
         if cost > 0:
