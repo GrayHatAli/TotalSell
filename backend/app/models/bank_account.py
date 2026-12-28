@@ -15,6 +15,7 @@ class BankAccount(TimestampMixin, Base):
     account_type: Mapped[str] = mapped_column(String(50), nullable=False, default="bank", index=True)
     iban: Mapped[str | None] = mapped_column(String(34), nullable=True)
     account_number: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    card_number: Mapped[str | None] = mapped_column(String(50), nullable=True)
     bank_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     opening_balance: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, default=0)
     current_balance: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, default=0)

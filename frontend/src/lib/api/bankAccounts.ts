@@ -6,6 +6,7 @@ export interface BankAccount {
 	account_type: string;
 	iban?: string;
 	account_number?: string;
+	card_number?: string;
 	bank_name?: string;
 	opening_balance: number;
 	current_balance: number;

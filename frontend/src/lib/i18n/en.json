@@ -399,6 +399,7 @@
 	"bankAccounts.bankName": "Bank Name",
 	"bankAccounts.accountNumber": "Account Number",
 	"bankAccounts.iban": "IBAN",
+	"bankAccounts.cardNumber": "Card Number",
 	"bankAccounts.openingBalance": "Opening Balance",
 	"bankAccounts.notes": "Notes",
 	"bankAccounts.typeBank": "Bank",

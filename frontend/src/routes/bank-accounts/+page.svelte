@@ -7,7 +7,7 @@
 	import Pagination from '$lib/components/Pagination.svelte';
 	import { sortableTable } from '$lib/actions/sortableTable';
 
-	let accounts: { id: number; name: string; account_type: string; bank_name?: string; current_balance: number; active: boolean }[] = [];
+	let accounts: { id: number; name: string; account_type: string; bank_name?: string; account_number?: string; card_number?: string; iban?: string; current_balance: number; active: boolean }[] = [];
 	let loading = true;
 	let page = 1;
 	let pageSize = 20;
@@ -15,7 +15,7 @@
 	let error = '';
 	let showModal = false;
 	let editingId: number | null = null;
-	let form = { name: '', account_type: 'bank', iban: '', account_number: '', bank_name: '', opening_balance: 0, notes: '', active: true };
+	let form = { name: '', account_type: 'bank', iban: '', account_number: '', card_number: '', bank_name: '', opening_balance: 0, notes: '', active: true };
 
 	onMount(async () => {
 		await load();
@@ -55,13 +55,23 @@
 
 	function openCreate() {
 		editingId = null;
-		form = { name: '', account_type: 'bank', iban: '', account_number: '', bank_name: '', opening_balance: 0, notes: '', active: true };
+		form = { name: '', account_type: 'bank', iban: '', account_number: '', card_number: '', bank_name: '', opening_balance: 0, notes: '', active: true };
 		showModal = true;
 	}
 
 	function openEdit(row: any) {
 		editingId = row.id;
-		form = { ...row };
+		form = {
+			name: row.name ?? '',
+			account_type: row.account_type ?? 'bank',
+			iban: row.iban ?? '',
+			account_number: row.account_number ?? '',
+			card_number: row.card_number ?? '',
+			bank_name: row.bank_name ?? '',
+			opening_balance: row.opening_balance ?? 0,
+			notes: row.notes ?? '',
+			active: row.active ?? true
+		};
 		showModal = true;
 	}
 
@@ -114,6 +124,7 @@
 						<th>{t('bankAccounts.name')}</th>
 						<th>{t('bankAccounts.type')}</th>
 						<th>{t('bankAccounts.bank')}</th>
+						<th>{t('bankAccounts.cardNumber')}</th>
 						<th>{t('bankAccounts.balance')}</th>
 						<th>{t('common.active')}</th>
 						<th class="text-end">{t('common.actions')}</th>
@@ -125,6 +136,7 @@
 							<td class="font-medium">{acc.name}</td>
 							<td>{acc.account_type}</td>
 							<td>{acc.bank_name || '—'}</td>
+							<td dir="ltr">{acc.card_number || '—'}</td>
 							<td>{Number(acc.current_balance).toLocaleString()}</td>
 							<td>
 								<span class="badge {acc.active ? 'variant-filled-success' : 'variant-filled-error'}">{acc.active ? t('common.active') : t('common.inactive')}</span>
@@ -170,6 +182,10 @@
 				<label class="space-y-1">
 					<span class="text-sm font-medium">{t('bankAccounts.iban')}</span>
 					<input class="input w-full" bind:value={form.iban} />
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('bankAccounts.cardNumber')}</span>
+					<input class="input w-full" dir="ltr" bind:value={form.card_number} />
 				</label>
 				<label class="space-y-1">
 					<span class="text-sm font-medium">{t('bankAccounts.openingBalance')}</span>

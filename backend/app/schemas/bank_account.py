@@ -8,6 +8,7 @@ class BankAccountBase(BaseModel):
     account_type: str = Field(default="bank", max_length=50)
     iban: str | None = Field(default=None, max_length=34)
     account_number: str | None = Field(default=None, max_length=50)
+    card_number: str | None = Field(default=None, max_length=50)
     bank_name: str | None = Field(default=None, max_length=255)
     opening_balance: float = Field(default=0, ge=0)
     notes: str | None = None
@@ -23,6 +24,7 @@ class BankAccountUpdate(BaseModel):
     account_type: str | None = Field(default=None, max_length=50)
     iban: str | None = Field(default=None, max_length=34)
     account_number: str | None = Field(default=None, max_length=50)
+    card_number: str | None = Field(default=None, max_length=50)
     bank_name: str | None = Field(default=None, max_length=255)
     opening_balance: float | None = Field(default=None, ge=0)
     notes: str | None = None

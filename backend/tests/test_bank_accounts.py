@@ -9,12 +9,13 @@ def login(client):
 
 def test_bank_account_crud(client):
     headers = login(client)
-    create = client.post("/api/v1/bank-accounts", json={"name": "Main Bank", "account_type": "bank", "opening_balance": 1000000}, headers=headers)
+    create = client.post("/api/v1/bank-accounts", json={"name": "Main Bank", "account_type": "bank", "opening_balance": 1000000, "card_number": "6037-9911-0000-1234"}, headers=headers)
     assert create.status_code == 200
     acc_id = create.json()["meta"]["id"]
 
     get_resp = client.get(f"/api/v1/bank-accounts/{acc_id}", headers=headers)
     assert get_resp.status_code == 200
+    assert get_resp.json()["data"]["card_number"] == "6037-9911-0000-1234"
 
     update = client.patch(f"/api/v1/bank-accounts/{acc_id}", json={"bank_name": "Test Bank"}, headers=headers)
     assert update.status_code == 200
