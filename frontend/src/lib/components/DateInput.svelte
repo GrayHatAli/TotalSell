@@ -9,25 +9,28 @@
 	export let id: string | undefined = undefined;
 	export let required = false;
 	export let fullWidth = false;
+	/** Force the calendar shown to the user; 'auto' follows the UI language. */
+	export let calendar: 'auto' | 'jalali' | 'gregorian' = 'auto';
 
 	const dispatch = createEventDispatcher<{ change: string }>();
 	let text = '';
 	let synced = '';
 	let syncedLocale = '';
 	let invalid = false;
+	$: dateLocale = calendar === 'jalali' ? 'fa' : calendar === 'gregorian' ? 'en' : $locale;
 
 	function show(iso: string): string {
-		return formatDayInput(iso, $locale);
+		return formatDayInput(iso, dateLocale);
 	}
 
 	function read(input: string): string | null {
-		return parseDayInput(input, $locale);
+		return parseDayInput(input, dateLocale);
 	}
 
-	// Also refresh on a locale switch, otherwise typed Jalali text outlives English.
-	$: if (value !== synced || $locale !== syncedLocale) {
+	// Also refresh on a calendar or locale switch, otherwise typed text goes stale.
+	$: if (value !== synced || dateLocale !== syncedLocale) {
 		synced = value;
-		syncedLocale = $locale;
+		syncedLocale = dateLocale;
 		text = show(value);
 		invalid = false;
 	}
@@ -59,7 +62,7 @@
 	aria-invalid={invalid}
 	dir="ltr"
 	inputmode="numeric"
-	placeholder={$locale === 'fa' ? '1405/01/01' : '2026-03-21'}
+	placeholder={dateLocale === 'fa' ? '1405/01/01' : '2026-03-21'}
 	value={text}
 	on:input={handleInput}
 	on:blur={handleBlur}
