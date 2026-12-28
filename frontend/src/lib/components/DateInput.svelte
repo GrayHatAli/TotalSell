@@ -9,6 +9,7 @@
 	export let id: string | undefined = undefined;
 	export let required = false;
 	export let fullWidth = false;
+	export let small = false;
 	/** Force the calendar shown to the user; 'auto' follows the UI language. */
 	export let calendar: 'auto' | 'jalali' | 'gregorian' = 'auto';
 
@@ -27,16 +28,19 @@
 		return parseDayInput(input, dateLocale);
 	}
 
-	// Also refresh on a calendar or locale switch, otherwise typed text goes stale.
+	// Reformat the text when the value, calendar or locale changes.
 	$: if (value !== synced || dateLocale !== syncedLocale) {
 		synced = value;
 		syncedLocale = dateLocale;
-		text = show(value);
+		text = formatDayInput(value, dateLocale);
 		invalid = false;
 	}
 
-	function handleInput() {
+	function handleInput(event: Event) {
 		invalid = false;
+		// Keep the bound text in sync with the DOM so a later calendar switch
+		// can reformat what the user typed.
+		text = (event.currentTarget as HTMLInputElement).value;
 		const gregorian = read(text);
 		if (gregorian && gregorian !== value) {
 			value = gregorian;
@@ -56,6 +60,7 @@
 	{id}
 	{required}
 	class="input"
+	class:input-sm={small}
 	class:w-36={!fullWidth}
 	class:w-full={fullWidth}
 	class:border-error-500={invalid}

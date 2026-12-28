@@ -127,7 +127,7 @@
 	"products.batchesHint": "Add opening stock batches with expiry date. Batches from purchases are entered on the purchase invoice.",
 	"products.addBatch": "Add batch",
 	"products.batchNumber": "Batch number",
-	"products.batchNumberAuto": "Auto",
+	"products.batchNumberAuto": "Auto if left empty",
 	"products.expiryDate": "Expiry date",
 	"products.hasExpiry": "Has expiry date",
 	"products.calendarJalali": "Jalali",

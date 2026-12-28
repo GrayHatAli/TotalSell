@@ -128,9 +128,17 @@
 		];
 	}
 
-	function toggleBatchExpiry(batch: BatchRow) {
-		batch.expiry_enabled = !batch.expiry_enabled;
-		if (!batch.expiry_enabled) batch.expiry_date = '';
+	// Replace the row object so Svelte sees the change and re-renders the row.
+	function updateBatch(idx: number, patch: Partial<BatchRow>) {
+		formData.batches = formData.batches.map((b, i) => (i === idx ? { ...b, ...patch } : b));
+	}
+
+	function toggleBatchExpiry(idx: number) {
+		const batch = formData.batches[idx];
+		updateBatch(
+			idx,
+			batch.expiry_enabled ? { expiry_enabled: false, expiry_date: '' } : { expiry_enabled: true }
+		);
 	}
 
 	function removeBatchRow(idx: number) {
@@ -656,19 +664,19 @@
 			{#each formData.batches as batch, idx}
 				<div class="space-y-2 rounded-lg border p-2" style="border-color: var(--app-border);">
 					<div class="flex items-end gap-2">
-						<label class="flex-1 space-y-1">
+						<label class="min-w-0 flex-1 space-y-1">
 							<span class="text-xs text-muted">{t('products.batchNumber')}</span>
 							<input
-								class="input w-full"
+								class="input input-sm w-full"
 								maxlength="100"
 								placeholder={t('products.batchNumberAuto')}
 								bind:value={batch.batch_number}
 							/>
 						</label>
-						<label class="w-28 space-y-1">
+						<label class="w-20 shrink-0 space-y-1">
 							<span class="text-xs text-muted">{t('products.batchQty')}</span>
 							<input
-								class="input w-full"
+								class="input input-sm w-full"
 								type="text"
 								inputmode="decimal"
 								dir="ltr"
@@ -689,32 +697,35 @@
 							type="button"
 							role="switch"
 							aria-checked={batch.expiry_enabled}
-							class="btn btn-sm {batch.expiry_enabled ? 'btn-primary' : 'variant-soft'}"
-							on:click={() => toggleBatchExpiry(batch)}
+							class="flex h-8 shrink-0 items-center gap-2"
+							on:click={() => toggleBatchExpiry(idx)}
 						>
-							{t('products.hasExpiry')}
+							<span class="switch" class:switch-on={batch.expiry_enabled}>
+								<span class="switch-thumb"></span>
+							</span>
+							<span class="text-xs text-muted">{t('products.hasExpiry')}</span>
 						</button>
 						{#if batch.expiry_enabled}
-							<div class="min-w-40 flex-1 space-y-1">
+							<div class="space-y-1">
 								<span class="block text-xs text-muted">{t('products.expiryDate')}</span>
-								<div class="flex items-end gap-2">
-									<div class="flex-1">
-										<DateInput bind:value={batch.expiry_date} calendar={batch.calendar} fullWidth />
+								<div class="flex items-end gap-1">
+									<div class="w-32">
+										<DateInput bind:value={batch.expiry_date} calendar={batch.calendar} small fullWidth />
 									</div>
 									<div class="inline-flex shrink-0 rounded-lg border p-0.5" style="border-color: var(--app-border);">
 										<button
 											type="button"
-											class="rounded-md px-2 py-1 text-xs {batch.calendar === 'jalali' ? 'bg-primary-500 text-white' : 'text-muted'}"
+											class="rounded-md px-2 py-0.5 text-xs {batch.calendar === 'jalali' ? 'bg-[var(--app-primary)] text-white' : 'text-muted'}"
 											aria-pressed={batch.calendar === 'jalali'}
-											on:click={() => (batch.calendar = 'jalali')}
+											on:click={() => updateBatch(idx, { calendar: 'jalali' })}
 										>
 											{t('products.calendarJalali')}
 										</button>
 										<button
 											type="button"
-											class="rounded-md px-2 py-1 text-xs {batch.calendar === 'gregorian' ? 'bg-primary-500 text-white' : 'text-muted'}"
+											class="rounded-md px-2 py-0.5 text-xs {batch.calendar === 'gregorian' ? 'bg-[var(--app-primary)] text-white' : 'text-muted'}"
 											aria-pressed={batch.calendar === 'gregorian'}
-											on:click={() => (batch.calendar = 'gregorian')}
+											on:click={() => updateBatch(idx, { calendar: 'gregorian' })}
 										>
 											{t('products.calendarGregorian')}
 										</button>
@@ -722,10 +733,10 @@
 								</div>
 							</div>
 						{/if}
-						<label class="flex-1 space-y-1">
+						<label class="w-36 space-y-1">
 							<span class="text-xs text-muted">{t('products.batchCost')}</span>
 							<input
-								class="input w-full"
+								class="input input-sm w-full"
 								type="text"
 								inputmode="decimal"
 								dir="ltr"

@@ -110,7 +110,7 @@
 	"products.batchesHint": "بچ‌های موجودی اولیه را همراه تاریخ انقضا اینجا وارد کنید. بچ‌های حاصل از خرید در فاکتور خرید ثبت می‌شوند.",
 	"products.addBatch": "افزودن بچ",
 	"products.batchNumber": "شماره بچ",
-	"products.batchNumberAuto": "خودکار",
+	"products.batchNumberAuto": "اگر خالی باشد، خودکار",
 	"products.expiryDate": "تاریخ انقضا",
 	"products.hasExpiry": "دارای تاریخ انقضا",
 	"products.calendarJalali": "شمسی",

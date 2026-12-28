@@ -253,6 +253,35 @@
 	}
 
 	/* ---------- Forms ---------- */
+	/* Toggle switch track: the thumb sits at the start when off and at the end when on. */
+	.switch {
+		display: inline-flex;
+		align-items: center;
+		justify-content: flex-start;
+		width: 2.25rem;
+		height: 1.25rem;
+		padding: 0.15rem;
+		border: 1px solid var(--app-border);
+		border-radius: 9999px;
+		background: var(--app-panel-muted);
+		flex-shrink: 0;
+		transition: background-color 140ms ease, border-color 140ms ease;
+	}
+
+	.switch-on {
+		justify-content: flex-end;
+		background: var(--app-primary);
+		border-color: var(--app-primary);
+	}
+
+	.switch-thumb {
+		width: 0.85rem;
+		height: 0.85rem;
+		border-radius: 9999px;
+		background: #ffffff;
+		box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+	}
+
 	.input,
 	.select,
 	textarea.input {
@@ -293,6 +322,13 @@
 		background-position: left 0.7rem center;
 		padding-inline-end: 0.75rem;
 		padding-inline-start: 2rem;
+	}
+
+	/* Compact field for dense rows such as product batches; must come after .input. */
+	.input.input-sm {
+		padding: 0.3rem 0.5rem;
+		font-size: 0.8rem;
+		border-radius: 0.5rem;
 	}
 
 	input[type='checkbox'] {
