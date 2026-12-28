@@ -53,6 +53,14 @@
 				return '';
 		}
 	}
+	type BatchRow = {
+		batch_number: string;
+		expiry_date: string;
+		expiry_enabled: boolean;
+		calendar: 'jalali' | 'gregorian';
+		quantity: string;
+		unit_cost: string;
+	};
 	let existingBatches: ProductBatch[] = [];
 	let formData = {
 		name: '',
@@ -65,7 +73,7 @@
 		min_stock: '',
 		category_id: '',
 		selectedTagIds: [] as number[],
-		batches: [] as { batch_number: string; expiry_date: string; quantity: string; unit_cost: string }[],
+		batches: [] as BatchRow[],
 		active: true
 	};
 
@@ -109,8 +117,20 @@
 	function addBatchRow() {
 		formData.batches = [
 			...formData.batches,
-			{ batch_number: '', expiry_date: '', quantity: '', unit_cost: '' }
+			{
+				batch_number: '',
+				expiry_date: '',
+				expiry_enabled: false,
+				calendar: $locale === 'fa' ? 'jalali' : 'gregorian',
+				quantity: '',
+				unit_cost: ''
+			}
 		];
+	}
+
+	function toggleBatchExpiry(batch: BatchRow) {
+		batch.expiry_enabled = !batch.expiry_enabled;
+		if (!batch.expiry_enabled) batch.expiry_date = '';
 	}
 
 	function removeBatchRow(idx: number) {
@@ -339,10 +359,10 @@
 			return;
 		}
 				const batchesPayload = formData.batches
-			.filter((b) => b.batch_number.trim() || b.expiry_date || b.quantity.trim() || b.unit_cost.trim())
+			.filter((b) => b.quantity.trim() || b.batch_number.trim() || b.unit_cost.trim() || (b.expiry_enabled && b.expiry_date))
 			.map((b) => ({
 				batch_number: b.batch_number.trim() || undefined,
-				expiry_date: b.expiry_date || undefined,
+				expiry_date: b.expiry_enabled && b.expiry_date ? b.expiry_date : undefined,
 				quantity: parseFloat(b.quantity.replace(/,/g, '')),
 				unit_cost: parseMoneyInput(b.unit_cost) ?? 0
 			}));
@@ -634,27 +654,74 @@
 				</div>
 			{/if}
 			{#each formData.batches as batch, idx}
-				<div class="grid grid-cols-1 items-end gap-2 sm:grid-cols-5">
-					<label class="space-y-1 sm:col-span-2">
-						<span class="text-xs text-muted">{t('products.batchNumber')}</span>
-						<input class="input w-full" maxlength="100" bind:value={batch.batch_number} />
-					</label>
-					<label class="space-y-1">
-						<span class="text-xs text-muted">{t('products.expiryDate')}</span>
-						<DateInput bind:value={batch.expiry_date} fullWidth />
-					</label>
-					<label class="space-y-1">
-						<span class="text-xs text-muted">{t('products.batchQty')}</span>
-						<input
-							class="input w-full"
-							type="text"
-							inputmode="decimal"
-							dir="ltr"
-							bind:value={batch.quantity}
-							on:input={(e) => (batch.quantity = e.currentTarget.value.replace(/[^\d.]/g, ''))}
-						/>
-					</label>
-					<div class="flex items-end gap-1">
+				<div class="space-y-2 rounded-lg border p-2" style="border-color: var(--app-border);">
+					<div class="flex items-end gap-2">
+						<label class="flex-1 space-y-1">
+							<span class="text-xs text-muted">{t('products.batchNumber')}</span>
+							<input
+								class="input w-full"
+								maxlength="100"
+								placeholder={t('products.batchNumberAuto')}
+								bind:value={batch.batch_number}
+							/>
+						</label>
+						<label class="w-28 space-y-1">
+							<span class="text-xs text-muted">{t('products.batchQty')}</span>
+							<input
+								class="input w-full"
+								type="text"
+								inputmode="decimal"
+								dir="ltr"
+								bind:value={batch.quantity}
+								on:input={(e) => (batch.quantity = e.currentTarget.value.replace(/[^\d.]/g, ''))}
+							/>
+						</label>
+						<button
+							type="button"
+							class="btn btn-sm variant-soft-error"
+							title={t('common.delete')}
+							aria-label={t('common.delete')}
+							on:click={() => removeBatchRow(idx)}>×</button
+						>
+					</div>
+					<div class="flex flex-wrap items-end gap-2">
+						<button
+							type="button"
+							role="switch"
+							aria-checked={batch.expiry_enabled}
+							class="btn btn-sm {batch.expiry_enabled ? 'btn-primary' : 'variant-soft'}"
+							on:click={() => toggleBatchExpiry(batch)}
+						>
+							{t('products.hasExpiry')}
+						</button>
+						{#if batch.expiry_enabled}
+							<div class="min-w-40 flex-1 space-y-1">
+								<span class="block text-xs text-muted">{t('products.expiryDate')}</span>
+								<div class="flex items-end gap-2">
+									<div class="flex-1">
+										<DateInput bind:value={batch.expiry_date} calendar={batch.calendar} fullWidth />
+									</div>
+									<div class="inline-flex shrink-0 rounded-lg border p-0.5" style="border-color: var(--app-border);">
+										<button
+											type="button"
+											class="rounded-md px-2 py-1 text-xs {batch.calendar === 'jalali' ? 'bg-primary-500 text-white' : 'text-muted'}"
+											aria-pressed={batch.calendar === 'jalali'}
+											on:click={() => (batch.calendar = 'jalali')}
+										>
+											{t('products.calendarJalali')}
+										</button>
+										<button
+											type="button"
+											class="rounded-md px-2 py-1 text-xs {batch.calendar === 'gregorian' ? 'bg-primary-500 text-white' : 'text-muted'}"
+											aria-pressed={batch.calendar === 'gregorian'}
+											on:click={() => (batch.calendar = 'gregorian')}
+										>
+											{t('products.calendarGregorian')}
+										</button>
+									</div>
+								</div>
+							</div>
+						{/if}
 						<label class="flex-1 space-y-1">
 							<span class="text-xs text-muted">{t('products.batchCost')}</span>
 							<input
@@ -666,13 +733,6 @@
 								on:input={(e) => (batch.unit_cost = formatMoneyInput(e.currentTarget.value))}
 							/>
 						</label>
-						<button
-							type="button"
-							class="btn btn-sm variant-soft-error"
-							title={t('common.delete')}
-							aria-label={t('common.delete')}
-							on:click={() => removeBatchRow(idx)}>×</button
-						>
 					</div>
 				</div>
 			{/each}
