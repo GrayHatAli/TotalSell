@@ -37,3 +37,22 @@ export async function saveBusinessProfile(payload: BusinessProfilePayload): Prom
 	if (!body.success || !body.data) throw new Error(body.error?.message || 'Failed to save business profile');
 	return body.data;
 }
+
+export interface BarcodeIntegration {
+	barcodenest_api_key_set: boolean;
+}
+
+export async function getBarcodeIntegration(): Promise<BarcodeIntegration> {
+	const body = await apiRequest<BarcodeIntegration>('/business-profile/integrations');
+	if (!body.success || !body.data) throw new Error(body.error?.message || 'Failed to load barcode integration');
+	return body.data;
+}
+
+export async function saveBarcodeIntegration(barcodenest_api_key: string | null): Promise<BarcodeIntegration> {
+	const body = await apiRequest<BarcodeIntegration>('/business-profile/integrations', {
+		method: 'PUT',
+		body: JSON.stringify({ barcodenest_api_key })
+	});
+	if (!body.success || !body.data) throw new Error(body.error?.message || 'Failed to save barcode integration');
+	return body.data;
+}

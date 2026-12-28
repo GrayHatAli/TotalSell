@@ -36,7 +36,7 @@ export async function barcodeLookup(code: string): Promise<BarcodeLookupResult> 
 
 /**
  * Look up a barcode against the local catalog first and, if missing, against
- * online sources (Open Food Facts + optional barcodeNest fallback, both proxied
+ * online sources (Open Food Facts + UPCitemdb + optional barcodeNest, all proxied
  * by the backend). Never throws for "not found" — callers inspect `found`.
  */
 export async function onlineBarcodeLookup(code: string): Promise<OnlineBarcodeLookupResult> {

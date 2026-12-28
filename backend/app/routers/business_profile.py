@@ -6,7 +6,12 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.business_profile import BusinessProfile
 from app.models.user import User
-from app.schemas.business_profile import BusinessProfileResponse, BusinessProfileUpdate
+from app.schemas.business_profile import (
+    BarcodeIntegrationResponse,
+    BarcodeIntegrationUpdate,
+    BusinessProfileResponse,
+    BusinessProfileUpdate,
+)
 from app.schemas.common import ok
 from app.services.auth import audit_event, get_current_admin, get_current_user
 
@@ -14,7 +19,9 @@ router = APIRouter(prefix="/business-profile", tags=["business-profile"])
 
 
 def _payload(profile: BusinessProfile) -> dict:
-    return BusinessProfileResponse.model_validate(profile).model_dump(mode="json")
+    data = BusinessProfileResponse.model_validate(profile).model_dump(mode="json")
+    data["barcodenest_api_key_set"] = bool(profile.barcodenest_api_key)
+    return data
 
 
 def _get_profile(db: Session) -> BusinessProfile | None:
@@ -66,3 +73,38 @@ def save_business_profile(
         details=f"store_name={profile.store_name} currency={profile.currency}",
     )
     return ok(_payload(profile))
+
+
+@router.get("/integrations")
+def get_integrations(db: Session = Depends(get_db), _user: User = Depends(get_current_admin)):
+    profile = _get_profile(db)
+    return ok(BarcodeIntegrationResponse(barcodenest_api_key_set=bool(profile and profile.barcodenest_api_key)).model_dump())
+
+
+@router.put("/integrations")
+def save_integrations(
+    payload: BarcodeIntegrationUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_admin),
+):
+    profile = _get_profile(db)
+    if profile is None:
+        profile = BusinessProfile(
+            id=1,
+            store_name="",
+            currency="IRT",
+            fiscal_year=date.today().year,
+        )
+        db.add(profile)
+    if "barcodenest_api_key" in payload.model_fields_set:
+        value = (payload.barcodenest_api_key or "").strip() or None
+        profile.barcodenest_api_key = value
+    db.commit()
+    db.refresh(profile)
+    audit_event(
+        db,
+        "barcode_integration_updated",
+        actor_user_id=user.id,
+        details=f"barcodenest_api_key_set={bool(profile.barcodenest_api_key)}",
+    )
+    return ok(BarcodeIntegrationResponse(barcodenest_api_key_set=bool(profile.barcodenest_api_key)).model_dump())

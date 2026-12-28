@@ -18,3 +18,5 @@ class BusinessProfile(TimestampMixin, Base):
     address: Mapped[str | None] = mapped_column(Text, nullable=True)
     tax_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     invoice_footer: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Optional BarcodeNest API key, editable by an admin in Settings.
+    barcodenest_api_key: Mapped[str | None] = mapped_column(String(255), nullable=True)

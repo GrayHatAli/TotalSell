@@ -6,6 +6,7 @@ from sqlalchemy import String, cast, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.database import get_db
+from app.models.business_profile import BusinessProfile
 from app.models.category import Category
 from app.models.inventory import InventoryLot, InventoryMovement
 from app.models.product import Product
@@ -156,7 +157,9 @@ def barcode_lookup_online(code: str = Query(...), db: Session = Depends(get_db),
             },
         })
 
-    info = lookup_barcode_online(code)
+    profile = db.get(BusinessProfile, 1)
+    api_key = (profile.barcodenest_api_key if profile else None) or None
+    info = lookup_barcode_online(code, api_key) if api_key else lookup_barcode_online(code)
     if info:
         return ok({"found": True, "local": False, "product": info})
     return ok({"found": False, "local": False, "source": None, "product": None})

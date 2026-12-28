@@ -349,8 +349,10 @@
 				const sourceLabel =
 					p.source === 'openfoodfacts'
 						? 'Open Food Facts'
-						: p.source === 'barcodenest'
-							? 'BarcodeNest'
+						: p.source === 'upcitemdb'
+							? 'UPCitemdb'
+							: p.source === 'barcodenest'
+								? 'BarcodeNest'
 							: (res.source || p.source || t('products.sourceOnline'));
 				scanNote = t('products.lookupFound').replace('{source}', sourceLabel);
 				scanNoteType = 'success';

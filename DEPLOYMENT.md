@@ -20,7 +20,7 @@ deploys to Vercel with caveats (see "Option B: everything on Vercel" below).
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | backend | Used by `python -m app.seed` to create the first admin user (idempotent). |
 | `CORS_ORIGINS` | backend | Comma-separated browser origins, e.g. `https://app.example.com`. Must include the deployed frontend origin. |
 | `ENVIRONMENT` | backend | `development` \| `test` \| `production` |
-| `BARCODENEST_API_KEY` | backend | Optional. Online barcode lookup fallback. |
+| `BARCODENEST_API_KEY` | backend | Optional. Online barcode lookup fallback; can also be saved in Settings > Barcode lookup service (Open Food Facts and UPCitemdb are used first with no key). |
 | `BACKUP_INTERVAL_SECONDS` | backup | Seconds between dumps in the compose `backup` service (default 86400). |
 | `BACKUP_KEEP` | backup | Dumps to keep in `backend/backups/`; older ones are deleted after each dump (default 7). |
 | `AUDIT_RETENTION_DAYS` | backend | Days an audit row is kept (default 90). Older rows are deleted at startup and once a day. |

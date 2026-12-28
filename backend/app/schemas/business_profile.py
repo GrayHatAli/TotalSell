@@ -25,7 +25,17 @@ class BusinessProfileUpdate(BusinessProfileBase):
 
 class BusinessProfileResponse(BusinessProfileBase):
     id: int
+    # Never return the key itself, only whether one is saved.
+    barcodenest_api_key_set: bool = False
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
     model_config = {"from_attributes": True}
+
+
+class BarcodeIntegrationUpdate(BaseModel):
+    barcodenest_api_key: str | None = Field(default=None, max_length=255)
+
+
+class BarcodeIntegrationResponse(BaseModel):
+    barcodenest_api_key_set: bool

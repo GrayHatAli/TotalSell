@@ -4,7 +4,7 @@
 	import { listAuditLogs, type AuditLogRow } from '$lib/api/audit';
 	import { listFiscalYearLocks, lockFiscalYear, unlockFiscalYear, type FiscalYearLock } from '$lib/api/periods';
 	import { createAccount, listAccounts, type Account } from '$lib/api/accounts';
-	import { CURRENCY_OPTIONS, getBusinessProfile, saveBusinessProfile, type BusinessProfile } from '$lib/api/businessProfile';
+	import { CURRENCY_OPTIONS, getBarcodeIntegration, getBusinessProfile, saveBarcodeIntegration, saveBusinessProfile, type BusinessProfile } from '$lib/api/businessProfile';
 	import { businessProfile } from '$lib/stores/businessProfile';
 	import { t, locale } from '$lib/i18n';
 	import { accountName, accountTypeLabel } from '$lib/accountLabels';
@@ -61,6 +61,11 @@
 	let profileError = '';
 	let profileSaved = false;
 	let savingProfile = false;
+	let barcodeKey = '';
+	let barcodeKeySet = false;
+	let barcodeError = '';
+	let barcodeSaved = false;
+	let savingBarcode = false;
 
 	// Nullable API fields are shown as empty inputs.
 	function toFormProfile(data: BusinessProfile): BusinessProfile {
@@ -88,6 +93,7 @@
 			loadAudit();
 			loadFiscalYears();
 			loadAccounts();
+			loadBarcodeIntegration();
 		}
 	}
 
@@ -99,6 +105,34 @@
 			profileError = e instanceof Error ? e.message : t('common.loadFailed');
 		} finally {
 			profileLoaded = true;
+		}
+	}
+
+	async function loadBarcodeIntegration() {
+		barcodeError = '';
+		try {
+			const res = await getBarcodeIntegration();
+			barcodeKeySet = res.barcodenest_api_key_set;
+		} catch (e) {
+			barcodeError = e instanceof Error ? e.message : t('common.loadFailed');
+		}
+	}
+
+	async function handleSaveBarcodeKey(remove = false) {
+		barcodeError = '';
+		barcodeSaved = false;
+		const value = barcodeKey.trim();
+		if (!remove && !value) return;
+		savingBarcode = true;
+		try {
+			const res = await saveBarcodeIntegration(remove ? null : value);
+			barcodeKeySet = res.barcodenest_api_key_set;
+			barcodeKey = '';
+			barcodeSaved = true;
+		} catch (e) {
+			barcodeError = e instanceof Error ? e.message : t('common.saveFailed');
+		} finally {
+			savingBarcode = false;
 		}
 	}
 
@@ -366,6 +400,45 @@
 					<button class="btn btn-primary" type="submit" disabled={savingProfile}>{t('common.save')}</button>
 				</div>
 			</form>
+		</div>
+	{/if}
+
+	{#if $currentUser?.is_admin}
+		<div id="integrations" class="card p-6 space-y-4">
+			<h2 class="text-xl font-semibold">{t('settings.integrations')}</h2>
+			<p class="text-sm text-muted">{t('settings.integrationsHint')}</p>
+
+			<form class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end" on:submit|preventDefault={() => handleSaveBarcodeKey(false)}>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('settings.barcodeNestKey')}</span>
+					<input
+						class="input w-full"
+						type="password"
+						autocomplete="off"
+						dir="ltr"
+						bind:value={barcodeKey}
+						placeholder={barcodeKeySet ? t('settings.barcodeKeySetHint') : t('settings.barcodeKeyPlaceholder')}
+					/>
+				</label>
+				<div class="flex flex-wrap gap-2">
+					<button class="btn btn-primary" type="submit" disabled={savingBarcode || !barcodeKey.trim()}>
+						{t('common.save')}
+					</button>
+					{#if barcodeKeySet}
+						<button class="btn variant-soft-error" type="button" disabled={savingBarcode} on:click={() => handleSaveBarcodeKey(true)}>
+							{t('settings.removeKey')}
+						</button>
+					{/if}
+				</div>
+			</form>
+
+			{#if barcodeError}
+				<ErrorBanner message={barcodeError} />
+			{:else if barcodeSaved}
+				<p class="text-sm font-medium text-emerald-700">{t('settings.barcodeKeySaved')}</p>
+			{:else if barcodeKeySet}
+				<p class="text-xs text-muted">{t('settings.barcodeKeySavedHint')}</p>
+			{/if}
 		</div>
 	{/if}
 

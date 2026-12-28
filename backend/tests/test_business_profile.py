@@ -34,6 +34,24 @@ def test_admin_saves_business_profile(client):
     assert fetched["store_name"] == "My Store"
 
 
+def test_admin_saves_barcode_integration_key(client):
+    admin = login(client)
+
+    assert client.get("/api/v1/business-profile/integrations", headers=admin).json()["data"]["barcodenest_api_key_set"] is False
+
+    saved = client.put("/api/v1/business-profile/integrations", json={"barcodenest_api_key": " secret-key "}, headers=admin)
+    assert saved.status_code == 200
+    assert saved.json()["data"] == {"barcodenest_api_key_set": True}
+
+    # The key itself is never returned by either endpoint.
+    fetched = client.get("/api/v1/business-profile", headers=admin).json()["data"]
+    assert fetched["barcodenest_api_key_set"] is True
+    assert "secret-key" not in str(fetched)
+
+    removed = client.put("/api/v1/business-profile/integrations", json={"barcodenest_api_key": None}, headers=admin)
+    assert removed.json()["data"]["barcodenest_api_key_set"] is False
+
+
 def test_staff_cannot_save_business_profile(client):
     admin = login(client)
     created = client.post(
@@ -51,6 +69,7 @@ def test_staff_cannot_save_business_profile(client):
         headers=staff,
     )
     assert forbidden.status_code == 403
+    assert client.get("/api/v1/business-profile/integrations", headers=staff).status_code == 403
 
     db = SessionLocal()
     try:
