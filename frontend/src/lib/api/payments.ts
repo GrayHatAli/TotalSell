@@ -7,6 +7,7 @@ export interface Payment {
 	amount: number;
 	method: string;
 	bank_account_id?: number;
+	supplier_bank_account_id?: number | null;
 	date: string;
 	note?: string;
 	created_at: string;
@@ -19,6 +20,7 @@ export interface PaymentCreate {
 	amount: number;
 	method: string;
 	bank_account_id?: number;
+	supplier_bank_account_id?: number;
 	date: string;
 	note?: string;
 }

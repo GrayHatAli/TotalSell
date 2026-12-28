@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from app.schemas.supplier_bank_account import SupplierBankAccountBase, SupplierBankAccountResponse
+
 
 class SupplierBase(BaseModel):
     name: str = Field(..., max_length=255)
@@ -16,7 +18,7 @@ class SupplierBase(BaseModel):
 
 
 class SupplierCreate(SupplierBase):
-    pass
+    bank_accounts: list[SupplierBankAccountBase] = Field(default_factory=list)
 
 
 class SupplierUpdate(BaseModel):
@@ -33,6 +35,7 @@ class SupplierUpdate(BaseModel):
 
 class SupplierResponse(SupplierBase):
     id: int
+    bank_accounts: list[SupplierBankAccountResponse] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
 

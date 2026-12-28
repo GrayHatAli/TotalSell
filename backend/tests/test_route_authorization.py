@@ -24,6 +24,8 @@ ADMIN = {
     ("DELETE", "/api/v1/accounting/fiscal-years/{year}/lock"),
     ("POST", "/api/v1/inventory-movements/adjustments"),
     ("PUT", "/api/v1/business-profile"),
+    ("GET", "/api/v1/business-profile/integrations"),
+    ("PUT", "/api/v1/business-profile/integrations"),
 }
 
 

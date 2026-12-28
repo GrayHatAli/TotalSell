@@ -14,6 +14,7 @@ from app.models.product_tag import ProductTag
 from app.models.purchase import PurchaseInvoice, PurchaseItem, PurchaseReturn, PurchaseReturnItem
 from app.models.sale import SaleInvoice, SaleItem, SaleReturn, SaleReturnItem
 from app.models.supplier import Supplier
+from app.models.supplier_bank_account import SupplierBankAccount
 from app.models.tag import Tag
 from app.models.user import AuditLog, RefreshToken, User
 
@@ -46,6 +47,7 @@ __all__ = [
     "SaleReturn",
     "SaleReturnItem",
     "Supplier",
+    "SupplierBankAccount",
     "Tag",
     "User",
 ]

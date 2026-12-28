@@ -9,6 +9,7 @@ from app.models.journal import JournalEntry, JournalLine
 from app.models.payment import Payment
 from app.models.purchase import PurchaseInvoice
 from app.models.sale import SaleInvoice
+from app.models.supplier_bank_account import SupplierBankAccount
 from app.models.user import AuditLog
 from app.schemas.payment import PaymentCreate
 from app.services.periods import ensure_period_open
@@ -78,6 +79,14 @@ def create_payment(db: Session, payload: PaymentCreate, user_id: int | None = No
         if bank_account is None or bank_account.deleted_at is not None or not bank_account.active:
             raise PaymentError(f"Bank account {payload.bank_account_id} is not active")
 
+    if payload.supplier_bank_account_id is not None:
+        supplier_account = db.get(SupplierBankAccount, payload.supplier_bank_account_id)
+        if supplier_account is None or supplier_account.deleted_at is not None or not supplier_account.active:
+            raise PaymentError(f"Supplier bank account {payload.supplier_bank_account_id} is not active")
+        if reference_type == "PURCHASE" and getattr(invoice, "supplier_id", None):
+            if supplier_account.supplier_id != invoice.supplier_id:
+                raise PaymentError("Supplier bank account does not belong to the invoice supplier")
+
     amount = Decimal(str(payload.amount)).quantize(Q, rounding=ROUND_HALF_UP)
     if amount <= 0:
         raise PaymentError("Payment amount must be positive")
@@ -127,6 +136,7 @@ def create_payment(db: Session, payload: PaymentCreate, user_id: int | None = No
         amount=amount,
         method=payload.method,
         bank_account_id=payload.bank_account_id,
+        supplier_bank_account_id=payload.supplier_bank_account_id,
         date=payload.date,
         note=payload.note,
         idempotency_key=payload.idempotency_key,

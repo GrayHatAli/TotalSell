@@ -1,8 +1,13 @@
 from datetime import datetime
+from typing import TYPE_CHECKING
+
 from sqlalchemy import Boolean, DateTime, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.supplier_bank_account import SupplierBankAccount
 
 
 class Supplier(TimestampMixin, Base):
@@ -19,3 +24,7 @@ class Supplier(TimestampMixin, Base):
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+
+    bank_accounts: Mapped[list["SupplierBankAccount"]] = relationship(
+        back_populates="supplier", cascade="all, delete-orphan"
+    )

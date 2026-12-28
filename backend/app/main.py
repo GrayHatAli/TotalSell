@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from app.config import get_settings
 from app.logging import RequestIdMiddleware, configure_logging, logger
 from app.database import SessionLocal
-from app.routers import accounting, accounts, audit, auth, bank_accounts, business_profile, categories, customers, health, inventory, payments, products, purchase_invoices, reports, sale_invoices, suppliers, tags
+from app.routers import accounting, accounts, audit, auth, bank_accounts, business_profile, categories, customers, health, inventory, payments, products, purchase_invoices, reports, sale_invoices, supplier_bank_accounts, suppliers, tags
 from app.schemas.common import fail
 from app.services.audit import prune_audit_logs
 
@@ -64,6 +64,7 @@ def create_app() -> FastAPI:
     app.include_router(audit.router, prefix=settings.api_v1_prefix)
     app.include_router(customers.router, prefix=settings.api_v1_prefix)
     app.include_router(suppliers.router, prefix=settings.api_v1_prefix)
+    app.include_router(supplier_bank_accounts.router, prefix=settings.api_v1_prefix)
     app.include_router(categories.router, prefix=settings.api_v1_prefix)
     app.include_router(tags.router, prefix=settings.api_v1_prefix)
     app.include_router(products.router, prefix=settings.api_v1_prefix)

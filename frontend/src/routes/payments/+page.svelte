@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { listPayments, createPayment } from '$lib/api/payments';
 	import { listBankAccounts } from '$lib/api/bankAccounts';
+	import { listSupplierBankAccounts, type SupplierBankAccount } from '$lib/api/supplierBankAccounts';
 	import { t, locale } from '$lib/i18n';
 	import { formatDate } from '$lib/dates';
 	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
@@ -12,6 +13,8 @@
 	let payments: { items: any[]; total: number; page: number; page_size: number } = { items: [], total: 0, page: 1, page_size: 20 };
 	let pageSize = 20;
 	let accounts: any[] = [];
+	let supplierAccounts: SupplierBankAccount[] = [];
+	$: activeSupplierAccounts = supplierAccounts.filter((acc) => acc.active);
 
 	async function loadPayments(targetPage = payments.page, targetSize = pageSize) {
 		loading = true;
@@ -50,6 +53,7 @@
 		amount: 0,
 		method: 'cash',
 		bank_account_id: undefined as number | undefined,
+		supplier_bank_account_id: undefined as number | undefined,
 		date: new Date().toISOString().slice(0, 10),
 		note: '',
 	};
@@ -57,6 +61,11 @@
 	onMount(async () => {
 		await loadPayments(1, pageSize);
 		accounts = (await listBankAccounts()).items;
+		try {
+			supplierAccounts = await listSupplierBankAccounts();
+		} catch {
+			supplierAccounts = [];
+		}
 		loading = false;
 	});
 
@@ -68,6 +77,7 @@
 				amount: Number(form.amount),
 				method: form.method,
 				bank_account_id: form.bank_account_id,
+				supplier_bank_account_id: form.supplier_bank_account_id || undefined,
 				date: form.date,
 				note: form.note || undefined,
 			});
@@ -103,6 +113,7 @@
 						<th>{t('payments.amount')}</th>
 						<th>{t('payments.method')}</th>
 						<th>{t('payments.account')}</th>
+						<th>{t('payments.supplierAccount')}</th>
 						<th>{t('payments.date')}</th>
 					</tr>
 				</thead>
@@ -115,6 +126,11 @@
 						<td>{Number(p.amount).toLocaleString()}</td>
 						<td>{p.method}</td>
 						<td>{accounts.find((a) => a.id === p.bank_account_id)?.name || '—'}</td>
+						<td>{(() => {
+							const sa = supplierAccounts.find((a) => a.id === p.supplier_bank_account_id);
+							if (!sa) return '—';
+							return `${sa.name}${sa.card_number ? ' — ' + sa.card_number : sa.account_number ? ' — ' + sa.account_number : ''}`;
+						})()}</td>
 						<td>{formatDate(p.date, $locale)}</td>
 					</tr>
 				{/each}
@@ -158,6 +174,17 @@
 						<option value={undefined}>{t('payments.none')}</option>
 						{#each accounts as a}
 							<option value={a.id}>{a.name}</option>
+						{/each}
+					</select>
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('payments.supplierAccount')}</span>
+					<select class="select w-full" bind:value={form.supplier_bank_account_id}>
+						<option value={undefined}>{t('payments.none')}</option>
+						{#each activeSupplierAccounts as acc}
+							<option value={acc.id}>
+								{acc.supplier_name ? acc.supplier_name + ' — ' : ''}{acc.name}{acc.card_number ? ` (${acc.card_number})` : acc.account_number ? ` (${acc.account_number})` : ''}
+							</option>
 						{/each}
 					</select>
 				</label>

@@ -1,4 +1,5 @@
 import { apiRequest, normalizeList, type ListResponse } from './client';
+import type { SupplierBankAccount, SupplierBankAccountPayload } from './supplierBankAccounts';
 
 export interface Supplier {
 	id: number;
@@ -10,6 +11,7 @@ export interface Supplier {
 	bank_account?: string | null;
 	payment_terms?: string | null;
 	notes?: string | null;
+	bank_accounts?: SupplierBankAccount[];
 	active: boolean;
 	created_at: string;
 	updated_at: string;
@@ -29,7 +31,9 @@ export async function listSuppliers(params: SupplierParams = {}): Promise<ListRe
 	return normalizeList<Supplier>(await apiRequest<Supplier[]>(`/suppliers?${query}`));
 }
 
-export async function createSupplier(data: Partial<SupplierPayload>): Promise<Supplier> {
+export async function createSupplier(
+	data: Partial<SupplierPayload> & { bank_accounts?: SupplierBankAccountPayload[] }
+): Promise<Supplier> {
 	const body = await apiRequest<Supplier>('/suppliers', {
 		method: 'POST',
 		body: JSON.stringify(data)

@@ -68,6 +68,72 @@ def test_supplier_statement_includes_invoice_payments(client):
     assert statement["outstanding_balance"] == 600.0
 
 
+def test_supplier_bank_accounts_and_payment_link(client):
+    headers = login(client)
+    created = client.post(
+        "/api/v1/suppliers",
+        json={"name": "Card Supplier", "bank_accounts": [{"name": "Card 1", "card_number": "6037-0001"}]},
+        headers=headers,
+    )
+    assert created.status_code == 200
+    supplier_id = created.json()["meta"]["id"]
+    accounts = created.json()["data"]["bank_accounts"]
+    assert len(accounts) == 1
+    assert accounts[0]["card_number"] == "6037-0001"
+    account_id = accounts[0]["id"]
+
+    other_id = client.post("/api/v1/suppliers", json={"name": "Other Supplier"}, headers=headers).json()["meta"]["id"]
+    other_acc = client.post(
+        "/api/v1/supplier-bank-accounts",
+        json={"supplier_id": other_id, "name": "Other Card"},
+        headers=headers,
+    ).json()["data"]["id"]
+
+    # A null name must not reach the NOT NULL column.
+    assert client.patch(f"/api/v1/supplier-bank-accounts/{account_id}", json={"name": None}, headers=headers).status_code == 422
+    renamed = client.patch(f"/api/v1/supplier-bank-accounts/{account_id}", json={"name": "Card 1b"}, headers=headers)
+    assert renamed.status_code == 200
+    assert renamed.json()["data"]["name"] == "Card 1b"
+
+    product_id = client.post(
+        "/api/v1/products",
+        json={"name": "Linked Product", "sale_price": 100, "cost_price": 60},
+        headers=headers,
+    ).json()["meta"]["id"]
+    invoice_id = client.post(
+        "/api/v1/purchase-invoices",
+        json={
+            "supplier_id": supplier_id,
+            "date": "2026-06-30T00:00:00",
+            "items": [{"product_id": product_id, "quantity": 1, "unit_cost": 1000}],
+            "payment_method": "credit",
+        },
+        headers=headers,
+    ).json()["meta"]["id"]
+
+    wrong = client.post(
+        "/api/v1/payments",
+        json={"reference_type": "PURCHASE", "reference_id": invoice_id, "amount": 100, "method": "bank", "supplier_bank_account_id": other_acc, "date": "2026-07-01T00:00:00"},
+        headers=headers,
+    )
+    assert wrong.status_code == 422
+
+    paid = client.post(
+        "/api/v1/payments",
+        json={"reference_type": "PURCHASE", "reference_id": invoice_id, "amount": 400, "method": "bank", "supplier_bank_account_id": account_id, "date": "2026-07-01T00:00:00"},
+        headers=headers,
+    )
+    assert paid.status_code == 200
+    assert paid.json()["data"]["supplier_bank_account_id"] == account_id
+
+    listed = client.get(f"/api/v1/supplier-bank-accounts?supplier_id={supplier_id}", headers=headers).json()["data"]
+    assert [a["supplier_name"] for a in listed] == ["Card Supplier"]
+
+    assert client.delete(f"/api/v1/supplier-bank-accounts/{account_id}", headers=headers).status_code == 200
+    after = client.get(f"/api/v1/suppliers/{supplier_id}", headers=headers).json()["data"]["bank_accounts"]
+    assert after == []
+
+
 def test_supplier_list_search(client):
     headers = login(client)
     client.post("/api/v1/suppliers", json={"name": "Tehran Electronics", "phone": "02112345678"}, headers=headers)

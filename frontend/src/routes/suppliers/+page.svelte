@@ -3,6 +3,14 @@
 	import { t, locale } from '$lib/i18n';
 	import { toast } from '$lib/stores/toast';
 	import { listSuppliers, createSupplier, updateSupplier, deleteSupplier, type Supplier } from '$lib/api/suppliers';
+	import {
+		listSupplierBankAccounts,
+		createSupplierBankAccount,
+		updateSupplierBankAccount,
+		deleteSupplierBankAccount,
+		type SupplierBankAccount
+	} from '$lib/api/supplierBankAccounts';
+	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
 	import TableSkeleton from '$lib/components/TableSkeleton.svelte';
 	import TableEmptyRow from '$lib/components/TableEmptyRow.svelte';
 	import Modal from '$lib/components/Modal.svelte';
@@ -18,6 +26,13 @@
 	let showModal = false;
 	let saving = false;
 	let editingSupplier: Supplier | null = null;
+	type LocalSupplierBankAccount = SupplierBankAccount & { _temp?: boolean };
+	let bankAccounts: LocalSupplierBankAccount[] = [];
+	let bankModalOpen = false;
+	let bankSaving = false;
+	let editingBankId: number | null = null;
+	let bankError = '';
+	let bankForm = { name: '', bank_name: '', account_number: '', iban: '', card_number: '', notes: '', active: true };
 	let formData = {
 		name: '',
 		contact_person: '',
@@ -68,12 +83,16 @@
 
 	function openAddModal() {
 		editingSupplier = null;
+		bankAccounts = [];
+		bankModalOpen = false;
 		formData = { name: '', contact_person: '', phone: '', email: '', tax_id: '', bank_account: '', payment_terms: '', active: true };
 		showModal = true;
 	}
 
 	function openEditModal(supplier: Supplier) {
 		editingSupplier = supplier;
+		bankAccounts = [];
+		bankModalOpen = false;
 		formData = {
 			name: supplier.name,
 			contact_person: supplier.contact_person || '',
@@ -85,10 +104,91 @@
 			active: supplier.active
 		};
 		showModal = true;
+		loadBankAccounts(supplier.id);
+	}
+
+	async function loadBankAccounts(supplierId: number) {
+		try {
+			bankAccounts = await listSupplierBankAccounts({ supplier_id: supplierId });
+		} catch (e) {
+			bankAccounts = [];
+			toast.error(errMessage(e), t('common.error'));
+		}
+	}
+
+	function openBankForm(account: LocalSupplierBankAccount | null) {
+		bankError = '';
+		editingBankId = account ? account.id : null;
+		bankForm = account
+			? {
+					name: account.name || '',
+					bank_name: account.bank_name || '',
+					account_number: account.account_number || '',
+					iban: account.iban || '',
+					card_number: account.card_number || '',
+					notes: account.notes || '',
+					active: account.active ?? true
+				}
+			: { name: '', bank_name: '', account_number: '', iban: '', card_number: '', notes: '', active: true };
+		bankModalOpen = true;
+	}
+
+	async function saveBankAccount() {
+		bankError = '';
+		if (!bankForm.name.trim()) {
+			bankError = t('validation.nameRequired');
+			return;
+		}
+		const payload = {
+			name: bankForm.name.trim(),
+			bank_name: bankForm.bank_name.trim() || null,
+			account_number: bankForm.account_number.trim() || null,
+			iban: bankForm.iban.trim() || null,
+			card_number: bankForm.card_number.trim() || null,
+			notes: bankForm.notes.trim() || null,
+			active: bankForm.active
+		};
+		bankSaving = true;
+		try {
+			if (editingBankId !== null && editingBankId < 0) {
+				bankAccounts = bankAccounts.map((a) => (a.id === editingBankId ? { ...a, ...payload } : a));
+			} else if (editingBankId !== null) {
+				const updated = await updateSupplierBankAccount(editingBankId, payload);
+				bankAccounts = bankAccounts.map((a) => (a.id === updated.id ? updated : a));
+			} else if (editingSupplier) {
+				const created = await createSupplierBankAccount({ supplier_id: editingSupplier.id, ...payload });
+				bankAccounts = [...bankAccounts, created];
+			} else {
+				bankAccounts = [
+					...bankAccounts,
+					{ id: -Date.now(), supplier_id: 0, ...payload, _temp: true }
+				];
+			}
+			bankModalOpen = false;
+		} catch (e) {
+			bankError = errMessage(e);
+		} finally {
+			bankSaving = false;
+		}
+	}
+
+	async function removeBankAccount(account: LocalSupplierBankAccount) {
+		if (account._temp || account.id < 0) {
+			bankAccounts = bankAccounts.filter((a) => a.id !== account.id);
+			return;
+		}
+		if (!confirm(t('bankAccounts.confirmDelete'))) return;
+		try {
+			await deleteSupplierBankAccount(account.id);
+			bankAccounts = bankAccounts.filter((a) => a.id !== account.id);
+		} catch (e) {
+			toast.error(errMessage(e), t('common.error'));
+		}
 	}
 
 	function closeModal() {
 		showModal = false;
+		bankModalOpen = false;
 	}
 
 	async function handleSubmit() {
@@ -98,7 +198,7 @@
 		}
 		saving = true;
 		try {
-			const data = {
+			const data: any = {
 				name: formData.name.trim(),
 				contact_person: formData.contact_person || undefined,
 				phone: formData.phone || undefined,
@@ -108,6 +208,17 @@
 				payment_terms: formData.payment_terms || undefined,
 				active: formData.active
 			};
+			if (!editingSupplier) {
+				data.bank_accounts = bankAccounts.map((a) => ({
+					name: a.name,
+					bank_name: a.bank_name || null,
+					account_number: a.account_number || null,
+					iban: a.iban || null,
+					card_number: a.card_number || null,
+					notes: a.notes || null,
+					active: a.active
+				}));
+			}
 			if (editingSupplier) {
 				await updateSupplier(editingSupplier.id, data);
 				toast.success(t('toast.updateSuccess'));
@@ -238,20 +349,95 @@
 				<input id="sup-tax" type="text" class="input" bind:value={formData.tax_id} />
 			</div>
 		</div>
-		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-			<div>
-				<label class="mb-1 block text-sm font-medium" for="sup-bank">{t('suppliers.bankAccount')}</label>
-				<input id="sup-bank" type="text" class="input" bind:value={formData.bank_account} />
+		<div>
+			<label class="mb-1 block text-sm font-medium" for="sup-terms">{t('suppliers.paymentTerms')}</label>
+			<input id="sup-terms" type="text" class="input" bind:value={formData.payment_terms} />
+		</div>
+		<div class="space-y-2 rounded-lg border p-3" style="border-color: var(--app-border);">
+			<div class="flex items-center justify-between gap-2">
+				<span class="text-sm font-medium">{t('suppliers.bankAccounts')}</span>
+				<button type="button" class="btn btn-sm variant-soft" on:click={() => openBankForm(null)}>
+					+ {t('bankAccounts.add')}
+				</button>
 			</div>
-			<div>
-				<label class="mb-1 block text-sm font-medium" for="sup-terms">{t('suppliers.paymentTerms')}</label>
-				<input id="sup-terms" type="text" class="input" bind:value={formData.payment_terms} />
-			</div>
+			{#if bankAccounts.length === 0}
+				<p class="text-xs text-muted">{t('suppliers.noBankAccounts')}</p>
+			{:else}
+				<ul class="space-y-2">
+					{#each bankAccounts as acc (acc.id)}
+						<li class="flex items-start justify-between gap-2 rounded-lg p-2 text-xs" style="background: var(--app-panel-muted);">
+							<div class="min-w-0 space-y-0.5">
+								<p class="font-semibold">{acc.name}{#if acc.bank_name} — {acc.bank_name}{/if}</p>
+								{#if acc.account_number}
+									<p>{t('bankAccounts.accountNumber')}: <span dir="ltr">{acc.account_number}</span></p>
+								{/if}
+								{#if acc.iban}
+									<p>{t('bankAccounts.iban')}: <span dir="ltr">{acc.iban}</span></p>
+								{/if}
+								{#if acc.card_number}
+									<p>{t('bankAccounts.cardNumber')}: <span dir="ltr">{acc.card_number}</span></p>
+								{/if}
+							</div>
+							<div class="flex shrink-0 gap-1">
+								<button type="button" class="btn btn-sm variant-soft" on:click={() => openBankForm(acc)}>{t('common.edit')}</button>
+								<button type="button" class="btn btn-sm variant-soft-error" on:click={() => removeBankAccount(acc)}>{t('common.delete')}</button>
+							</div>
+						</li>
+					{/each}
+				</ul>
+			{/if}
 		</div>
 		<label class="flex items-center gap-2 text-sm font-medium">
 			<input type="checkbox" bind:checked={formData.active} />
 			<span>{t('suppliers.active')}</span>
 		</label>
 	</Modal>
+{/if}
+
+{#if bankModalOpen}
+	<div class="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4">
+		<div class="card w-full max-w-lg space-y-4 p-6">
+			<h2 class="text-xl font-semibold">{editingBankId ? t('bankAccounts.editTitle') : t('bankAccounts.addTitle')}</h2>
+			{#if bankError}
+				<ErrorBanner message={bankError} />
+			{/if}
+			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('bankAccounts.name')} *</span>
+					<input class="input w-full" bind:value={bankForm.name} required />
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('bankAccounts.bankName')}</span>
+					<input class="input w-full" bind:value={bankForm.bank_name} />
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('bankAccounts.accountNumber')}</span>
+					<input class="input w-full" dir="ltr" bind:value={bankForm.account_number} />
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('bankAccounts.iban')}</span>
+					<input class="input w-full" dir="ltr" bind:value={bankForm.iban} />
+				</label>
+				<label class="space-y-1">
+					<span class="text-sm font-medium">{t('bankAccounts.cardNumber')}</span>
+					<input class="input w-full" dir="ltr" bind:value={bankForm.card_number} />
+				</label>
+				<label class="flex items-center gap-2 text-sm font-medium sm:pt-6">
+					<input type="checkbox" bind:checked={bankForm.active} />
+					<span>{t('common.active')}</span>
+				</label>
+			</div>
+			<label class="block space-y-1">
+				<span class="text-sm font-medium">{t('bankAccounts.notes')}</span>
+				<textarea class="textarea w-full" bind:value={bankForm.notes}></textarea>
+			</label>
+			<div class="flex justify-end gap-2">
+				<button type="button" class="btn variant-soft" disabled={bankSaving} on:click={() => (bankModalOpen = false)}>{t('common.cancel')}</button>
+				<button type="button" class="btn btn-primary" disabled={bankSaving} on:click={saveBankAccount}>
+					{bankSaving ? t('common.saving') : t('common.save')}
+				</button>
+			</div>
+		</div>
+	</div>
 {/if}
 {/key}

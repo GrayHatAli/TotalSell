@@ -9,6 +9,7 @@ class PaymentBase(BaseModel):
     amount: float = Field(..., gt=0)
     method: str = Field(..., max_length=20)
     bank_account_id: int | None = Field(default=None, ge=1)
+    supplier_bank_account_id: int | None = Field(default=None, ge=1)
     date: datetime
     note: str | None = None
     idempotency_key: str | None = Field(default=None, max_length=100)

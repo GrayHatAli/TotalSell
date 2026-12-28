@@ -2,20 +2,33 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
 from app.models.payment import Payment
 from app.models.purchase import PurchaseInvoice
 from app.services.reports import _d
 from app.models.supplier import Supplier
+from app.models.supplier_bank_account import SupplierBankAccount
 from app.schemas.common import ok
 from app.schemas.payment import PaymentResponse
 from app.schemas.purchase import PurchaseInvoiceResponse
 from app.schemas.supplier import SupplierCreate, SupplierResponse, SupplierUpdate
+from app.schemas.supplier_bank_account import SupplierBankAccountResponse
 from app.services.auth import audit_event, get_current_user
 
 router = APIRouter(prefix="/suppliers", tags=["suppliers"])
+
+
+def _supplier_payload(supplier: Supplier) -> dict:
+    base = {c.name: getattr(supplier, c.name) for c in Supplier.__table__.columns}
+    data = SupplierResponse(**base).model_dump(mode="json")
+    data["bank_accounts"] = [
+        SupplierBankAccountResponse.model_validate(acc).model_dump(mode="json")
+        for acc in supplier.bank_accounts
+        if acc.deleted_at is None
+    ]
+    return data
 
 
 def _purchase_dict(invoice: PurchaseInvoice) -> dict:
@@ -33,7 +46,7 @@ def list_suppliers(
     sort_by: str | None = Query(default="name"),
     sort_dir: str | None = Query(default="asc"),
 ):
-    query = db.query(Supplier).filter(Supplier.deleted_at.is_(None))
+    query = db.query(Supplier).options(selectinload(Supplier.bank_accounts)).filter(Supplier.deleted_at.is_(None))
     if search:
         like = f"%{search}%"
         query = query.filter(or_(Supplier.name.ilike(like), Supplier.phone.ilike(like), Supplier.email.ilike(like)))
@@ -41,17 +54,21 @@ def list_suppliers(
     query = query.order_by(sort_col.desc() if sort_dir == "desc" else sort_col.asc())
     total = query.count()
     items = query.offset((page - 1) * page_size).limit(page_size).all()
-    return ok([SupplierResponse.model_validate(i).model_dump(mode="json") for i in items], meta={"page": page, "page_size": page_size, "total": total})
+    return ok([_supplier_payload(i) for i in items], meta={"page": page, "page_size": page_size, "total": total})
 
 
 @router.post("")
 def create_supplier(payload: SupplierCreate, db: Session = Depends(get_db), _user=Depends(get_current_user)):
-    supplier = Supplier(**payload.model_dump())
+    data = payload.model_dump(exclude={"bank_accounts"})
+    supplier = Supplier(**data)
     db.add(supplier)
+    db.flush()
+    for account in payload.bank_accounts:
+        db.add(SupplierBankAccount(supplier_id=supplier.id, **account.model_dump()))
     db.commit()
     db.refresh(supplier)
     audit_event(db, "supplier_created", actor_user_id=getattr(_user, "id", None), details=f"supplier_id={supplier.id} name={supplier.name}")
-    return ok(SupplierResponse.model_validate(supplier).model_dump(mode="json"), meta={"id": supplier.id})
+    return ok(_supplier_payload(supplier), meta={"id": supplier.id})
 
 
 @router.get("/{supplier_id}")
@@ -59,7 +76,7 @@ def get_supplier(supplier_id: int, db: Session = Depends(get_db), _user=Depends(
     supplier = db.get(Supplier, supplier_id)
     if supplier is None or supplier.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Supplier not found")
-    return ok(SupplierResponse.model_validate(supplier).model_dump(mode="json"))
+    return ok(_supplier_payload(supplier))
 
 
 @router.get("/{supplier_id}/statement")
@@ -111,7 +128,7 @@ def update_supplier(supplier_id: int, payload: SupplierUpdate, db: Session = Dep
     db.commit()
     db.refresh(supplier)
     audit_event(db, "supplier_updated", actor_user_id=getattr(_user, "id", None), details=f"supplier_id={supplier_id} fields={','.join(sorted(data))}")
-    return ok(SupplierResponse.model_validate(supplier).model_dump(mode="json"))
+    return ok(_supplier_payload(supplier))
 
 
 @router.delete("/{supplier_id}")
