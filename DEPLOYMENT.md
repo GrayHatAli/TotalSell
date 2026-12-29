@@ -49,8 +49,8 @@ Verify the value that actually landed in the bundle:
 ```bash
 cd frontend
 PUBLIC_API_BASE_URL=https://api.example.com/api/v1 npm run build
-grep -rl 'api.example.com' .svelte-kit/output/client/_app/immutable/chunks/
-grep -rl 'localhost:8000' .svelte-kit/output/client/_app/immutable/chunks/   # should be empty
+grep -rl 'api.example.com' build/_app/immutable/chunks/
+grep -rl 'localhost:8000' build/_app/immutable/chunks/   # should be empty
 ```
 
 ## Deploying on a server
@@ -61,14 +61,72 @@ grep -rl 'localhost:8000' .svelte-kit/output/client/_app/immutable/chunks/   # s
 2. Start the stack with `docker compose up -d --build`. The compose file runs
    PostgreSQL, the API and the scheduled backup job. `alembic upgrade head` and
    `python -m app.seed` run from `backend/docker-entrypoint.sh` on every start.
-3. Put a reverse proxy with TLS (Caddy, Nginx) in front of the exposed services.
-4. For the frontend, set `PUBLIC_API_BASE_URL=https://<backend-domain>/api/v1`
-   before building. The project ships with `@sveltejs/adapter-auto`, which only
-   warns and writes no adapter output on an unknown platform; add a SvelteKit
-   adapter for the chosen setup (`@sveltejs/adapter-node` to run it as a Node
-   server, or `@sveltejs/adapter-static` to serve plain files with
-   `export const ssr = false; export const prerender = true;` in
-   `frontend/src/routes/+layout.ts`).
+3. Build the frontend with `PUBLIC_API_BASE_URL` pointing at the public backend
+   URL (see "Frontend production build" below), then copy `frontend/build/` to
+   the server.
+4. Put a reverse proxy with TLS (Caddy, Nginx) in front of the exposed services
+   and serve `frontend/build/` with a static web server.
+
+## Frontend production build
+
+The frontend is a client-only SvelteKit app, so it uses `@sveltejs/adapter-static`.
+`npm run build` prerenders every fixed route to an HTML file and writes the
+result to `frontend/build/`. `frontend/build/200.html` is the fallback page: the
+routes `/sales/<id>` and `/purchases/<id>` have a runtime id, so they are not
+prerendered and the client router renders them from `200.html`.
+
+`PUBLIC_API_BASE_URL` is inlined at build time. Set it to the public backend URL,
+ending in `/api/v1`:
+
+```bash
+cd frontend
+npm ci
+PUBLIC_API_BASE_URL=https://api.example.com/api/v1 npm run build
+```
+
+The output is plain files and needs no Node.js at runtime. Because the browser
+calls the backend at `PUBLIC_API_BASE_URL`, the frontend web server does not
+need to proxy `/api`; the backend `CORS_ORIGINS` must include the frontend
+origin instead (e.g. `https://app.example.com`).
+
+### Nginx
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name app.example.com;
+
+    root /srv/totalsell/frontend/build;
+    index index.html;
+
+    # Prerendered routes are files such as dashboard.html. Unknown paths
+    # (/sales/12, ...) get the SPA fallback page.
+    location / {
+        try_files $uri.html $uri $uri/ /200.html;
+    }
+
+    # Hashed files never change, so they can be cached for a long time.
+    location /_app/immutable/ {
+        add_header Cache-Control "public, immutable, max-age=31536000";
+        try_files $uri =404;
+    }
+
+    # The service worker must be checked for updates on every load.
+    location = /sw.js {
+        add_header Cache-Control "no-cache";
+    }
+}
+```
+
+### Caddy
+
+```caddy
+app.example.com {
+    root * /srv/totalsell/frontend/build
+    try_files {path}.html {path} {path}/ /200.html
+    file_server
+}
+```
 
 ## Backup, restore and migration rollback
 
