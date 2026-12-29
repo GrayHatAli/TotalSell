@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { currentUser } from '$lib/stores/auth';
-	import { locale, t } from '$lib/i18n';
-	import { listCustomers } from '$lib/api/customers';
-	import { listProducts } from '$lib/api/products';
-	import { listSaleInvoices } from '$lib/api/saleInvoices';
-	import { getExpiryReport, getInventoryReport, getSalesReport } from '$lib/api/reports';
+	import { currentUser } from '#lib/stores/auth';
+	import { locale, t } from '#lib/i18n';
+	import { listCustomers } from '#lib/api/customers';
+	import { listProducts } from '#lib/api/products';
+	import { listSaleInvoices } from '#lib/api/saleInvoices';
+	import { getExpiryReport, getInventoryReport, getSalesReport } from '#lib/api/reports';
 
 	let loading = true;
 	let error = '';

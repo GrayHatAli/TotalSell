@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
 import pytest
-from jose import jwt
+import jwt
 
 from app.config import get_settings
 from app.database import SessionLocal

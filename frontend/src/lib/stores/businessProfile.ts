@@ -1,5 +1,5 @@
 import { writable } from 'svelte/store';
-import { getBusinessProfile, type BusinessProfile } from '$lib/api/businessProfile';
+import { getBusinessProfile, type BusinessProfile } from '#lib/api/businessProfile';
 
 export const businessProfile = writable<BusinessProfile | null>(null);
 

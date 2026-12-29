@@ -75,6 +75,8 @@ result to `frontend/build/`. `frontend/build/200.html` is the fallback page: the
 routes `/sales/<id>` and `/purchases/<id>` have a runtime id, so they are not
 prerendered and the client router renders them from `200.html`.
 
+Build the frontend with Node.js 22.17 or newer (SvelteKit 3 requires it).
+
 `PUBLIC_API_BASE_URL` is inlined at build time. Set it to the public backend URL,
 ending in `/api/v1`:
 

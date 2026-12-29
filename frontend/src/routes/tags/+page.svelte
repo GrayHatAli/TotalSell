@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { t, locale } from '$lib/i18n';
-	import { toast } from '$lib/stores/toast';
-	import { listTags, createTag, updateTag, deleteTag, importTags, type Tag } from '$lib/api/tags';
-	import TableSkeleton from '$lib/components/TableSkeleton.svelte';
-	import TableEmptyRow from '$lib/components/TableEmptyRow.svelte';
-	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import { sortableTable } from '$lib/actions/sortableTable';
+	import { t, locale } from '#lib/i18n';
+	import { toast } from '#lib/stores/toast';
+	import { listTags, createTag, updateTag, deleteTag, importTags, type Tag } from '#lib/api/tags';
+	import TableSkeleton from '#lib/components/TableSkeleton.svelte';
+	import TableEmptyRow from '#lib/components/TableEmptyRow.svelte';
+	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import { sortableTable } from '#lib/actions/sortableTable';
 
 	let tags: Tag[] = [];
 	let loading = false;

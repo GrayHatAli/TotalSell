@@ -3,14 +3,14 @@
 	import {
 		getProductStockHistoryReport,
 		type ProductStockHistoryReport
-	} from '$lib/api/reports';
-	import { listProducts } from '$lib/api/products';
-	import { t, locale } from '$lib/i18n';
-	import { formatDate, formatDateTime, localDay } from '$lib/dates';
-	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
-	import DateInput from '$lib/components/DateInput.svelte';
-	import LineChart from '$lib/components/LineChart.svelte';
-	import { sortableTable } from '$lib/actions/sortableTable';
+	} from '#lib/api/reports';
+	import { listProducts } from '#lib/api/products';
+	import { t, locale } from '#lib/i18n';
+	import { formatDate, formatDateTime, localDay } from '#lib/dates';
+	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
+	import DateInput from '#lib/components/DateInput.svelte';
+	import LineChart from '#lib/components/LineChart.svelte';
+	import { sortableTable } from '#lib/actions/sortableTable';
 
 	let fromDate = '';
 	let toDate = '';

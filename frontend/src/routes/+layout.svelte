@@ -1,16 +1,17 @@
 <script lang="ts">
 	import '../app.css';
 	import { onMount } from 'svelte';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { currentUser, isAuthenticated } from '$lib/stores/auth';
-	import { businessProfile, hasStoreName, loadBusinessProfile } from '$lib/stores/businessProfile';
-	import { locale, dir, setLocale, t } from '$lib/i18n';
-	import { fetchMe, logoutRequest } from '$lib/api/auth';
-	import { apiLogout, getRefreshToken } from '$lib/api/client';
-	import { browser } from '$app/environment';
-	import ToastContainer from '$lib/components/ToastContainer.svelte';
-	import { online } from '$lib/stores/online';
+	import { currentUser, isAuthenticated } from '#lib/stores/auth';
+	import { businessProfile, hasStoreName, loadBusinessProfile } from '#lib/stores/businessProfile';
+	import { locale, dir, setLocale, t } from '#lib/i18n';
+	import { fetchMe, logoutRequest } from '#lib/api/auth';
+	import { apiLogout, getRefreshToken } from '#lib/api/client';
+	import { browser } from '$app/env';
+	import ToastContainer from '#lib/components/ToastContainer.svelte';
+	import { online } from '#lib/stores/online';
+	import { registerSW } from 'virtual:pwa-register';
 
 	let sidebarOpen = false;
 	let userMenuOpen = false;
@@ -20,9 +21,9 @@
 	let userLoadStarted = false;
 	let localeReady = false;
 	let localeChosen = false;
-	$: isLoginPage = $page.url.pathname === '/login';
-	$: isOnboardingPage = $page.url.pathname === '/onboarding';
-	$: activeNav = navItems.find((item) => $page.url.pathname.startsWith(item.href));
+	$: isLoginPage = page.url.pathname === '/login';
+	$: isOnboardingPage = page.url.pathname === '/onboarding';
+	$: activeNav = navItems.find((item) => page.url.pathname.startsWith(item.href));
 
 	$: {
 		if (typeof document !== 'undefined') {
@@ -32,6 +33,7 @@
 	}
 
 	onMount(async () => {
+		registerSW({ immediate: true });
 		const saved = localStorage.getItem('locale');
 		if (saved === 'en' || saved === 'fa') {
 			setLocale(saved);
@@ -46,14 +48,14 @@
 				$currentUser = user;
 			} catch {
 				$isAuthenticated = false;
-				if ($page.url.pathname !== '/login') {
+				if (page.url.pathname !== '/login') {
 					goto('/login');
 				}
 			}
 		}
 	});
 
-	$: if (browser && localeReady && localeChosen && !$isAuthenticated && $page.url.pathname !== '/login') {
+	$: if (browser && localeReady && localeChosen && !$isAuthenticated && page.url.pathname !== '/login') {
 		goto('/login');
 	}
 
@@ -105,7 +107,7 @@
 		!hasStoreName($businessProfile);
 
 	// First login without a store name: keep the user on the setup page.
-	$: if (needsStoreSetup && $page.url.pathname !== '/onboarding') {
+	$: if (needsStoreSetup && page.url.pathname !== '/onboarding') {
 		goto('/onboarding');
 	}
 
@@ -219,7 +221,7 @@
 			{#each navItems as item}
 				<a
 					href={item.href}
-					class="nav-link {$page.url.pathname.startsWith(item.href) ? 'nav-link-active' : ''}"
+					class="nav-link {page.url.pathname.startsWith(item.href) ? 'nav-link-active' : ''}"
 					on:click={() => { sidebarOpen = false; }}
 				>
 					<span class="nav-icon" aria-hidden="true">

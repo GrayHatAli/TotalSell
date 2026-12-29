@@ -127,7 +127,7 @@ This cascade is handled at the service layer, not the API layer. Invoice creatio
 | PDF generation | WeasyPrint | HTML/CSS → PDF, ideal for invoice templates |
 | Excel export | openpyxl | Lightweight Excel file generation in Python |
 | Report processing | Pandas | Powerful data aggregation for reports |
-| Auth | JWT (python-jose) | Stateless, standard, easy to extend |
+| Auth | JWT (PyJWT) | Stateless, standard, easy to extend |
 | Containerization | Docker + Docker Compose | One-command setup for any machine |
 
 ---

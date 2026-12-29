@@ -401,7 +401,7 @@
 		background: color-mix(in srgb, var(--app-primary-soft) 55%, var(--app-panel));
 	}
 
-	/* Sortable column headers (see $lib/actions/sortableTable) */
+	/* Sortable column headers (see #lib/actions/sortableTable) */
 	.table th[data-sortable] {
 		cursor: pointer;
 		user-select: none;
@@ -427,7 +427,7 @@
 		opacity: 1;
 	}
 
-	/* Manual column resize handle (see $lib/actions/sortableTable) */
+	/* Manual column resize handle (see #lib/actions/sortableTable) */
 	.col-resize-handle {
 		position: absolute;
 		top: 0;

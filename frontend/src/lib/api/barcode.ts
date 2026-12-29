@@ -1,5 +1,5 @@
 import { apiRequest } from './client';
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n';
 
 export interface BarcodeLookupResult {
 	id: number;

@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { listJournalEntries } from '$lib/api/journalEntries';
-	import { t, locale } from '$lib/i18n';
-	import { formatDate } from '$lib/dates';
-	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import { sortableTable } from '$lib/actions/sortableTable';
+	import { listJournalEntries } from '#lib/api/journalEntries';
+	import { t, locale } from '#lib/i18n';
+	import { formatDate } from '#lib/dates';
+	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import { sortableTable } from '#lib/actions/sortableTable';
 
 	let entries: { items: any[]; total: number; page: number; page_size: number } = { items: [], total: 0, page: 1, page_size: 20 };
 	let pageSize = 20;

@@ -1,18 +1,18 @@
 <script lang="ts">
-	import { currentUser } from '$lib/stores/auth';
-	import { changePassword, createUser, listUsers, updateProfile, type UserResponse } from '$lib/api/auth';
-	import { listAuditLogs, type AuditLogRow } from '$lib/api/audit';
-	import { listFiscalYearLocks, lockFiscalYear, unlockFiscalYear, type FiscalYearLock } from '$lib/api/periods';
-	import { createAccount, listAccounts, type Account } from '$lib/api/accounts';
-	import { CURRENCY_OPTIONS, getBarcodeIntegration, getBusinessProfile, saveBarcodeIntegration, saveBusinessProfile, type BusinessProfile } from '$lib/api/businessProfile';
-	import { businessProfile } from '$lib/stores/businessProfile';
-	import { t, locale } from '$lib/i18n';
-	import { accountName, accountTypeLabel } from '$lib/accountLabels';
-	import { formatDateTime, fromDisplayYear, toDisplayYear } from '$lib/dates';
-	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
-	import DateInput from '$lib/components/DateInput.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import { sortableTable } from '$lib/actions/sortableTable';
+	import { currentUser } from '#lib/stores/auth';
+	import { changePassword, createUser, listUsers, updateProfile, type UserResponse } from '#lib/api/auth';
+	import { listAuditLogs, type AuditLogRow } from '#lib/api/audit';
+	import { listFiscalYearLocks, lockFiscalYear, unlockFiscalYear, type FiscalYearLock } from '#lib/api/periods';
+	import { createAccount, listAccounts, type Account } from '#lib/api/accounts';
+	import { CURRENCY_OPTIONS, getBarcodeIntegration, getBusinessProfile, saveBarcodeIntegration, saveBusinessProfile, type BusinessProfile } from '#lib/api/businessProfile';
+	import { businessProfile } from '#lib/stores/businessProfile';
+	import { t, locale } from '#lib/i18n';
+	import { accountName, accountTypeLabel } from '#lib/accountLabels';
+	import { formatDateTime, fromDisplayYear, toDisplayYear } from '#lib/dates';
+	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
+	import DateInput from '#lib/components/DateInput.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import { sortableTable } from '#lib/actions/sortableTable';
 
 	let accountNameValue = $currentUser?.full_name ?? '';
 	let accountEmail = $currentUser?.email ?? '';

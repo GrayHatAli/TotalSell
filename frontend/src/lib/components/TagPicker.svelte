@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
-	import { t } from '$lib/i18n';
-	import { createTag, type Tag } from '$lib/api/tags';
+	import { t } from '#lib/i18n';
+	import { createTag, type Tag } from '#lib/api/tags';
 
 	export let tags: Tag[] = [];
 	export let selectedIds: number[] = [];

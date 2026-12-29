@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { getStockMovementsReport, type StockMovementsReport } from '$lib/api/reports';
-	import { listProducts } from '$lib/api/products';
-	import { t, locale } from '$lib/i18n';
-	import { formatDateTime, localDay } from '$lib/dates';
-	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
-	import DateInput from '$lib/components/DateInput.svelte';
-	import { sortableTable } from '$lib/actions/sortableTable';
+	import { getStockMovementsReport, type StockMovementsReport } from '#lib/api/reports';
+	import { listProducts } from '#lib/api/products';
+	import { t, locale } from '#lib/i18n';
+	import { formatDateTime, localDay } from '#lib/dates';
+	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
+	import DateInput from '#lib/components/DateInput.svelte';
+	import { sortableTable } from '#lib/actions/sortableTable';
 
 	let fromDate = '';
 	let toDate = '';

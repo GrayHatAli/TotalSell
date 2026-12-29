@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { getCustomerHistoryReport, type CustomerHistoryReport } from '$lib/api/reports';
-	import { listCustomers } from '$lib/api/customers';
-	import { t, locale } from '$lib/i18n';
-	import { formatDate, localDay } from '$lib/dates';
-	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
-	import DateInput from '$lib/components/DateInput.svelte';
-	import SearchSelect from '$lib/components/SearchSelect.svelte';
-	import { sortableTable } from '$lib/actions/sortableTable';
+	import { getCustomerHistoryReport, type CustomerHistoryReport } from '#lib/api/reports';
+	import { listCustomers } from '#lib/api/customers';
+	import { t, locale } from '#lib/i18n';
+	import { formatDate, localDay } from '#lib/dates';
+	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
+	import DateInput from '#lib/components/DateInput.svelte';
+	import SearchSelect from '#lib/components/SearchSelect.svelte';
+	import { sortableTable } from '#lib/actions/sortableTable';
 
 	let customerId: number | null = null;
 	let options: { id: number; label: string }[] = [];

@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { listAccounts, type Account } from '$lib/api/accounts';
-	import { createOpeningBalance } from '$lib/api/journalEntries';
-	import { t, locale } from '$lib/i18n';
-	import { accountName } from '$lib/accountLabels';
-	import { fromDisplayYear, toDisplayYear } from '$lib/dates';
-	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
-	import { sortableTable } from '$lib/actions/sortableTable';
+	import { listAccounts, type Account } from '#lib/api/accounts';
+	import { createOpeningBalance } from '#lib/api/journalEntries';
+	import { t, locale } from '#lib/i18n';
+	import { accountName } from '#lib/accountLabels';
+	import { fromDisplayYear, toDisplayYear } from '#lib/dates';
+	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
+	import { sortableTable } from '#lib/actions/sortableTable';
 
 	let accounts: Account[] = [];
 	let year = toDisplayYear(new Date().getFullYear(), $locale);

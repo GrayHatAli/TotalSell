@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { getTrialBalance } from '$lib/api/reports';
-	import { t, locale } from '$lib/i18n';
-	import { accountName } from '$lib/accountLabels';
-	import DateInput from '$lib/components/DateInput.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import { sortableTable } from '$lib/actions/sortableTable';
+	import { getTrialBalance } from '#lib/api/reports';
+	import { t, locale } from '#lib/i18n';
+	import { accountName } from '#lib/accountLabels';
+	import DateInput from '#lib/components/DateInput.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import { sortableTable } from '#lib/actions/sortableTable';
 
 	let rows: any[] = [];
 	let page = 1;

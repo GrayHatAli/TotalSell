@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { toast } from '$lib/stores/toast';
-	import type { Toast as ToastItem } from '$lib/stores/toast';
+	import { toast } from '#lib/stores/toast';
+	import type { Toast as ToastItem } from '#lib/stores/toast';
 	import Toast from './Toast.svelte';
 	import { onMount } from 'svelte';
 

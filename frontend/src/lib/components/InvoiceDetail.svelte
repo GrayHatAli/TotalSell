@@ -1,14 +1,14 @@
 <script lang="ts">
-	import { t, locale } from '$lib/i18n';
-	import { formatDate } from '$lib/dates';
-	import { loadInvoiceDetail, detailErrorMessage, type InvoiceDetail, type InvoiceKind } from '$lib/invoiceDetail';
-	import { downloadInvoicePdf } from '$lib/api/reports';
-	import { methodLabel, movementLabel, statusLabel } from '$lib/invoiceLabels';
-	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import TableEmptyRow from '$lib/components/TableEmptyRow.svelte';
-	import { createInvoiceReturn, listInvoiceReturns, type InvoiceReturn } from '$lib/api/returns';
-	import { sortableTable } from '$lib/actions/sortableTable';
+	import { t, locale } from '#lib/i18n';
+	import { formatDate } from '#lib/dates';
+	import { loadInvoiceDetail, detailErrorMessage, type InvoiceDetail, type InvoiceKind } from '#lib/invoiceDetail';
+	import { downloadInvoicePdf } from '#lib/api/reports';
+	import { methodLabel, movementLabel, statusLabel } from '#lib/invoiceLabels';
+	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import TableEmptyRow from '#lib/components/TableEmptyRow.svelte';
+	import { createInvoiceReturn, listInvoiceReturns, type InvoiceReturn } from '#lib/api/returns';
+	import { sortableTable } from '#lib/actions/sortableTable';
 
 	export let kind: InvoiceKind;
 	export let id: number;

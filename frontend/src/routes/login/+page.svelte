@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { currentUser, isAuthenticated } from '$lib/stores/auth';
-	import { loginRequest } from '$lib/api/auth';
-	import { apiLogin } from '$lib/api/client';
-	import { locale, setLocale, t } from '$lib/i18n';
+	import { currentUser, isAuthenticated } from '#lib/stores/auth';
+	import { loginRequest } from '#lib/api/auth';
+	import { apiLogin } from '#lib/api/client';
+	import { locale, setLocale, t } from '#lib/i18n';
 	import { onMount } from 'svelte';
-	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
+	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
 
 	let email = '';
 	let password = '';

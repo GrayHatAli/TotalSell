@@ -1,4 +1,4 @@
-import { t } from '$lib/i18n';
+import { t } from '#lib/i18n';
 
 // The seed creates these accounts with English names. Translate them at display
 // time only while the name is still the default, so admin renames are kept.

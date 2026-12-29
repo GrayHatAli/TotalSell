@@ -1,4 +1,6 @@
+import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vite';
 import type { Plugin, ResolvedConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -24,8 +26,19 @@ export default defineConfig({
 	// `PUBLIC_` mirrors SvelteKit's `$env/static/public` convention, so the same
 	// variable name works for both access styles.
 	envPrefix: ['VITE_', 'PUBLIC_'],
-	plugins: [sveltekit(), VitePWA({
+	plugins: [sveltekit({
+		preprocess: vitePreprocess(),
+		// Static build for any web server. `200.html` is the SPA fallback that
+		// handles client-side routes such as /sales/12 that are not prerendered.
+		adapter: adapter({ fallback: '200.html' })
+	}), VitePWA({
 		registerType: 'autoUpdate',
+		// SvelteKit 3 does not run the transformIndexHtml hook, so the plugin
+		// cannot inject the register script into app.html. The layout registers
+		// the worker itself through virtual:pwa-register.
+		injectRegister: false,
+		// SvelteKit builds the client into this folder before the adapter runs.
+		outDir: '.svelte-kit/output/client',
 		workbox: {
 			// Cached shell only. Financial writes and reads always go to the API:
 			// a stale cached balance would be worse than no page.

@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { listPayments, createPayment } from '$lib/api/payments';
-	import { listBankAccounts } from '$lib/api/bankAccounts';
-	import { listSupplierBankAccounts, type SupplierBankAccount } from '$lib/api/supplierBankAccounts';
-	import { t, locale } from '$lib/i18n';
-	import { formatDate } from '$lib/dates';
-	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import DateInput from '$lib/components/DateInput.svelte';
-	import { sortableTable } from '$lib/actions/sortableTable';
+	import { listPayments, createPayment } from '#lib/api/payments';
+	import { listBankAccounts } from '#lib/api/bankAccounts';
+	import { listSupplierBankAccounts, type SupplierBankAccount } from '#lib/api/supplierBankAccounts';
+	import { t, locale } from '#lib/i18n';
+	import { formatDate } from '#lib/dates';
+	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import DateInput from '#lib/components/DateInput.svelte';
+	import { sortableTable } from '#lib/actions/sortableTable';
 
 	let payments: { items: any[]; total: number; page: number; page_size: number } = { items: [], total: 0, page: 1, page_size: 20 };
 	let pageSize = 20;

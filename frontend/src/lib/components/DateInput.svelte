@@ -2,9 +2,9 @@
 	// A date picker. Persian readers type and see Solar Hijri days; the bound
 	// value is always the Gregorian day the API expects.
 	import { createEventDispatcher } from 'svelte';
-	import { t, locale } from '$lib/i18n';
-	import { formatDayInput, localDay, parseDayInput } from '$lib/dates';
-	import { jalaliMonthLength, toGregorian, toJalali } from '$lib/jalali';
+	import { t, locale } from '#lib/i18n';
+	import { formatDayInput, localDay, parseDayInput } from '#lib/dates';
+	import { jalaliMonthLength, toGregorian, toJalali } from '#lib/jalali';
 
 	export let value = '';
 	export let id: string | undefined = undefined;

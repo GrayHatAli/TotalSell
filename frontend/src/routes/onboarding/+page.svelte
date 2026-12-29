@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { currentUser } from '$lib/stores/auth';
-	import { CURRENCY_OPTIONS, saveBusinessProfile, type Currency } from '$lib/api/businessProfile';
-	import { businessProfile } from '$lib/stores/businessProfile';
-	import { t, locale } from '$lib/i18n';
-	import { fromDisplayYear, toDisplayYear } from '$lib/dates';
-	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
+	import { currentUser } from '#lib/stores/auth';
+	import { CURRENCY_OPTIONS, saveBusinessProfile, type Currency } from '#lib/api/businessProfile';
+	import { businessProfile } from '#lib/stores/businessProfile';
+	import { t, locale } from '#lib/i18n';
+	import { fromDisplayYear, toDisplayYear } from '#lib/dates';
+	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
 
 	let storeName = '';
 	let currency: Currency = 'IRT';

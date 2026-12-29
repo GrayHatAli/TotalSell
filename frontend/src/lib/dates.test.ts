@@ -1,3 +1,4 @@
+import process from 'node:process';
 import { describe, expect, it } from 'vitest';
 import { formatDate, formatDateTime, formatDayInput, localDay, parseDayInput } from './dates';
 

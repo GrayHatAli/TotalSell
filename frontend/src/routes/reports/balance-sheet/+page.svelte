@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { localDay } from '$lib/dates';
-	import { getBalanceSheet } from '$lib/api/reports';
-	import { t, locale } from '$lib/i18n';
-	import DateInput from '$lib/components/DateInput.svelte';
+	import { localDay } from '#lib/dates';
+	import { getBalanceSheet } from '#lib/api/reports';
+	import { t, locale } from '#lib/i18n';
+	import DateInput from '#lib/components/DateInput.svelte';
 
 	let date = '';
 	let data: any = null;

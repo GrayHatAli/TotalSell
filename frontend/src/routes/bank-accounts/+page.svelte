@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { listBankAccounts, createBankAccount, updateBankAccount, deleteBankAccount } from '$lib/api/bankAccounts';
-	import { t, locale } from '$lib/i18n';
+	import { listBankAccounts, createBankAccount, updateBankAccount, deleteBankAccount } from '#lib/api/bankAccounts';
+	import { t, locale } from '#lib/i18n';
 	import { goto } from '$app/navigation';
-	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import { sortableTable } from '$lib/actions/sortableTable';
+	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import { sortableTable } from '#lib/actions/sortableTable';
 
 	let accounts: { id: number; name: string; account_type: string; bank_name?: string; account_number?: string; card_number?: string; iban?: string; current_balance: number; active: boolean }[] = [];
 	let loading = true;

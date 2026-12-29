@@ -1,4 +1,4 @@
-import { apiRequest, normalizeList, type ListResponse } from '$lib/api/client';
+import { apiRequest, normalizeList, type ListResponse } from '#lib/api/client';
 
 export interface BankAccount {
 	id: number;

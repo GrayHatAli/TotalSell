@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { t, locale } from '$lib/i18n';
-	import { toast } from '$lib/stores/toast';
-	import { listCategories, createCategory, updateCategory, deleteCategory, importCategories, type Category } from '$lib/api/categories';
-	import TableSkeleton from '$lib/components/TableSkeleton.svelte';
-	import TableEmptyRow from '$lib/components/TableEmptyRow.svelte';
-	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import { sortableTable } from '$lib/actions/sortableTable';
+	import { t, locale } from '#lib/i18n';
+	import { toast } from '#lib/stores/toast';
+	import { listCategories, createCategory, updateCategory, deleteCategory, importCategories, type Category } from '#lib/api/categories';
+	import TableSkeleton from '#lib/components/TableSkeleton.svelte';
+	import TableEmptyRow from '#lib/components/TableEmptyRow.svelte';
+	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import { sortableTable } from '#lib/actions/sortableTable';
 
 	let categories: Category[] = [];
 	let loading = false;

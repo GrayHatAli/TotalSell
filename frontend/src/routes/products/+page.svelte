@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { t, locale } from '$lib/i18n';
-	import { toast } from '$lib/stores/toast';
+	import { t, locale } from '#lib/i18n';
+	import { toast } from '#lib/stores/toast';
 	import {
 		listProducts,
 		createProduct,
@@ -10,20 +10,20 @@
 		getProductBatches,
 		type Product,
 		type ProductBatch
-	} from '$lib/api/products';
-	import { listCategories, type Category } from '$lib/api/categories';
-	import { listTags, type Tag } from '$lib/api/tags';
-	import { formatDate, localDay } from '$lib/dates';
-	import BarcodeScanner from '$lib/components/BarcodeScanner.svelte';
-	import DateInput from '$lib/components/DateInput.svelte';
-	import TagPicker from '$lib/components/TagPicker.svelte';
-	import { onlineBarcodeLookup } from '$lib/api/barcode';
-	import TableSkeleton from '$lib/components/TableSkeleton.svelte';
-	import TableEmptyRow from '$lib/components/TableEmptyRow.svelte';
-	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import { sortableTable } from '$lib/actions/sortableTable';
+	} from '#lib/api/products';
+	import { listCategories, type Category } from '#lib/api/categories';
+	import { listTags, type Tag } from '#lib/api/tags';
+	import { formatDate, localDay } from '#lib/dates';
+	import BarcodeScanner from '#lib/components/BarcodeScanner.svelte';
+	import DateInput from '#lib/components/DateInput.svelte';
+	import TagPicker from '#lib/components/TagPicker.svelte';
+	import { onlineBarcodeLookup } from '#lib/api/barcode';
+	import TableSkeleton from '#lib/components/TableSkeleton.svelte';
+	import TableEmptyRow from '#lib/components/TableEmptyRow.svelte';
+	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import { sortableTable } from '#lib/actions/sortableTable';
 
 	let products: Product[] = [];
 	let categories: Category[] = [];

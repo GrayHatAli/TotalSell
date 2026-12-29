@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { getInventoryReport, downloadExcel, downloadCsv } from '$lib/api/reports';
-	import { t, locale } from '$lib/i18n';
-	import { formatDate } from '$lib/dates';
-	import { sortableTable } from '$lib/actions/sortableTable';
+	import { getInventoryReport, downloadExcel, downloadCsv } from '#lib/api/reports';
+	import { t, locale } from '#lib/i18n';
+	import { formatDate } from '#lib/dates';
+	import { sortableTable } from '#lib/actions/sortableTable';
 
 	let data: any = null;
 	let loading = true;

@@ -1,4 +1,4 @@
-import { apiRequest } from '$lib/api/client';
+import { apiRequest } from '#lib/api/client';
 
 export interface Payment {
 	id: number;

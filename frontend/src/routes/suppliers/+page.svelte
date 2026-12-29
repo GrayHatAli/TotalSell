@@ -1,21 +1,21 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { t, locale } from '$lib/i18n';
-	import { toast } from '$lib/stores/toast';
-	import { listSuppliers, createSupplier, updateSupplier, deleteSupplier, type Supplier } from '$lib/api/suppliers';
+	import { t, locale } from '#lib/i18n';
+	import { toast } from '#lib/stores/toast';
+	import { listSuppliers, createSupplier, updateSupplier, deleteSupplier, type Supplier } from '#lib/api/suppliers';
 	import {
 		listSupplierBankAccounts,
 		createSupplierBankAccount,
 		updateSupplierBankAccount,
 		deleteSupplierBankAccount,
 		type SupplierBankAccount
-	} from '$lib/api/supplierBankAccounts';
-	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
-	import TableSkeleton from '$lib/components/TableSkeleton.svelte';
-	import TableEmptyRow from '$lib/components/TableEmptyRow.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import { sortableTable } from '$lib/actions/sortableTable';
+	} from '#lib/api/supplierBankAccounts';
+	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
+	import TableSkeleton from '#lib/components/TableSkeleton.svelte';
+	import TableEmptyRow from '#lib/components/TableEmptyRow.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import { sortableTable } from '#lib/actions/sortableTable';
 
 	let suppliers: Supplier[] = [];
 	let loading = false;

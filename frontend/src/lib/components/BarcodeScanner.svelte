@@ -2,9 +2,9 @@
 	import { onDestroy } from 'svelte';
 	import { createEventDispatcher } from 'svelte';
 	import { BrowserMultiFormatReader } from '@zxing/browser';
-	import { t } from '$lib/i18n';
-	import { cameraErrorKey, normalizeBarcode } from '$lib/barcode';
-	import ErrorBanner from '$lib/components/ErrorBanner.svelte';
+	import { t } from '#lib/i18n';
+	import { cameraErrorKey, normalizeBarcode } from '#lib/barcode';
+	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
 
 	const dispatch = createEventDispatcher();
 
