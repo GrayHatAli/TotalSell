@@ -65,6 +65,3 @@ OPENAI.md
 .github/copilot-instructions.md
 graphify-out/
 # <<< agent instructions (local only, never commit) <<<
-
-# Vercel local build output
-frontend/.vercel/
