@@ -39,25 +39,16 @@ export default defineConfig({
 		injectRegister: false,
 		// SvelteKit builds the client into this folder before the adapter runs.
 		outDir: '.svelte-kit/output/client',
-		workbox: {
-			// Cached shell only. Financial writes and reads always go to the API:
+		// Custom worker: it fetches the adapter's `200.html` shell at install time,
+		// because HTML files do not exist yet when the precache list is built.
+		strategies: 'injectManifest',
+		srcDir: 'src',
+		filename: 'pwa-worker.ts',
+		injectManifest: {
+			// Static files only. Financial writes and reads always go to the API:
 			// a stale cached balance would be worse than no page.
-			globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-			navigateFallbackDenylist: [/^\/api\//],
-			runtimeCaching: [
-				{
-					urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
-					handler: 'NetworkOnly'
-				},
-				{
-					urlPattern: ({ request }) => request.destination === 'image',
-					handler: 'CacheFirst',
-					options: {
-						cacheName: 'images',
-						expiration: { maxEntries: 60, maxAgeSeconds: 30 * 24 * 60 * 60 }
-					}
-				}
-			]
+			globPatterns: ['**/*.{js,css,ico,png,svg,woff,woff2,json}'],
+			rollupFormat: 'iife'
 		},
 		manifest: false
 	}), overrideCssMinify],
