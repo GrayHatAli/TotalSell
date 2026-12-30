@@ -108,7 +108,7 @@ test('creates a purchase invoice through the form and opens its detail', async (
 	await page.goto('/payments');
 	await page.waitForLoadState('networkidle');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
-	await page.locator('select').first().selectOption('PURCHASE');
+	await page.getByLabel('Reference Type').selectOption('PURCHASE');
 	await page.getByRole('spinbutton').nth(0).fill(String(invoice.id));
 	await page.getByRole('spinbutton').nth(1).fill('100');
 	const paymentOverflow = await page.evaluate(
