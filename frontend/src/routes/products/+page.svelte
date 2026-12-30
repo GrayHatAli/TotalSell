@@ -25,20 +25,20 @@
 	import Pagination from '#lib/components/Pagination.svelte';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let products: Product[] = [];
-	let categories: Category[] = [];
-	let tags: Tag[] = [];
-	let loading = false;
-	let search = '';
-	let page = 1;
-	let pageSize = 20;
-	let total = 0;
-	let showModal = false;
-	let saving = false;
-	let editingProduct: Product | null = null;
-	let scannerOpen = false;
-	let scanError = '';
-	let scanNote = '';
+	let products: Product[] = $state([]);
+	let categories: Category[] = $state([]);
+	let tags: Tag[] = $state([]);
+	let loading = $state(false);
+	let search = $state('');
+	let page = $state(1);
+	let pageSize = $state(20);
+	let total = $state(0);
+	let showModal = $state(false);
+	let saving = $state(false);
+	let editingProduct: Product | null = $state(null);
+	let scannerOpen = $state(false);
+	let scanError = $state('');
+	let scanNote = $state('');
 	let scanNoteType: 'success' | 'warning' | 'error' | '' = '';
 
 	function scanNoteClass(): string {
@@ -62,8 +62,8 @@
 		quantity: string;
 		unit_cost: string;
 	};
-	let existingBatches: ProductBatch[] = [];
-	let formData = {
+	let existingBatches: ProductBatch[] = $state([]);
+	let formData = $state({
 		name: '',
 		brand: '',
 		sku: '',
@@ -76,7 +76,7 @@
 		selectedTagIds: [] as number[],
 		batches: [] as BatchRow[],
 		active: true
-	};
+	});
 
 	function errMessage(e: unknown): string {
 		return e instanceof Error ? e.message : String(e);
@@ -113,7 +113,7 @@
 		return current && !base.includes(current) ? [current, ...base] : base;
 	}
 
-	$: unitOptions = buildUnitOptions($locale, formData.unit);
+	let unitOptions = $derived(buildUnitOptions($locale, formData.unit));
 
 	function addBatchRow() {
 		formData.batches = [
@@ -196,7 +196,7 @@
 		return suggestions;
 	}
 
-	$: suggestedTags = computeSuggestions(formData.name, tags, formData.selectedTagIds);
+	let suggestedTags = $derived(computeSuggestions(formData.name, tags, formData.selectedTagIds));
 
 	function addSuggestedTag(id: number) {
 		if (!formData.selectedTagIds.includes(id)) {
@@ -457,9 +457,9 @@
 				class="input !w-72"
 				aria-label={t('products.searchPlaceholder')}
 				bind:value={search}
-				on:input={onSearch}
+				oninput={onSearch}
 			/>
-			<button class="btn btn-primary" on:click={openAddModal}>
+			<button class="btn btn-primary" onclick={openAddModal}>
 				<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
 				{t('common.add')}
 			</button>
@@ -467,7 +467,7 @@
 	</div>
 
 	<div class="card overflow-hidden">
-		<table class="table" use:sortableTable>
+		<table class="table" {@attach sortableTable}>
 			<thead>
 				<tr>
 					<th>{t('products.sku')}</th>
@@ -513,8 +513,8 @@
 							</td>
 							<td>
 								<div class="flex justify-end gap-2">
-									<button class="btn btn-sm" on:click={() => openEditModal(product)}>{t('common.edit')}</button>
-									<button class="btn btn-sm btn-danger" on:click={() => handleDelete(product.id)}>{t('common.delete')}</button>
+									<button class="btn btn-sm" onclick={() => openEditModal(product)}>{t('common.edit')}</button>
+									<button class="btn btn-sm btn-danger" onclick={() => handleDelete(product.id)}>{t('common.delete')}</button>
 								</div>
 							</td>
 						</tr>
@@ -574,7 +574,7 @@
 			<label class="mb-1 block text-sm font-medium" for="prod-barcode">{t('products.barcode')}</label>
 			<div class="flex gap-2">
 				<input id="prod-barcode" type="text" class="input flex-1" bind:value={formData.barcode} />
-				<button class="btn btn-sm" type="button" on:click={openScanner} title={t('products.scanBarcode')}>
+				<button class="btn btn-sm" type="button" onclick={openScanner} title={t('products.scanBarcode')}>
 					<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v3M3 18v3M7 3h2M17 3h2M21 3v3M21 18v3M7 21h2M17 21h2M3 12h18M5 7v10M8 7v10M11 7v10M14 7v10M17 7v10M20 7v10" /></svg>
 					{t('products.scanBarcode')}
 				</button>
@@ -597,7 +597,7 @@
 					dir="ltr"
 					class="input"
 					bind:value={formData.sale_price}
-					on:input={(e) => (formData.sale_price = formatMoneyInput(e.currentTarget.value))}
+					oninput={(e) => (formData.sale_price = formatMoneyInput(e.currentTarget.value))}
 				/>
 			</div>
 			<div>
@@ -609,7 +609,7 @@
 					dir="ltr"
 					class="input"
 					bind:value={formData.cost_price}
-					on:input={(e) => (formData.cost_price = formatMoneyInput(e.currentTarget.value))}
+					oninput={(e) => (formData.cost_price = formatMoneyInput(e.currentTarget.value))}
 				/>
 			</div>
 			<div>
@@ -643,7 +643,7 @@
 					<h3 class="text-sm font-semibold">{t('products.batches')}</h3>
 					<p class="mt-0.5 text-xs text-muted">{t('products.batchesHint')}</p>
 				</div>
-				<button type="button" class="btn btn-sm variant-soft shrink-0" on:click={addBatchRow}>
+				<button type="button" class="btn btn-sm variant-soft shrink-0" onclick={addBatchRow}>
 					+ {t('products.addBatch')}
 				</button>
 			</div>
@@ -692,7 +692,7 @@
 								inputmode="decimal"
 								dir="ltr"
 								bind:value={batch.quantity}
-								on:input={(e) => (batch.quantity = e.currentTarget.value.replace(/[^\d.]/g, ''))}
+								oninput={(e) => (batch.quantity = e.currentTarget.value.replace(/[^\d.]/g, ''))}
 							/>
 						</label>
 						<button
@@ -700,7 +700,7 @@
 							class="btn btn-sm variant-soft-error"
 							title={t('common.delete')}
 							aria-label={t('common.delete')}
-							on:click={() => removeBatchRow(idx)}>×</button
+							onclick={() => removeBatchRow(idx)}>×</button
 						>
 					</div>
 					<div class="flex flex-wrap items-end gap-2">
@@ -709,9 +709,9 @@
 							role="switch"
 							aria-checked={batch.expiry_enabled}
 							class="flex h-8 shrink-0 items-center gap-2"
-							on:click={() => toggleBatchExpiry(idx)}
+							onclick={() => toggleBatchExpiry(idx)}
 						>
-							<span class="switch" class:switch-on={batch.expiry_enabled}>
+							<span class="switch {batch.expiry_enabled ? 'switch-on' : ''}">
 								<span class="switch-thumb"></span>
 							</span>
 							<span class="text-xs text-muted">{t('products.hasExpiry')}</span>
@@ -728,7 +728,7 @@
 											type="button"
 											class="rounded-md px-2 py-0.5 text-xs {batch.calendar === 'jalali' ? 'bg-[var(--app-primary)] text-white' : 'text-muted'}"
 											aria-pressed={batch.calendar === 'jalali'}
-											on:click={() => updateBatch(idx, { calendar: 'jalali' })}
+											onclick={() => updateBatch(idx, { calendar: 'jalali' })}
 										>
 											{t('products.calendarJalali')}
 										</button>
@@ -736,7 +736,7 @@
 											type="button"
 											class="rounded-md px-2 py-0.5 text-xs {batch.calendar === 'gregorian' ? 'bg-[var(--app-primary)] text-white' : 'text-muted'}"
 											aria-pressed={batch.calendar === 'gregorian'}
-											on:click={() => updateBatch(idx, { calendar: 'gregorian' })}
+											onclick={() => updateBatch(idx, { calendar: 'gregorian' })}
 										>
 											{t('products.calendarGregorian')}
 										</button>
@@ -756,7 +756,7 @@
 								inputmode="decimal"
 								dir="ltr"
 								bind:value={batch.unit_cost}
-								on:input={(e) => (batch.unit_cost = formatMoneyInput(e.currentTarget.value))}
+								oninput={(e) => (batch.unit_cost = formatMoneyInput(e.currentTarget.value))}
 							/>
 						</label>
 					</div>
@@ -765,7 +765,7 @@
 		</div>
 		<div>
 			<span class="mb-1 block text-sm font-medium">{t('products.tags')}</span>
-			<TagPicker {tags} bind:selectedIds={formData.selectedTagIds} placeholder={t('products.tagsSearch')} on:created={(e) => addCreatedTag(e.detail)} />
+			<TagPicker {tags} bind:selectedIds={formData.selectedTagIds} placeholder={t('products.tagsSearch')} oncreated={addCreatedTag} />
 			{#if suggestedTags.length > 0}
 				<div class="mt-2">
 					<span class="mb-1 block text-xs font-medium text-muted">{t('products.suggestedTags')}</span>
@@ -775,7 +775,7 @@
 								type="button"
 								class="badge variant-soft-secondary cursor-pointer"
 								title={t('products.addSuggestedTag')}
-								on:click={() => addSuggestedTag(tag.id)}
+								onclick={() => addSuggestedTag(tag.id)}
 							>
 								+ {tag.name}
 							</button>
@@ -798,9 +798,9 @@
 			{#if scanError}
 				<ErrorBanner message={scanError} compact />
 			{/if}
-			<BarcodeScanner on:scanned={(e) => handleScan(e.detail)}></BarcodeScanner>
+			<BarcodeScanner onscanned={handleScan}></BarcodeScanner>
 			<div class="flex justify-end">
-				<button class="btn variant-soft" on:click={closeScanner}>{t('products.scanClose')}</button>
+				<button class="btn variant-soft" onclick={closeScanner}>{t('products.scanClose')}</button>
 			</div>
 		</div>
 	</div>

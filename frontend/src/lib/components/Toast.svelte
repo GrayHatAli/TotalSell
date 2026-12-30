@@ -1,21 +1,31 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import { createEventDispatcher } from 'svelte';
 	import type { Toast as ToastItem } from '#lib/stores/toast';
 	import { t } from '#lib/i18n';
 
-	export let id: string;
-	export let message: string;
-	export let title: string | undefined = undefined;
-	export let type: ToastItem['type'] = 'default';
-	export let duration: number = 3000;
-	export let placement: 'top' | 'bottom' = 'top';
+	interface Props {
+		id: string;
+		message: string;
+		title?: string | undefined;
+		type?: ToastItem['type'];
+		duration?: number;
+		placement?: 'top' | 'bottom';
+		onclose?: (id: string) => void;
+	}
 
-	const dispatch = createEventDispatcher<{ close: { id: string } }>();
+	let {
+		id,
+		message,
+		title = undefined,
+		type = 'default',
+		duration = 3000,
+		placement = 'top',
+		onclose
+	}: Props = $props();
 	let timeout: ReturnType<typeof setTimeout>;
 
 	onMount(() => {
-		timeout = setTimeout(() => dispatch('close', { id }), duration);
+		timeout = setTimeout(() => onclose?.(id), duration);
 	});
 
 	onDestroy(() => {
@@ -65,7 +75,7 @@
 			<button
 				type="button"
 				aria-label={t('common.dismissNotification')}
-				on:click={() => dispatch('close', { id })}
+				onclick={() => onclose?.(id)}
 				class="rounded-md p-1.5 hover:bg-gray-200 dark:hover:bg-gray-600"
 			>
 				<svg class="h-4 w-4 text-gray-400 hover:text-gray-500 dark:text-gray-300 dark:hover:text-gray-200" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">

@@ -7,10 +7,10 @@
 	import { onMount } from 'svelte';
 	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
 
-	let email = '';
-	let password = '';
-	let error = '';
-	let loading = false;
+	let email = $state('');
+	let password = $state('');
+	let error = $state('');
+	let loading = $state(false);
 
 	// If already authenticated, let the layout gate pick the first page.
 	onMount(() => {
@@ -51,7 +51,7 @@
 		<div class="card p-6 space-y-6">
 			<h2 class="text-xl font-semibold text-center">{t('auth.loginTitle')}</h2>
 
-			<form on:submit|preventDefault={handleSubmit} class="space-y-4">
+			<form onsubmit={(event) => { event.preventDefault(); handleSubmit(); }} class="space-y-4">
 				<div class="space-y-1">
 					<label for="email" class="text-sm font-medium">{t('auth.email')}</label>
 					<input

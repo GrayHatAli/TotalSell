@@ -8,13 +8,13 @@
 	import DateInput from '#lib/components/DateInput.svelte';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let fromDate = '';
-	let toDate = '';
-	let productId = '';
-	let products: { id: number; name: string }[] = [];
-	let data: StockMovementsReport | null = null;
-	let loading = true;
-	let error = '';
+	let fromDate = $state('');
+	let toDate = $state('');
+	let productId = $state('');
+	let products: { id: number; name: string }[] = $state([]);
+	let data: StockMovementsReport | null = $state(null);
+	let loading = $state(true);
+	let error = $state('');
 
 	const sourceLabels: Record<string, string> = {
 		SALE_INVOICE: 'reports.sourceSaleInvoice',
@@ -78,7 +78,7 @@
 			<span class="text-sm font-medium">{t('reports.to')}</span>
 			<DateInput bind:value={toDate} />
 		</label>
-		<button class="btn btn-primary" on:click={load}>{t('reports.run')}</button>
+		<button class="btn btn-primary" onclick={load}>{t('reports.run')}</button>
 	</div>
 
 	{#if error}
@@ -109,7 +109,7 @@
 			<p>{t('common.noResults')}</p>
 		{:else}
 			<div class="card overflow-x-auto">
-				<table class="table" use:sortableTable>
+				<table class="table" {@attach sortableTable}>
 					<thead>
 						<tr>
 							<th>{t('invoice.date')}</th>

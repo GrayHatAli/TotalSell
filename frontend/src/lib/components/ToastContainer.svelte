@@ -4,7 +4,7 @@
 	import Toast from './Toast.svelte';
 	import { onMount } from 'svelte';
 
-	let toasts: ToastItem[] = [];
+	let toasts: ToastItem[] = $state([]);
 	let unsubscribe: () => void;
 
 	onMount(() => {
@@ -13,8 +13,8 @@
 		});
 	});
 
-	function handleClose(event: CustomEvent<{ id: string }>) {
-		toast.dismiss(event.detail.id);
+	function handleClose(id: string) {
+		toast.dismiss(id);
 	}
 </script>
 
@@ -30,7 +30,7 @@
 					type={toastItem.type}
 					duration={toastItem.duration ?? 3000}
 					placement="bottom"
-					on:close={handleClose}
+					onclose={handleClose}
 				/>
 			</div>
 		{/each}

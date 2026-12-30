@@ -7,11 +7,11 @@
 	import DateInput from '#lib/components/DateInput.svelte';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let fromDate = '';
-	let toDate = '';
-	let data: SalesByCategoryReport | null = null;
-	let loading = true;
-	let error = '';
+	let fromDate = $state('');
+	let toDate = $state('');
+	let data: SalesByCategoryReport | null = $state(null);
+	let loading = $state(true);
+	let error = $state('');
 
 	onMount(async () => {
 		fromDate = `${new Date().getFullYear()}-01-01`;
@@ -46,7 +46,7 @@
 			<span class="text-sm font-medium">{t('reports.to')}</span>
 			<DateInput bind:value={toDate} />
 		</label>
-		<button class="btn btn-primary" on:click={load}>{t('reports.run')}</button>
+		<button class="btn btn-primary" onclick={load}>{t('reports.run')}</button>
 	</div>
 
 	{#if error}
@@ -63,7 +63,7 @@
 			<p>{t('common.noResults')}</p>
 		{:else}
 			<div class="card overflow-x-auto">
-				<table class="table" use:sortableTable>
+				<table class="table" {@attach sortableTable}>
 					<thead>
 						<tr>
 							<th>{t('reports.category')}</th>

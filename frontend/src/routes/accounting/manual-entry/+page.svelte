@@ -6,10 +6,10 @@
 	import { accountName } from '#lib/accountLabels';
 	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
 
-	let accounts: { id: number; code: string; name: string }[] = [];
-	let description = '';
-	let lines: { account_id: number; debit: number; credit: number; note?: string }[] = [];
-	let error = '';
+	let accounts: { id: number; code: string; name: string }[] = $state([]);
+	let description = $state('');
+	let lines: { account_id: number; debit: number; credit: number; note?: string }[] = $state([]);
+	let error = $state('');
 
 	function addLine() {
 		lines = [...lines, { account_id: 0, debit: 0, credit: 0 }];
@@ -19,9 +19,9 @@
 		lines = lines.filter((_, i) => i !== idx);
 	}
 
-	$: totalDebit = lines.reduce((s, l) => s + (Number(l.debit) || 0), 0);
-	$: totalCredit = lines.reduce((s, l) => s + (Number(l.credit) || 0), 0);
-	$: balanced = lines.length > 0 && totalDebit === totalCredit;
+	let totalDebit = $derived(lines.reduce((s, l) => s + (Number(l.debit) || 0), 0));
+	let totalCredit = $derived(lines.reduce((s, l) => s + (Number(l.credit) || 0), 0));
+	let balanced = $derived(lines.length > 0 && totalDebit === totalCredit);
 
 	onMount(async () => {
 		const _accs = await listAccounts({ page: 1, page_size: 100 });
@@ -70,7 +70,7 @@
 		<div class="space-y-2">
 			<div class="flex items-center justify-between">
 				<h3 class="font-semibold">{t('accounting.lines')}</h3>
-				<button class="btn btn-sm variant-soft" on:click={addLine}>{t('accounting.addLine')}</button>
+				<button class="btn btn-sm variant-soft" onclick={addLine}>{t('accounting.addLine')}</button>
 			</div>
 			{#each lines as line, idx}
 				<div class="grid grid-cols-12 gap-2 items-end p-3 bg-surface-100 dark:bg-surface-800 rounded">
@@ -91,7 +91,7 @@
 						<span class="text-xs font-medium">{t('accounting.credit')}</span>
 						<input class="input w-full" type="number" bind:value={line.credit} min="0" />
 					</label>
-					<button class="col-span-1 btn btn-sm variant-soft-error" on:click={() => removeLine(idx)}>×</button>
+					<button class="col-span-1 btn btn-sm variant-soft-error" onclick={() => removeLine(idx)}>×</button>
 				</div>
 			{/each}
 		</div>
@@ -105,7 +105,7 @@
 		</div>
 
 		<div class="flex justify-end">
-			<button class="btn btn-primary" disabled={!balanced} on:click={handleSave}>{t('accounting.saveEntry')}</button>
+			<button class="btn btn-primary" disabled={!balanced} onclick={handleSave}>{t('accounting.saveEntry')}</button>
 		</div>
 	</div>
 </div>

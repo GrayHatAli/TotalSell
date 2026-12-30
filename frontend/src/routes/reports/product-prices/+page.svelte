@@ -12,13 +12,13 @@
 	import LineChart from '#lib/components/LineChart.svelte';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let fromDate = '';
-	let toDate = '';
-	let productId = '';
-	let products: { id: number; name: string }[] = [];
-	let data: ProductPriceHistoryReport | null = null;
-	let loading = false;
-	let error = '';
+	let fromDate = $state('');
+	let toDate = $state('');
+	let productId = $state('');
+	let products: { id: number; name: string }[] = $state([]);
+	let data: ProductPriceHistoryReport | null = $state(null);
+	let loading = $state(false);
+	let error = $state('');
 
 	const sourceLabels: Record<string, string> = {
 		PRODUCT_CREATE: 'reports.sourceProductCreate',
@@ -59,19 +59,19 @@
 		}
 	}
 
-	$: purchaseSeries = data
+	let purchaseSeries = $derived.by(() => data
 		? [{ name: t('reports.purchasePrice'), color: '#2563eb', points: data.purchase_history.map((p) => ({ x: p.date || '', y: p.price })) }]
-		: [];
-	$: saleSeries = data
+		: []);
+	let saleSeries = $derived.by(() => data
 		? [{ name: t('reports.salePrice'), color: '#16a34a', points: data.sale_history.map((p) => ({ x: p.date || '', y: p.price })) }]
-		: [];
-	$: chartSeries = [...purchaseSeries, ...saleSeries].filter((s) => s.points.length > 0);
-	$: events = data
+		: []);
+	let chartSeries = $derived([...purchaseSeries, ...saleSeries].filter((s) => s.points.length > 0));
+	let events = $derived.by(() => data
 		? [
 				...data.purchase_history.map((p) => ({ ...p, type: 'purchase' as const })),
 				...data.sale_history.map((p) => ({ ...p, type: 'sale' as const }))
 			].sort((a, b) => (b.date || '').localeCompare(a.date || ''))
-		: [];
+		: []);
 </script>
 
 {#key $locale}
@@ -81,7 +81,7 @@
 	<div class="flex flex-wrap items-end gap-4">
 		<label class="space-y-1">
 			<span class="text-sm font-medium">{t('reports.product')}</span>
-			<select class="select" bind:value={productId} on:change={load}>
+			<select class="select" bind:value={productId} onchange={load}>
 				{#each products as product (product.id)}
 					<option value={product.id}>{product.name}</option>
 				{/each}
@@ -95,7 +95,7 @@
 			<span class="text-sm font-medium">{t('reports.to')}</span>
 			<DateInput bind:value={toDate} />
 		</label>
-		<button class="btn btn-primary" on:click={load}>{t('reports.run')}</button>
+		<button class="btn btn-primary" onclick={load}>{t('reports.run')}</button>
 	</div>
 
 	{#if error}
@@ -125,7 +125,7 @@
 
 		{#if events.length > 0}
 			<div class="card overflow-x-auto">
-				<table class="table" use:sortableTable>
+				<table class="table" {@attach sortableTable}>
 					<thead>
 						<tr>
 							<th>{t('invoice.date')}</th>

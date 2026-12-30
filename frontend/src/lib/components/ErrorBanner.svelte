@@ -1,7 +1,12 @@
 <script lang="ts">
-	// `compact` is the tighter variant used inside forms and dialogs.
-	export let message: string;
-	export let compact = false;
+	
+	interface Props {
+		// `compact` is the tighter variant used inside forms and dialogs.
+		message: string;
+		compact?: boolean;
+	}
+
+	let { message, compact = false }: Props = $props();
 </script>
 
 <div

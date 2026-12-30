@@ -7,9 +7,9 @@
 	import { listSaleInvoices } from '#lib/api/saleInvoices';
 	import { getExpiryReport, getInventoryReport, getSalesReport } from '#lib/api/reports';
 
-	let loading = true;
-	let error = '';
-	let metrics = {
+	let loading = $state(true);
+	let error = $state('');
+	let metrics = $state({
 		customers: 0,
 		products: 0,
 		invoices: 0,
@@ -17,7 +17,7 @@
 		lowStock: 0,
 		expiredLots: 0,
 		expiringLots: 0
-	};
+	});
 
 	function formatDate(date: Date) {
 		const year = date.getFullYear();
@@ -62,8 +62,8 @@
 
 	onMount(loadDashboard);
 
-	$: _locale = $locale;
-	$: metricCards = _locale
+	let _locale = $derived($locale);
+	let metricCards = $derived(_locale
 		? [
 				{ label: t('nav.customers'), value: (metrics.customers ?? 0).toLocaleString(), detail: t('dashboard.activeRelationships'), color: '#0f766e', href: '/customers' },
 				{ label: t('nav.products'), value: (metrics.products ?? 0).toLocaleString(), detail: t('dashboard.catalogItems'), color: '#2563eb', href: '/products' },
@@ -72,7 +72,7 @@
 				{ label: t('reports.lowStock'), value: (metrics.lowStock ?? 0).toLocaleString(), detail: t('dashboard.needsAttention'), color: '#be123c', href: '/reports/inventory' },
 				{ label: t('reports.expiryWarning'), value: ((metrics.expiredLots ?? 0) + (metrics.expiringLots ?? 0)).toLocaleString(), detail: `${t('reports.expired')}: ${metrics.expiredLots} · ${t('reports.expiringSoon')}: ${metrics.expiringLots}`, color: '#d97706', href: '/reports/expiry' }
 			]
-		: [];
+		: []);
 </script>
 
 {#key $locale}
@@ -91,7 +91,7 @@
 				<a class="btn btn-primary justify-start" href="/sales">{t('sales.add')}</a>
 				<a class="btn justify-start" href="/purchases">{t('purchases.add')}</a>
 				<a class="btn" href="/reports">{t('reports.title')}</a>
-				<button class="btn" on:click={loadDashboard} disabled={loading}>{t('dashboard.refresh')}</button>
+				<button class="btn" onclick={loadDashboard} disabled={loading}>{t('dashboard.refresh')}</button>
 			</div>
 		</section>
 

@@ -17,23 +17,23 @@
 	import Pagination from '#lib/components/Pagination.svelte';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let suppliers: Supplier[] = [];
-	let loading = false;
-	let search = '';
-	let page = 1;
-	let pageSize = 20;
-	let total = 0;
-	let showModal = false;
-	let saving = false;
-	let editingSupplier: Supplier | null = null;
+	let suppliers: Supplier[] = $state([]);
+	let loading = $state(false);
+	let search = $state('');
+	let page = $state(1);
+	let pageSize = $state(20);
+	let total = $state(0);
+	let showModal = $state(false);
+	let saving = $state(false);
+	let editingSupplier: Supplier | null = $state(null);
 	type LocalSupplierBankAccount = SupplierBankAccount & { _temp?: boolean };
-	let bankAccounts: LocalSupplierBankAccount[] = [];
-	let bankModalOpen = false;
-	let bankSaving = false;
-	let editingBankId: number | null = null;
-	let bankError = '';
-	let bankForm = { name: '', bank_name: '', account_number: '', iban: '', card_number: '', notes: '', active: true };
-	let formData = {
+	let bankAccounts: LocalSupplierBankAccount[] = $state([]);
+	let bankModalOpen = $state(false);
+	let bankSaving = $state(false);
+	let editingBankId: number | null = $state(null);
+	let bankError = $state('');
+	let bankForm = $state({ name: '', bank_name: '', account_number: '', iban: '', card_number: '', notes: '', active: true });
+	let formData = $state({
 		name: '',
 		contact_person: '',
 		phone: '',
@@ -42,7 +42,7 @@
 		bank_account: '',
 		payment_terms: '',
 		active: true
-	};
+	});
 
 	function errMessage(e: unknown): string {
 		return e instanceof Error ? e.message : String(e);
@@ -265,8 +265,8 @@
 			<p class="mt-0.5 text-sm text-muted">{t('suppliers.subtitle')}</p>
 		</div>
 		<div class="flex items-center gap-2">
-			<input type="text" placeholder="{t('common.search')}..." class="input !w-56" bind:value={search} on:input={onSearch} />
-			<button class="btn btn-primary" on:click={openAddModal}>
+			<input type="text" placeholder="{t('common.search')}..." class="input !w-56" bind:value={search} oninput={onSearch} />
+			<button class="btn btn-primary" onclick={openAddModal}>
 				<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
 				{t('common.add')}
 			</button>
@@ -274,7 +274,7 @@
 	</div>
 
 	<div class="card overflow-hidden">
-		<table class="table" use:sortableTable>
+		<table class="table" {@attach sortableTable}>
 			<thead>
 				<tr>
 					<th>{t('suppliers.name')}</th>
@@ -304,8 +304,8 @@
 							</td>
 							<td>
 								<div class="flex justify-end gap-2">
-									<button class="btn btn-sm" on:click={() => openEditModal(supplier)}>{t('common.edit')}</button>
-									<button class="btn btn-sm btn-danger" on:click={() => handleDelete(supplier.id)}>{t('common.delete')}</button>
+									<button class="btn btn-sm" onclick={() => openEditModal(supplier)}>{t('common.edit')}</button>
+									<button class="btn btn-sm btn-danger" onclick={() => handleDelete(supplier.id)}>{t('common.delete')}</button>
 								</div>
 							</td>
 						</tr>
@@ -356,7 +356,7 @@
 		<div class="space-y-2 rounded-lg border p-3" style="border-color: var(--app-border);">
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-sm font-medium">{t('suppliers.bankAccounts')}</span>
-				<button type="button" class="btn btn-sm variant-soft" on:click={() => openBankForm(null)}>
+				<button type="button" class="btn btn-sm variant-soft" onclick={() => openBankForm(null)}>
 					+ {t('bankAccounts.add')}
 				</button>
 			</div>
@@ -379,8 +379,8 @@
 								{/if}
 							</div>
 							<div class="flex shrink-0 gap-1">
-								<button type="button" class="btn btn-sm variant-soft" on:click={() => openBankForm(acc)}>{t('common.edit')}</button>
-								<button type="button" class="btn btn-sm variant-soft-error" on:click={() => removeBankAccount(acc)}>{t('common.delete')}</button>
+								<button type="button" class="btn btn-sm variant-soft" onclick={() => openBankForm(acc)}>{t('common.edit')}</button>
+								<button type="button" class="btn btn-sm variant-soft-error" onclick={() => removeBankAccount(acc)}>{t('common.delete')}</button>
 							</div>
 						</li>
 					{/each}
@@ -432,8 +432,8 @@
 				<textarea class="textarea w-full" bind:value={bankForm.notes}></textarea>
 			</label>
 			<div class="flex justify-end gap-2">
-				<button type="button" class="btn variant-soft" disabled={bankSaving} on:click={() => (bankModalOpen = false)}>{t('common.cancel')}</button>
-				<button type="button" class="btn btn-primary" disabled={bankSaving} on:click={saveBankAccount}>
+				<button type="button" class="btn variant-soft" disabled={bankSaving} onclick={() => (bankModalOpen = false)}>{t('common.cancel')}</button>
+				<button type="button" class="btn btn-primary" disabled={bankSaving} onclick={saveBankAccount}>
 					{bankSaving ? t('common.saving') : t('common.save')}
 				</button>
 			</div>

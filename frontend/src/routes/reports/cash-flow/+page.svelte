@@ -8,11 +8,11 @@
 	import DateInput from '#lib/components/DateInput.svelte';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let fromDate = '';
-	let toDate = '';
-	let data: CashFlowReport | null = null;
-	let loading = true;
-	let error = '';
+	let fromDate = $state('');
+	let toDate = $state('');
+	let data: CashFlowReport | null = $state(null);
+	let loading = $state(true);
+	let error = $state('');
 
 	const sourceLabels: Record<string, string> = {
 		SALE_INVOICE: 'reports.sourceSaleInvoice',
@@ -46,14 +46,14 @@
 		}
 	}
 
-	$: cards = data
+	let cards = $derived.by(() => data
 		? [
 				{ label: 'reports.openingBalance', value: data.opening_balance },
 				{ label: 'reports.moneyIn', value: data.inflows },
 				{ label: 'reports.moneyOut', value: data.outflows },
 				{ label: 'reports.closingBalance', value: data.closing_balance }
 			]
-		: [];
+		: []);
 </script>
 
 {#key $locale}
@@ -69,7 +69,7 @@
 			<span class="text-sm font-medium">{t('reports.to')}</span>
 			<DateInput bind:value={toDate} />
 		</label>
-		<button class="btn btn-primary" on:click={load}>{t('reports.run')}</button>
+		<button class="btn btn-primary" onclick={load}>{t('reports.run')}</button>
 	</div>
 
 	{#if error}
@@ -91,7 +91,7 @@
 		{:else}
 			<div class="card overflow-x-auto">
 				<h2 class="px-4 pt-4 text-lg font-semibold">{t('reports.account')}</h2>
-				<table class="table" use:sortableTable>
+				<table class="table" {@attach sortableTable}>
 					<thead>
 						<tr>
 							<th>{t('reports.account')}</th>
@@ -117,7 +117,7 @@
 
 			<div class="card overflow-x-auto">
 				<h2 class="px-4 pt-4 text-lg font-semibold">{t('reports.source')}</h2>
-				<table class="table" use:sortableTable>
+				<table class="table" {@attach sortableTable}>
 					<thead>
 						<tr>
 							<th>{t('reports.source')}</th>

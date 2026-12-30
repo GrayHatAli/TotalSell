@@ -12,25 +12,21 @@
 	import ToastContainer from '#lib/components/ToastContainer.svelte';
 	import { online } from '#lib/stores/online';
 	import { registerSW } from 'virtual:pwa-register';
-
-	let sidebarOpen = false;
-	let userMenuOpen = false;
-	let profileReady = false;
-	let profileLoadStarted = false;
-	let profileLoadFailed = false;
-	let userLoadStarted = false;
-	let localeReady = false;
-	let localeChosen = false;
-	$: isLoginPage = page.url.pathname === '/login';
-	$: isOnboardingPage = page.url.pathname === '/onboarding';
-	$: activeNav = navItems.find((item) => page.url.pathname.startsWith(item.href));
-
-	$: {
-		if (typeof document !== 'undefined') {
-			document.documentElement.dir = $dir;
-			document.documentElement.lang = $locale;
-		}
+	interface Props {
+		children?: import('svelte').Snippet;
 	}
+
+	let { children }: Props = $props();
+
+	let sidebarOpen = $state(false);
+	let userMenuOpen = $state(false);
+	let profileReady = $state(false);
+	let profileLoadStarted = $state(false);
+	let profileLoadFailed = $state(false);
+	let userLoadStarted = $state(false);
+	let localeReady = $state(false);
+	let localeChosen = $state(false);
+
 
 	onMount(async () => {
 		registerSW({ immediate: true });
@@ -55,9 +51,6 @@
 		}
 	});
 
-	$: if (browser && localeReady && localeChosen && !$isAuthenticated && page.url.pathname !== '/login') {
-		goto('/login');
-	}
 
 	function chooseLocale(next: 'en' | 'fa') {
 		setLocale(next);
@@ -68,19 +61,6 @@
 		}
 	}
 
-	// After login the layout stays mounted, so onMount does not run again. Load the
-	// user here too; the admin store-setup gate depends on the admin flag.
-	$: if (browser && $isAuthenticated && !$currentUser && !userLoadStarted) {
-		userLoadStarted = true;
-		fetchMe()
-			.then((user) => {
-				$currentUser = user;
-			})
-			.catch(() => {
-				$isAuthenticated = false;
-				goto('/login');
-			});
-	}
 
 	function startProfileLoad() {
 		profileLoadFailed = false;
@@ -91,30 +71,9 @@
 		});
 	}
 
-	// Load the store profile once per login so the setup gate and the sidebar can use it.
-	$: if (browser && $isAuthenticated && !profileLoadStarted) {
-		profileLoadStarted = true;
-		startProfileLoad();
-	}
 
-	// Only an admin sets the store name. A failed load must not look like an empty store name.
-	$: needsStoreSetup =
-		browser &&
-		$isAuthenticated &&
-		$currentUser?.is_admin &&
-		profileReady &&
-		!profileLoadFailed &&
-		!hasStoreName($businessProfile);
 
-	// First login without a store name: keep the user on the setup page.
-	$: if (needsStoreSetup && page.url.pathname !== '/onboarding') {
-		goto('/onboarding');
-	}
 
-	// Setup is done: leave the setup page.
-	$: if (browser && $isAuthenticated && profileReady && hasStoreName($businessProfile) && isOnboardingPage) {
-		goto('/dashboard');
-	}
 
 	function toggleSidebar() {
 		sidebarOpen = !sidebarOpen;
@@ -157,6 +116,62 @@
 		{ label: 'nav.reports', href: '/reports', icon: 'M3 3v18h18M7 15l4-4 3 3 5-6' },
 		{ label: 'nav.settings', href: '/settings', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2.1-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L14.6 3h-4l-.4 2.6a7.6 7.6 0 0 0-2 1.2l-2.4-1-2 3.4 2.1 1.6a7.4 7.4 0 0 0 0 2.4L3.8 14.8l2 3.4 2.4-1a7.6 7.6 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 2-1.2l2.4 1 2-3.4-2.1-1.6c.1-.4.1-.8.1-1.2Z' }
 	];
+	let isLoginPage = $derived(page.url.pathname === '/login');
+	let isOnboardingPage = $derived(page.url.pathname === '/onboarding');
+	let activeNav = $derived(navItems.find((item) => page.url.pathname.startsWith(item.href)));
+	$effect.pre(() => {
+		if (typeof document !== 'undefined') {
+			document.documentElement.dir = $dir;
+			document.documentElement.lang = $locale;
+		}
+	});
+	// After login the layout stays mounted, so onMount does not run again. Load the
+	// user here too; the admin store-setup gate depends on the admin flag.
+	$effect.pre(() => {
+		if (browser && $isAuthenticated && !$currentUser && !userLoadStarted) {
+			userLoadStarted = true;
+			fetchMe()
+				.then((user) => {
+					$currentUser = user;
+				})
+				.catch(() => {
+					$isAuthenticated = false;
+					goto('/login');
+				});
+		}
+	});
+	$effect.pre(() => {
+		if (browser && localeReady && localeChosen && !$isAuthenticated && page.url.pathname !== '/login') {
+			goto('/login');
+		}
+	});
+	// Load the store profile once per login so the setup gate and the sidebar can use it.
+	$effect.pre(() => {
+		if (browser && $isAuthenticated && !profileLoadStarted) {
+			profileLoadStarted = true;
+			startProfileLoad();
+		}
+	});
+	// Only an admin sets the store name. A failed load must not look like an empty store name.
+	let needsStoreSetup =
+		$derived(browser &&
+		$isAuthenticated &&
+		$currentUser?.is_admin &&
+		profileReady &&
+		!profileLoadFailed &&
+		!hasStoreName($businessProfile));
+	// First login without a store name: keep the user on the setup page.
+	$effect.pre(() => {
+		if (needsStoreSetup && page.url.pathname !== '/onboarding') {
+			goto('/onboarding');
+		}
+	});
+	// Setup is done: leave the setup page.
+	$effect.pre(() => {
+		if (browser && $isAuthenticated && profileReady && hasStoreName($businessProfile) && isOnboardingPage) {
+			goto('/dashboard');
+		}
+	});
 </script>
 
 {#if browser && localeReady && !localeChosen}
@@ -167,18 +182,18 @@
 				<p class="text-sm text-muted">{t('language.subtitle')}</p>
 			</div>
 			<div class="grid grid-cols-2 gap-3">
-				<button type="button" class="btn btn-primary !min-h-12 text-base" on:click={() => chooseLocale('fa')}>{t('language.persian')}</button>
-				<button type="button" class="btn !min-h-12 text-base" on:click={() => chooseLocale('en')}>{t('language.english')}</button>
+				<button type="button" class="btn btn-primary !min-h-12 text-base" onclick={() => chooseLocale('fa')}>{t('language.persian')}</button>
+				<button type="button" class="btn !min-h-12 text-base" onclick={() => chooseLocale('en')}>{t('language.english')}</button>
 			</div>
 		</div>
 	</div>
 {:else if isLoginPage || isOnboardingPage}
-	<slot />
+	{@render children?.()}
 {:else if browser && $isAuthenticated && profileLoadFailed}
 	<div class="grid min-h-screen place-items-center p-4">
 		<div class="card p-6 space-y-4 text-center">
 			<p class="font-medium">{t('common.loadFailed')}</p>
-			<button class="btn btn-primary" type="button" on:click={startProfileLoad}>{t('common.retry')}</button>
+			<button class="btn btn-primary" type="button" onclick={startProfileLoad}>{t('common.retry')}</button>
 		</div>
 	</div>
 {:else if browser && $isAuthenticated && (!profileReady || needsStoreSetup)}
@@ -194,7 +209,7 @@
 			type="button"
 			class="fixed inset-0 z-40 bg-black/50 lg:hidden"
 			aria-label={t('common.closeNav')}
-			on:click={toggleSidebar}
+			onclick={toggleSidebar}
 		></button>
 	{/if}
 
@@ -222,7 +237,7 @@
 				<a
 					href={item.href}
 					class="nav-link {page.url.pathname.startsWith(item.href) ? 'nav-link-active' : ''}"
-					on:click={() => { sidebarOpen = false; }}
+					onclick={() => { sidebarOpen = false; }}
 				>
 					<span class="nav-icon" aria-hidden="true">
 						<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -243,7 +258,7 @@
 		<header class="app-topbar sticky top-0 z-30 flex items-center justify-between gap-4 border-b px-4 py-3 lg:px-6">
 			<div class="flex min-w-0 items-center gap-3">
 				<button
-					on:click={toggleSidebar}
+					onclick={toggleSidebar}
 					class="btn btn-ghost lg:hidden !min-h-10 !w-10 !p-0"
 					aria-label={t('common.toggleNav')}
 				>
@@ -262,7 +277,7 @@
 			{#if $isAuthenticated}
 				<div class="relative flex items-center gap-2">
 					<button
-						on:click={() => { userMenuOpen = !userMenuOpen; }}
+						onclick={() => { userMenuOpen = !userMenuOpen; }}
 						class="btn"
 					>
 						<div class="flex h-8 w-8 items-center justify-center rounded-md bg-teal-700 text-sm font-black text-white">
@@ -277,19 +292,19 @@
 							type="button"
 							class="fixed inset-0 z-10"
 							aria-label={t('common.closeMenu')}
-							on:click={() => { userMenuOpen = false; }}
+							onclick={() => { userMenuOpen = false; }}
 						></button>
 						<div class="user-menu absolute end-0 top-full z-20 mt-2 w-56">
 							<a
 								href="/settings#account"
-								on:click={() => { userMenuOpen = false; }}
+								onclick={() => { userMenuOpen = false; }}
 								class="block w-full border-b px-4 py-3 text-start text-sm font-bold transition-colors hover:bg-teal-50 hover:text-teal-700 dark:hover:bg-teal-950/40"
 								style="border-color: var(--app-border);"
 							>
 								{t('settings.account')}
 							</a>
 							<button
-								on:click={handleLogout}
+								onclick={handleLogout}
 								class="w-full px-4 py-3 text-start text-sm font-bold transition-colors hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/40"
 							>
 								{t('auth.logout')}
@@ -310,7 +325,7 @@
 		<!-- Page content -->
 		<main class="app-main flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
 			{#key $locale}
-				<slot />
+				{@render children?.()}
 			{/key}
 		</main>
 	</div>

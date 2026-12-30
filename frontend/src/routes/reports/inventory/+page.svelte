@@ -5,9 +5,9 @@
 	import { formatDate } from '#lib/dates';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let data: any = null;
-	let loading = true;
-	let exportError = '';
+	let data: any = $state(null);
+	let loading = $state(true);
+	let exportError = $state('');
 
 	onMount(async () => {
 		try {
@@ -51,7 +51,7 @@
 		</div>
 
 		<div class="card overflow-x-auto">
-			<table class="table" use:sortableTable>
+			<table class="table" {@attach sortableTable}>
 				<thead>
 					<tr>
 						<th>{t('reports.product')}</th>
@@ -96,8 +96,8 @@
 		</div>
 
 		<div class="mt-4">
-			<button class="btn btn-primary" on:click={exportExcel}>{t('reports.exportExcel')}</button>
-			<button class="btn btn-primary" on:click={exportCsv}>{t('reports.exportCsv')}</button>
+			<button class="btn btn-primary" onclick={exportExcel}>{t('reports.exportExcel')}</button>
+			<button class="btn btn-primary" onclick={exportCsv}>{t('reports.exportCsv')}</button>
 			{#if exportError}
 				<p class="mt-2 text-sm text-error-700 dark:text-error-300">{exportError}</p>
 			{/if}

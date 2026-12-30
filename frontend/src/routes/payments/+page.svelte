@@ -10,11 +10,11 @@
 	import DateInput from '#lib/components/DateInput.svelte';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let payments: { items: any[]; total: number; page: number; page_size: number } = { items: [], total: 0, page: 1, page_size: 20 };
-	let pageSize = 20;
-	let accounts: any[] = [];
-	let supplierAccounts: SupplierBankAccount[] = [];
-	$: activeSupplierAccounts = supplierAccounts.filter((acc) => acc.active);
+	let payments: { items: any[]; total: number; page: number; page_size: number } = $state({ items: [], total: 0, page: 1, page_size: 20 });
+	let pageSize = $state(20);
+	let accounts: any[] = $state([]);
+	let supplierAccounts: SupplierBankAccount[] = $state([]);
+	let activeSupplierAccounts = $derived(supplierAccounts.filter((acc) => acc.active));
 
 	async function loadPayments(targetPage = payments.page, targetSize = pageSize) {
 		loading = true;
@@ -42,12 +42,12 @@
 			loading = false;
 		}
 	}
-	let loading = true;
-	let error = '';
+	let loading = $state(true);
+	let error = $state('');
 	let page = 1;
 
-	let showModal = false;
-	let form = {
+	let showModal = $state(false);
+	let form = $state({
 		reference_type: 'SALE',
 		reference_id: 0,
 		amount: 0,
@@ -56,7 +56,7 @@
 		supplier_bank_account_id: undefined as number | undefined,
 		date: new Date().toISOString().slice(0, 10),
 		note: '',
-	};
+	});
 
 	onMount(async () => {
 		await loadPayments(1, pageSize);
@@ -93,7 +93,7 @@
 <div class="max-w-5xl mx-auto space-y-6">
 	<div class="flex items-center justify-between">
 		<h1 class="text-2xl font-bold">{t('nav.payments')}</h1>
-		<button class="btn btn-primary" on:click={() => (showModal = true)}>{t('common.add')}</button>
+		<button class="btn btn-primary" onclick={() => (showModal = true)}>{t('common.add')}</button>
 	</div>
 
 	{#if error}
@@ -104,7 +104,7 @@
 		<p>{t('common.loading')}</p>
 	{:else}
 		<div class="card overflow-x-auto">
-			<table class="table" use:sortableTable>
+			<table class="table" {@attach sortableTable}>
 				<thead>
 					<tr>
 						<th>#</th>
@@ -198,8 +198,8 @@
 				<textarea class="textarea w-full" bind:value={form.note}></textarea>
 			</label>
 			<div class="flex justify-end gap-2">
-				<button class="btn variant-soft" on:click={() => (showModal = false)}>{t('common.cancel')}</button>
-				<button class="btn btn-primary" on:click={handleSave}>{t('common.save')}</button>
+				<button class="btn variant-soft" onclick={() => (showModal = false)}>{t('common.cancel')}</button>
+				<button class="btn btn-primary" onclick={handleSave}>{t('common.save')}</button>
 			</div>
 		</div>
 	</div>

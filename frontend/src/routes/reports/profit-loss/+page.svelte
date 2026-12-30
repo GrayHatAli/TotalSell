@@ -5,10 +5,10 @@
 	import { t, locale } from '#lib/i18n';
 	import DateInput from '#lib/components/DateInput.svelte';
 
-	let fromDate = '';
-	let toDate = '';
-	let result: any = null;
-	let loading = true;
+	let fromDate = $state('');
+	let toDate = $state('');
+	let result: any = $state(null);
+	let loading = $state(true);
 
 	onMount(async () => {
 		const today = localDay();
@@ -41,7 +41,7 @@
 			<span class="text-sm font-medium">{t('reports.to')}</span>
 			<DateInput bind:value={toDate} />
 		</label>
-		<button class="btn btn-primary mt-5" on:click={load}>{t('reports.run')}</button>
+		<button class="btn btn-primary mt-5" onclick={load}>{t('reports.run')}</button>
 	</div>
 
 	{#if loading}

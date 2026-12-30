@@ -7,11 +7,11 @@
 	import Pagination from '#lib/components/Pagination.svelte';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let rows: any[] = [];
-	let page = 1;
-	let pageSize = 20;
-	let loading = true;
-	let date = '';
+	let rows: any[] = $state([]);
+	let page = $state(1);
+	let pageSize = $state(20);
+	let loading = $state(true);
+	let date = $state('');
 
 	onMount(load);
 
@@ -28,14 +28,14 @@
 	<h1 class="text-2xl font-bold">{t('reports.trialBalance')}</h1>
 	<label class="space-y-1">
 		<span class="text-sm font-medium">{t('reports.asOfDate')}</span>
-		<DateInput bind:value={date} on:change={load} />
+		<DateInput bind:value={date} onchange={load} />
 	</label>
 
 	{#if loading}
 		<p>{t('common.loading')}</p>
 	{:else}
 		<div class="card overflow-x-auto">
-			<table class="table" use:sortableTable>
+			<table class="table" {@attach sortableTable}>
 				<thead>
 					<tr>
 						<th>{t('reports.code')}</th>

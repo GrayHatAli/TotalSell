@@ -8,12 +8,12 @@
 	import { movementLabel } from '#lib/invoiceLabels';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let movements: { items: any[]; total: number; page: number; page_size: number } = { items: [], total: 0, page: 1, page_size: 20 };
-	let productsMap: Record<number, string> = {};
-	let loading = true;
-	let error = '';
-	let productId = '';
-	let pageSize = 20;
+	let movements: { items: any[]; total: number; page: number; page_size: number } = $state({ items: [], total: 0, page: 1, page_size: 20 });
+	let productsMap: Record<number, string> = $state({});
+	let loading = $state(true);
+	let error = $state('');
+	let productId = $state('');
+	let pageSize = $state(20);
 
 	async function loadMovements(targetPage = movements.page, targetSize = pageSize, pid = productId) {
 		loading = true;
@@ -48,9 +48,6 @@
 		await loadMovements(1, pageSize, '');
 	});
 
-	$: if (productId !== undefined) {
-		// reload when filter changes
-	}
 </script>
 
 {#key $locale}
@@ -64,7 +61,7 @@
 	<div class="flex items-center gap-4">
 		<label class="space-y-1">
 			<span class="text-sm font-medium">{t('inventory.filterProduct')}</span>
-			<select class="select" bind:value={productId} on:change={() => loadMovements(1, pageSize, productId)}>
+			<select class="select" bind:value={productId} onchange={() => loadMovements(1, pageSize, productId)}>
 				<option value="">{t('inventory.allProducts')}</option>
 				{#each Object.entries(productsMap) as [id, name]}
 					<option value={id}>{name}</option>
@@ -77,7 +74,7 @@
 		<p>{t('common.loading')}</p>
 	{:else}
 		<div class="card overflow-x-auto">
-			<table class="table" use:sortableTable>
+			<table class="table" {@attach sortableTable}>
 				<thead>
 					<tr>
 						<th>#</th>

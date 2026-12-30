@@ -6,10 +6,10 @@
 	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let days = 30;
-	let data: ExpiryReport | null = null;
-	let loading = true;
-	let error = '';
+	let days = $state(30);
+	let data: ExpiryReport | null = $state(null);
+	let loading = $state(true);
+	let error = $state('');
 
 	onMount(load);
 
@@ -35,7 +35,7 @@
 			<span class="text-sm font-medium">{t('reports.expiryDays')}</span>
 			<input class="input w-24" type="number" min="0" max="365" bind:value={days} />
 		</label>
-		<button class="btn btn-primary" on:click={load}>{t('reports.run')}</button>
+		<button class="btn btn-primary" onclick={load}>{t('reports.run')}</button>
 	</div>
 
 	{#if error}
@@ -49,7 +49,7 @@
 		</div>
 
 		<div class="card overflow-x-auto">
-			<table class="table" use:sortableTable>
+			<table class="table" {@attach sortableTable}>
 				<thead>
 					<tr>
 						<th>{t('reports.product')}</th>

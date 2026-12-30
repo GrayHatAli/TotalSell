@@ -2,9 +2,13 @@
 	type ChartPoint = { x: string; y: number };
 	type ChartSeries = { name: string; color: string; points: ChartPoint[] };
 
-	export let series: ChartSeries[] = [];
-	export let xLabel: (iso: string) => string = (iso) => iso.slice(0, 10);
-	export let height = 220;
+	interface Props {
+		series?: ChartSeries[];
+		xLabel?: (iso: string) => string;
+		height?: number;
+	}
+
+	let { series = [], xLabel = (iso) => iso.slice(0, 10), height = 220 }: Props = $props();
 
 	const width = 640;
 	const padL = 60;
@@ -12,16 +16,16 @@
 	const padT = 14;
 	const padB = 28;
 
-	$: all = series.flatMap((s) => s.points);
-	$: times = all.map((p) => Date.parse(p.x)).filter((n) => !Number.isNaN(n));
-	$: minX = times.length ? Math.min(...times) : 0;
-	$: maxX = times.length ? Math.max(...times) : 1;
-	$: ys = all.map((p) => p.y);
-	$: rawMinY = ys.length ? Math.min(...ys) : 0;
-	$: rawMaxY = ys.length ? Math.max(...ys) : 1;
-	$: padY = rawMaxY === rawMinY ? Math.max(1, Math.abs(rawMaxY) * 0.1) : (rawMaxY - rawMinY) * 0.08;
-	$: minY = rawMinY - padY;
-	$: maxY = rawMaxY + padY;
+	let all = $derived(series.flatMap((s) => s.points));
+	let times = $derived(all.map((p) => Date.parse(p.x)).filter((n) => !Number.isNaN(n)));
+	let minX = $derived(times.length ? Math.min(...times) : 0);
+	let maxX = $derived(times.length ? Math.max(...times) : 1);
+	let ys = $derived(all.map((p) => p.y));
+	let rawMinY = $derived(ys.length ? Math.min(...ys) : 0);
+	let rawMaxY = $derived(ys.length ? Math.max(...ys) : 1);
+	let padY = $derived(rawMaxY === rawMinY ? Math.max(1, Math.abs(rawMaxY) * 0.1) : (rawMaxY - rawMinY) * 0.08);
+	let minY = $derived(rawMinY - padY);
+	let maxY = $derived(rawMaxY + padY);
 
 	function px(iso: string, fallbackIndex: number): number {
 		const t = Date.parse(iso);
@@ -47,8 +51,8 @@
 		return v.toLocaleString(undefined, { maximumFractionDigits: 2 });
 	}
 
-	$: firstTime = times.length ? times.reduce((a, b) => Math.min(a, b)) : null;
-	$: lastTime = times.length ? times.reduce((a, b) => Math.max(a, b)) : null;
+	let firstTime = $derived(times.length ? times.reduce((a, b) => Math.min(a, b)) : null);
+	let lastTime = $derived(times.length ? times.reduce((a, b) => Math.max(a, b)) : null);
 </script>
 
 {#if all.length === 0}

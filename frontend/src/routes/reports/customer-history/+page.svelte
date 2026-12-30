@@ -9,13 +9,13 @@
 	import SearchSelect from '#lib/components/SearchSelect.svelte';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let customerId: number | null = null;
-	let options: { id: number; label: string }[] = [];
-	let fromDate = '';
-	let toDate = '';
-	let data: CustomerHistoryReport | null = null;
-	let loading = false;
-	let error = '';
+	let customerId: number | null = $state(null);
+	let options: { id: number; label: string }[] = $state([]);
+	let fromDate = $state('');
+	let toDate = $state('');
+	let data: CustomerHistoryReport | null = $state(null);
+	let loading = $state(false);
+	let error = $state('');
 
 	onMount(async () => {
 		fromDate = `${new Date().getFullYear()}-01-01`;
@@ -60,7 +60,7 @@
 			<span class="text-sm font-medium">{t('reports.to')}</span>
 			<DateInput bind:value={toDate} />
 		</label>
-		<button class="btn btn-primary" disabled={customerId === null} on:click={load}>{t('reports.run')}</button>
+		<button class="btn btn-primary" disabled={customerId === null} onclick={load}>{t('reports.run')}</button>
 	</div>
 
 	{#if error}
@@ -91,7 +91,7 @@
 			<p>{t('common.noResults')}</p>
 		{:else}
 			<div class="card overflow-x-auto">
-				<table class="table" use:sortableTable>
+				<table class="table" {@attach sortableTable}>
 					<thead>
 						<tr>
 							<th>{t('invoice.number')}</th>

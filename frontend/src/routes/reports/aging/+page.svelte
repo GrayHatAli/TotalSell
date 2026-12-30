@@ -7,10 +7,10 @@
 	import DateInput from '#lib/components/DateInput.svelte';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let asOf = localDay();
-	let data: AgingReport | null = null;
-	let loading = true;
-	let error = '';
+	let asOf = $state(localDay());
+	let data: AgingReport | null = $state(null);
+	let loading = $state(true);
+	let error = $state('');
 
 	onMount(load);
 
@@ -26,12 +26,12 @@
 		}
 	}
 
-	$: sides = data
+	let sides = $derived.by(() => data
 		? [
 				{ key: 'receivable', title: t('reports.receivable'), side: data.receivable },
 				{ key: 'payable', title: t('reports.payable'), side: data.payable }
 			]
-		: [];
+		: []);
 
 	const buckets = [
 		['current', 'reports.current'],
@@ -51,7 +51,7 @@
 			<span class="text-sm font-medium">{t('reports.asOfDate')}</span>
 			<DateInput bind:value={asOf} />
 		</label>
-		<button class="btn btn-primary" on:click={load}>{t('reports.run')}</button>
+		<button class="btn btn-primary" onclick={load}>{t('reports.run')}</button>
 	</div>
 
 	{#if error}
@@ -62,7 +62,7 @@
 		{#each sides as item (item.key)}
 			<div class="card overflow-x-auto">
 				<h2 class="px-4 pt-4 text-lg font-semibold">{item.title}</h2>
-				<table class="table" use:sortableTable>
+				<table class="table" {@attach sortableTable}>
 					<thead>
 						<tr>
 							<th>{t('reports.party')}</th>

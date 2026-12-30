@@ -5,9 +5,9 @@
 	import { t, locale } from '#lib/i18n';
 	import DateInput from '#lib/components/DateInput.svelte';
 
-	let date = '';
-	let data: any = null;
-	let loading = true;
+	let date = $state('');
+	let data: any = $state(null);
+	let loading = $state(true);
 
 	onMount(async () => {
 		date = localDay();
@@ -31,7 +31,7 @@
 	<h1 class="text-2xl font-bold">{t('reports.balanceSheet')}</h1>
 	<label class="space-y-1">
 		<span class="text-sm font-medium">{t('reports.asOfDate')}</span>
-		<DateInput bind:value={date} on:change={load} />
+		<DateInput bind:value={date} onchange={load} />
 	</label>
 
 	{#if loading}

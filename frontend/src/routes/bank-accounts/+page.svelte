@@ -7,15 +7,15 @@
 	import Pagination from '#lib/components/Pagination.svelte';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let accounts: { id: number; name: string; account_type: string; bank_name?: string; account_number?: string; card_number?: string; iban?: string; current_balance: number; active: boolean }[] = [];
-	let loading = true;
-	let page = 1;
-	let pageSize = 20;
-	let total = 0;
-	let error = '';
-	let showModal = false;
-	let editingId: number | null = null;
-	let form = { name: '', account_type: 'bank', iban: '', account_number: '', card_number: '', bank_name: '', opening_balance: 0, notes: '', active: true };
+	let accounts: { id: number; name: string; account_type: string; bank_name?: string; account_number?: string; card_number?: string; iban?: string; current_balance: number; active: boolean }[] = $state([]);
+	let loading = $state(true);
+	let page = $state(1);
+	let pageSize = $state(20);
+	let total = $state(0);
+	let error = $state('');
+	let showModal = $state(false);
+	let editingId: number | null = $state(null);
+	let form = $state({ name: '', account_type: 'bank', iban: '', account_number: '', card_number: '', bank_name: '', opening_balance: 0, notes: '', active: true });
 
 	onMount(async () => {
 		await load();
@@ -105,7 +105,7 @@
 <div class="max-w-5xl mx-auto space-y-6">
 	<div class="flex items-center justify-between">
 		<h1 class="text-2xl font-bold">{t('nav.bankAccounts')}</h1>
-		<button class="btn btn-primary" on:click={openCreate}>{t('common.add')}</button>
+		<button class="btn btn-primary" onclick={openCreate}>{t('common.add')}</button>
 	</div>
 
 	{#if error}
@@ -118,7 +118,7 @@
 		<p>{t('common.noResults')}</p>
 	{:else}
 		<div class="card overflow-x-auto">
-			<table class="table" use:sortableTable>
+			<table class="table" {@attach sortableTable}>
 				<thead>
 					<tr>
 						<th>{t('bankAccounts.name')}</th>
@@ -142,8 +142,8 @@
 								<span class="badge {acc.active ? 'variant-filled-success' : 'variant-filled-error'}">{acc.active ? t('common.active') : t('common.inactive')}</span>
 							</td>
 							<td class="text-end space-x-2 rtl:space-x-reverse">
-								<button class="btn btn-sm variant-soft" on:click={() => openEdit(acc)}>{t('common.edit')}</button>
-								<button class="btn btn-sm variant-soft-error" on:click={() => handleDelete(acc.id)}>{t('common.delete')}</button>
+								<button class="btn btn-sm variant-soft" onclick={() => openEdit(acc)}>{t('common.edit')}</button>
+								<button class="btn btn-sm variant-soft-error" onclick={() => handleDelete(acc.id)}>{t('common.delete')}</button>
 							</td>
 						</tr>
 					{/each}
@@ -197,8 +197,8 @@
 				<textarea class="textarea w-full" bind:value={form.notes}></textarea>
 			</label>
 			<div class="flex justify-end gap-2">
-				<button class="btn variant-soft" on:click={() => (showModal = false)}>{t('common.cancel')}</button>
-				<button class="btn btn-primary" on:click={handleSave}>{t('common.save')}</button>
+				<button class="btn variant-soft" onclick={() => (showModal = false)}>{t('common.cancel')}</button>
+				<button class="btn btn-primary" onclick={handleSave}>{t('common.save')}</button>
 			</div>
 		</div>
 	</div>

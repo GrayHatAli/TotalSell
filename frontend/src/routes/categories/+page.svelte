@@ -10,28 +10,28 @@
 	import Pagination from '#lib/components/Pagination.svelte';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let categories: Category[] = [];
-	let loading = false;
-	let search = '';
-	let page = 1;
-	let pageSize = 20;
-	let total = 0;
-	let showModal = false;
-	let saving = false;
-	let editingCategory: Category | null = null;
-	let showImport = false;
-	let importing = false;
-	let importFile: File | null = null;
-	let importError = '';
-	let importResult: { created: number; skipped: number; failed: number; errors: { row: number; reason: string }[] } | null = null;
-	let formData = {
+	let categories: Category[] = $state([]);
+	let loading = $state(false);
+	let search = $state('');
+	let page = $state(1);
+	let pageSize = $state(20);
+	let total = $state(0);
+	let showModal = $state(false);
+	let saving = $state(false);
+	let editingCategory: Category | null = $state(null);
+	let showImport = $state(false);
+	let importing = $state(false);
+	let importFile: File | null = $state(null);
+	let importError = $state('');
+	let importResult: { created: number; skipped: number; failed: number; errors: { row: number; reason: string }[] } | null = $state(null);
+	let formData = $state({
 		name: '',
 		slug: '',
 		code: '',
 		parent_id: '',
 		active: true
-	};
-	let selected: number[] = [];
+	});
+	let selected: number[] = $state([]);
 
 	function toggleSelected(id: number) {
 		selected = selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id];
@@ -218,17 +218,17 @@
 			<p class="mt-0.5 text-sm text-muted">{t('categories.subtitle')}</p>
 		</div>
 		<div class="flex items-center gap-2">
-			<input type="text" placeholder="{t('common.search')}..." class="input !w-56" bind:value={search} on:input={onSearch} />
+			<input type="text" placeholder="{t('common.search')}..." class="input !w-56" bind:value={search} oninput={onSearch} />
 			{#if selected.length > 0}
-				<button class="btn btn-danger" on:click={deleteSelected}>
+				<button class="btn btn-danger" onclick={deleteSelected}>
 					{t('common.deleteSelected')} ({selected.length})
 				</button>
 			{/if}
-			<button class="btn" on:click={openImportModal}>
+			<button class="btn" onclick={openImportModal}>
 				<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l4 0v-4l3 4v4l3-4v-4l3 4v4l4 0M9 6h2l2 6h2M13 14h1M14 14v-4" /></svg>
 				{t('categories.importExcel')}
 			</button>
-			<button class="btn btn-primary" on:click={openAddModal}>
+			<button class="btn btn-primary" onclick={openAddModal}>
 				<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
 				{t('common.add')}
 			</button>
@@ -236,11 +236,11 @@
 	</div>
 
 	<div class="card overflow-hidden">
-		<table class="table" use:sortableTable>
+		<table class="table" {@attach sortableTable}>
 			<thead>
 				<tr>
 					<th class="w-10">
-						<input type="checkbox" checked={allFilteredSelected()} on:change={toggleSelectAll} aria-label={t('common.selectPage')} />
+						<input type="checkbox" checked={allFilteredSelected()} onchange={toggleSelectAll} aria-label={t('common.selectPage')} />
 					</th>
 					<th>{t('categories.code')}</th>
 					<th>{t('categories.name')}</th>
@@ -262,7 +262,7 @@
 								<input
 									type="checkbox"
 									checked={selected.includes(category.id)}
-									on:change={() => toggleSelected(category.id)}
+									onchange={() => toggleSelected(category.id)}
 									aria-label={t('common.deleteSelected')}
 								/>
 							</td>
@@ -277,8 +277,8 @@
 							</td>
 							<td>
 								<div class="flex justify-end gap-2">
-									<button class="btn btn-sm" on:click={() => openEditModal(category)}>{t('common.edit')}</button>
-									<button class="btn btn-sm btn-danger" on:click={() => handleDelete(category.id)}>{t('common.delete')}</button>
+									<button class="btn btn-sm" onclick={() => openEditModal(category)}>{t('common.edit')}</button>
+									<button class="btn btn-sm btn-danger" onclick={() => handleDelete(category.id)}>{t('common.delete')}</button>
 								</div>
 							</td>
 						</tr>
@@ -344,7 +344,7 @@
 						type="file"
 						accept=".xlsx,.xlsm"
 						class="input"
-						on:change={(e) => {
+						onchange={(e) => {
 							const target = e.currentTarget as HTMLInputElement;
 							onImportFileSelected(target.files?.[0] ?? null);
 						}}
@@ -374,10 +374,10 @@
 			</div>
 			<div class="mt-6 flex justify-end gap-2">
 				{#if importResult}
-					<button class="btn btn-primary" on:click={closeImportModal}>{t('common.close')}</button>
+					<button class="btn btn-primary" onclick={closeImportModal}>{t('common.close')}</button>
 				{:else}
-					<button class="btn" on:click={closeImportModal} disabled={importing}>{t('common.cancel')}</button>
-					<button class="btn btn-primary" on:click={handleImport} disabled={importing || !importFile}>
+					<button class="btn" onclick={closeImportModal} disabled={importing}>{t('common.cancel')}</button>
+					<button class="btn btn-primary" onclick={handleImport} disabled={importing || !importFile}>
 						{importing ? t('categories.importing') : t('common.save')}
 					</button>
 				{/if}

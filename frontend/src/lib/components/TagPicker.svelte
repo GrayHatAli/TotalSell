@@ -1,30 +1,37 @@
 <script lang="ts">
-	import { createEventDispatcher } from 'svelte';
 	import { t } from '#lib/i18n';
 	import { createTag, type Tag } from '#lib/api/tags';
 
-	export let tags: Tag[] = [];
-	export let selectedIds: number[] = [];
-	export let placeholder = '';
+	interface Props {
+		tags?: Tag[];
+		selectedIds?: number[];
+		placeholder?: string;
+		oncreated?: (tag: Tag) => void;
+	}
 
-	const dispatch = createEventDispatcher<{ created: Tag }>();
+	let {
+		tags = $bindable([]),
+		selectedIds = $bindable([]),
+		placeholder = '',
+		oncreated
+	}: Props = $props();
 
-	let query = '';
-	let open = false;
-	let newColor = '#64748b';
-	let creating = false;
-	let createError = '';
+	let query = $state('');
+	let open = $state(false);
+	let newColor = $state('#64748b');
+	let creating = $state(false);
+	let createError = $state('');
 
-	$: selectedTags = selectedIds
+	let selectedTags = $derived(selectedIds
 		.map((id) => tags.find((tag) => tag.id === id))
-		.filter((tag): tag is Tag => !!tag);
-	$: trimmedQuery = query.trim();
-	$: filtered = tags.filter(
+		.filter((tag): tag is Tag => !!tag));
+	let trimmedQuery = $derived(query.trim());
+	let filtered = $derived(tags.filter(
 		(tag) => !selectedIds.includes(tag.id) && tag.name.toLowerCase().includes(trimmedQuery.toLowerCase())
-	);
-	$: canCreate =
-		trimmedQuery.length > 0 &&
-		!tags.some((tag) => tag.name.toLowerCase() === trimmedQuery.toLowerCase());
+	));
+	let canCreate =
+		$derived(trimmedQuery.length > 0 &&
+		!tags.some((tag) => tag.name.toLowerCase() === trimmedQuery.toLowerCase()));
 
 	function addTag(id: number) {
 		if (!selectedIds.includes(id)) selectedIds = [...selectedIds, id];
@@ -45,7 +52,7 @@
 			const tag = await createTag({ name, color: newColor });
 			tags = [...tags, tag];
 			selectedIds = [...selectedIds, tag.id];
-			dispatch('created', tag);
+			oncreated?.(tag);
 			query = '';
 			open = false;
 		} catch (e) {
@@ -73,7 +80,7 @@
 
 <div
 	class="relative"
-	on:focusout={(event) => {
+	onfocusout={(event) => {
 		if (!event.currentTarget.contains(event.relatedTarget as Node)) open = false;
 	}}
 >
@@ -81,9 +88,9 @@
 		class="input w-full"
 		{placeholder}
 		bind:value={query}
-		on:focus={() => (open = true)}
-		on:input={() => (open = true)}
-		on:keydown={(event) => event.key === 'Escape' && (open = false)}
+		onfocus={() => (open = true)}
+		oninput={() => (open = true)}
+		onkeydown={(event) => event.key === 'Escape' && (open = false)}
 	/>
 
 	{#if open}
@@ -96,7 +103,7 @@
 					<button
 						type="button"
 						class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-[var(--app-panel-muted)]"
-						on:mousedown|preventDefault={() => addTag(tag.id)}
+						onmousedown={(event) => { event.preventDefault(); addTag(tag.id); }}
 					>
 						<span class="h-3 w-3 shrink-0 rounded" style="background: {tagColor(tag)}"></span>
 						{tag.name}
@@ -119,7 +126,7 @@
 						type="button"
 						class="flex-1 text-start text-sm font-medium text-[var(--app-primary)]"
 						disabled={creating}
-						on:mousedown|preventDefault={createNewTag}
+						onmousedown={(event) => { event.preventDefault(); createNewTag(); }}
 					>
 						{creating ? t('products.creatingTag') : t('products.createTag').replace('{name}', trimmedQuery)}
 					</button>
@@ -144,7 +151,7 @@
 						class="leading-none opacity-80 hover:opacity-100"
 						title={t('products.removeTag')}
 						aria-label={t('products.removeTag')}
-						on:click={() => removeTag(tag.id)}
+						onclick={() => removeTag(tag.id)}
 					>
 						×
 					</button>

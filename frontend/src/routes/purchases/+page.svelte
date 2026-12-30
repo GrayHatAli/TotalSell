@@ -22,11 +22,11 @@
 		purchaseLineErrors
 	} from '#lib/invoiceForm';
 
-	let invoices: { items: any[]; total: number; page: number; page_size: number } = { items: [], total: 0, page: 1, page_size: 50 };
-	let products: { items: any[]; total: number; page: number; page_size: number } = { items: [], total: 0, page: 1, page_size: 200 };
+	let invoices: { items: any[]; total: number; page: number; page_size: number } = $state({ items: [], total: 0, page: 1, page_size: 50 });
+	let products: { items: any[]; total: number; page: number; page_size: number } = $state({ items: [], total: 0, page: 1, page_size: 200 });
 	let suppliers: { items: any[]; total: number; page: number; page_size: number } = { items: [], total: 0, page: 1, page_size: 50 };
-	let suppliersList: any[] = [];
-	let loading = true;
+	let suppliersList: any[] = $state([]);
+	let loading = $state(true);
 
 	async function loadInvoices(targetPage = invoices.page, targetSize = invoices.page_size || 50) {
 		loading = true;
@@ -51,14 +51,14 @@
 			loading = false;
 		}
 	}
-	let error = '';
-	let saving = false;
+	let error = $state('');
+	let saving = $state(false);
 	const submitLock = createSubmitLock();
 
-	let showModal = false;
-	let scannerOpen = false;
-	let scanError = '';
-	let form = {
+	let showModal = $state(false);
+	let scannerOpen = $state(false);
+	let scanError = $state('');
+	let form = $state({
 		supplier_id: null as number | null,
 		date: new Date().toISOString().slice(0, 10),
 		reference_number: '',
@@ -69,14 +69,14 @@
 		payment_status: 'unpaid',
 		notes: '',
 		items: [] as { product_id?: number; quantity: number; unit_cost: number; discount_pct: number; tax_pct: number; note?: string; batch_number: string; expiry_date: string }[],
-	};
+	});
 
-	$: lineErrs = purchaseLineErrors(form.items);
-	$: partyErr = headerError('purchase', form.supplier_id);
-	$: hasErrors = !!partyErr || lineErrs.some(Boolean);
+	let lineErrs = $derived(purchaseLineErrors(form.items));
+	let partyErr = $derived(headerError('purchase', form.supplier_id));
+	let hasErrors = $derived(!!partyErr || lineErrs.some(Boolean));
 
 	// Same calculation the backend posts, so the preview cannot drift from the saved total.
-	$: totals = invoiceTotals(
+	let totals = $derived(invoiceTotals(
 		form.items.map((i) => ({
 			quantity: i.quantity,
 			rate: i.unit_cost,
@@ -84,7 +84,7 @@
 			tax_pct: i.tax_pct
 		})),
 		{ discount_pct: form.discount_pct, tax_pct: form.tax_pct, shipping: form.shipping }
-	);
+	));
 
 	onMount(async () => {
 		const [inv, sup, prod] = await Promise.all([
@@ -160,7 +160,7 @@
 		<h1 class="text-2xl font-bold">{t('nav.purchases')}</h1>
 		<button
 			class="btn btn-primary"
-			on:click={() => {
+			onclick={() => {
 				showModal = true;
 				error = '';
 			}}
@@ -175,7 +175,7 @@
 		<p>{t('common.loading')}</p>
 	{:else}
 		<div class="card overflow-x-auto">
-			<table class="table" use:sortableTable>
+			<table class="table" {@attach sortableTable}>
 				<thead>
 					<tr>
 						<th>{t('invoice.number')}</th>
@@ -201,7 +201,7 @@
 							</td>
 							<td>{methodLabel(inv.payment_method)}</td>
 							<td>
-								<button class="btn btn-sm variant-soft" on:click={() => exportPdf(inv)}>{t('invoice.pdf')}</button>
+								<button class="btn btn-sm variant-soft" onclick={() => exportPdf(inv)}>{t('invoice.pdf')}</button>
 							</td>
 						</tr>
 					{/each}
@@ -273,8 +273,8 @@
 				<div class="flex items-center justify-between">
 					<h3 class="font-semibold">{t('invoice.items')}</h3>
 					<div class="flex gap-2">
-						<button class="btn btn-sm variant-soft" on:click={() => addItem()}>{t('invoice.addItem')}</button>
-						<button class="btn btn-sm variant-soft" on:click={() => (scannerOpen = true)} disabled={(form.items ?? []).length === 0}>{t('invoice.scan')}</button>
+						<button class="btn btn-sm variant-soft" onclick={() => addItem()}>{t('invoice.addItem')}</button>
+						<button class="btn btn-sm variant-soft" onclick={() => (scannerOpen = true)} disabled={(form.items ?? []).length === 0}>{t('invoice.scan')}</button>
 					</div>
 				</div>
 				{#each form.items as item, idx}
@@ -290,7 +290,7 @@
 						<input class="input" type="number" bind:value={item.unit_cost} min="0" step="1000" placeholder={t('invoice.cost')} />
 						<input class="input" type="number" bind:value={item.discount_pct} min="0" max="100" placeholder={t('invoice.discPct')} />
 						<input class="input" type="number" bind:value={item.tax_pct} min="0" max="100" placeholder={t('invoice.taxPct')} />
-						<button class="btn btn-sm variant-soft-error" on:click={() => removeItem(idx)}>×</button>
+						<button class="btn btn-sm variant-soft-error" onclick={() => removeItem(idx)}>×</button>
 						<label class="sm:col-span-3 space-y-1">
 							<span class="text-xs text-muted">{t('invoice.batchNumber')}</span>
 							<input class="input w-full" bind:value={item.batch_number} maxlength="100" />
@@ -321,10 +321,10 @@
 						<p class="text-xs text-error-700 dark:text-error-300">{t('invoice.fixErrors')}</p>
 					{/if}
 					<div class="flex justify-end gap-2">
-						<button class="btn variant-soft" on:click={() => (showModal = false)}>{t('common.cancel')}</button>
+						<button class="btn variant-soft" onclick={() => (showModal = false)}>{t('common.cancel')}</button>
 						<button
 							class="btn btn-primary"
-							on:click={handleSave}
+							onclick={handleSave}
 							disabled={saving || hasErrors || form.items.length === 0}
 						>
 							{saving ? t('common.saving') : t('common.save')}
@@ -343,9 +343,9 @@
 			{#if scanError}
 				<ErrorBanner message={scanError} compact />
 			{/if}
-			<BarcodeScanner on:scanned={(e) => handleScan(e.detail)}></BarcodeScanner>
+			<BarcodeScanner onscanned={handleScan}></BarcodeScanner>
 			<div class="flex justify-end">
-				<button class="btn variant-soft" on:click={() => { scannerOpen = false; scanError = ''; }}>{t('products.scanClose')}</button>
+				<button class="btn variant-soft" onclick={() => { scannerOpen = false; scanError = ''; }}>{t('products.scanClose')}</button>
 			</div>
 		</div>
 	</div>

@@ -1,8 +1,12 @@
 <script lang="ts">
 	import { t } from '#lib/i18n';
 
-	export let columns: number;
-	export let icon = false;
+	interface Props {
+		columns: number;
+		icon?: boolean;
+	}
+
+	let { columns, icon = false }: Props = $props();
 </script>
 
 <tr>

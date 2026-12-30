@@ -7,10 +7,10 @@
 	import Pagination from '#lib/components/Pagination.svelte';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let entries: { items: any[]; total: number; page: number; page_size: number } = { items: [], total: 0, page: 1, page_size: 20 };
-	let pageSize = 20;
-	let loading = true;
-	let error = '';
+	let entries: { items: any[]; total: number; page: number; page_size: number } = $state({ items: [], total: 0, page: 1, page_size: 20 });
+	let pageSize = $state(20);
+	let loading = $state(true);
+	let error = $state('');
 
 	async function loadEntries(targetPage = entries.page, targetSize = pageSize) {
 		loading = true;
@@ -60,7 +60,7 @@
 		<p>{t('common.noResults')}</p>
 	{:else}
 		<div class="card overflow-x-auto">
-			<table class="table" use:sortableTable>
+			<table class="table" {@attach sortableTable}>
 				<thead>
 					<tr>
 						<th>#</th>

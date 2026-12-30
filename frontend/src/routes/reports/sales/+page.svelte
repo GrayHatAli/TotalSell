@@ -6,11 +6,11 @@
 	import DateInput from '#lib/components/DateInput.svelte';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let fromDate = '';
-	let toDate = '';
-	let data: any = null;
-	let loading = true;
-	let exportError = '';
+	let fromDate = $state('');
+	let toDate = $state('');
+	let data: any = $state(null);
+	let loading = $state(true);
+	let exportError = $state('');
 
 	onMount(async () => {
 		const today = localDay();
@@ -63,9 +63,9 @@
 			<span class="text-sm font-medium">{t('reports.to')}</span>
 			<DateInput bind:value={toDate} />
 		</label>
-		<button class="btn btn-primary mt-5" on:click={load}>{t('reports.run')}</button>
-		<button class="btn btn-primary mt-5" on:click={exportExcel}>{t('reports.exportExcel')}</button>
-		<button class="btn btn-primary mt-5" on:click={exportCsv}>{t('reports.exportCsv')}</button>
+		<button class="btn btn-primary mt-5" onclick={load}>{t('reports.run')}</button>
+		<button class="btn btn-primary mt-5" onclick={exportExcel}>{t('reports.exportExcel')}</button>
+		<button class="btn btn-primary mt-5" onclick={exportCsv}>{t('reports.exportCsv')}</button>
 	</div>
 
 	{#if exportError}
@@ -88,7 +88,7 @@
 
 		<div class="card overflow-x-auto mt-6">
 			<h3 class="font-semibold mb-4">{t('reports.byProduct')}</h3>
-			<table class="table" use:sortableTable>
+			<table class="table" {@attach sortableTable}>
 				<thead><tr><th>{t('reports.product')}</th><th>{t('reports.total')}</th><th>{t('reports.qty')}</th></tr></thead>
 				<tbody>
 					{#each data.by_product as row}

@@ -1,20 +1,31 @@
 <script lang="ts">
 	// A date picker. Persian readers type and see Solar Hijri days; the bound
 	// value is always the Gregorian day the API expects.
-	import { createEventDispatcher } from 'svelte';
 	import { t, locale } from '#lib/i18n';
 	import { formatDayInput, localDay, parseDayInput } from '#lib/dates';
 	import { jalaliMonthLength, toGregorian, toJalali } from '#lib/jalali';
 
-	export let value = '';
-	export let id: string | undefined = undefined;
-	export let required = false;
-	export let fullWidth = false;
-	export let small = false;
-	/** Force the calendar shown to the user; 'auto' follows the UI language. */
-	export let calendar: 'auto' | 'jalali' | 'gregorian' = 'auto';
+	
+	interface Props {
+		value?: string;
+		id?: string | undefined;
+		required?: boolean;
+		fullWidth?: boolean;
+		small?: boolean;
+		/** Force the calendar shown to the user; 'auto' follows the UI language. */
+		calendar?: 'auto' | 'jalali' | 'gregorian';
+		onchange?: (iso: string) => void;
+	}
 
-	const dispatch = createEventDispatcher<{ change: string }>();
+	let {
+		value = $bindable(''),
+		id = undefined,
+		required = false,
+		fullWidth = false,
+		small = false,
+		calendar = 'auto',
+		onchange
+	}: Props = $props();
 	const pad2 = (n: number) => String(n).padStart(2, '0');
 	const JALALI_MONTHS = [
 		'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
@@ -28,27 +39,29 @@
 	const GREGORIAN_WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
 	const today = localDay();
-	let text = '';
-	let synced = '';
-	let syncedLocale = '';
-	let invalid = false;
-	let open = false;
-	let viewYear = 0;
-	let viewMonth = 1;
-	let viewLocale = '';
-	$: dateLocale = calendar === 'jalali' ? 'fa' : calendar === 'gregorian' ? 'en' : $locale;
+	let text = $state('');
+	let synced = $state('');
+	let syncedLocale = $state('');
+	let invalid = $state(false);
+	let open = $state(false);
+	let viewYear = $state(0);
+	let viewMonth = $state(1);
+	let viewLocale = $state('');
+	let dateLocale = $derived(calendar === 'jalali' ? 'fa' : calendar === 'gregorian' ? 'en' : $locale);
 
 	function read(input: string): string | null {
 		return parseDayInput(input, dateLocale);
 	}
 
 	// Reformat the text when the value, calendar or locale changes.
-	$: if (value !== synced || dateLocale !== syncedLocale) {
-		synced = value;
-		syncedLocale = dateLocale;
-		text = formatDayInput(value, dateLocale);
-		invalid = false;
-	}
+	$effect.pre(() => {
+		if (value !== synced || dateLocale !== syncedLocale) {
+			synced = value;
+			syncedLocale = dateLocale;
+			text = formatDayInput(value, dateLocale);
+			invalid = false;
+		}
+	});
 
 	function handleInput(event: Event) {
 		invalid = false;
@@ -59,7 +72,7 @@
 		if (gregorian && gregorian !== value) {
 			value = gregorian;
 			synced = gregorian;
-			dispatch('change', gregorian);
+			onchange?.(gregorian);
 		}
 	}
 
@@ -88,10 +101,12 @@
 	}
 
 	// A calendar switch while the picker is open must move the view too.
-	$: if (dateLocale !== viewLocale) {
-		viewLocale = dateLocale;
-		if (open) setViewFromValue(dateLocale);
-	}
+	$effect.pre(() => {
+		if (dateLocale !== viewLocale) {
+			viewLocale = dateLocale;
+			if (open) setViewFromValue(dateLocale);
+		}
+	});
 
 	function shiftMonth(step: number) {
 		viewMonth += step;
@@ -115,13 +130,13 @@
 		return days;
 	}
 
-	$: days = open ? buildDays(dateLocale, viewYear, viewMonth) : [];
-	$: firstDay = days.length > 0 ? days[0].iso : '';
-	$: firstWeekday = firstDay ? new Date(`${firstDay}T00:00:00Z`).getUTCDay() : 0;
+	let days = $derived(open ? buildDays(dateLocale, viewYear, viewMonth) : []);
+	let firstDay = $derived(days.length > 0 ? days[0].iso : '');
+	let firstWeekday = $derived(firstDay ? new Date(`${firstDay}T00:00:00Z`).getUTCDay() : 0);
 	// Persian weeks start on Saturday, English weeks on Sunday.
-	$: offset = dateLocale === 'fa' ? (firstWeekday + 1) % 7 : firstWeekday;
-	$: weekdays = dateLocale === 'fa' ? JALALI_WEEKDAYS : GREGORIAN_WEEKDAYS;
-	$: monthLabel = `${dateLocale === 'fa' ? JALALI_MONTHS[viewMonth - 1] : GREGORIAN_MONTHS[viewMonth - 1]} ${viewYear}`;
+	let offset = $derived(dateLocale === 'fa' ? (firstWeekday + 1) % 7 : firstWeekday);
+	let weekdays = $derived(dateLocale === 'fa' ? JALALI_WEEKDAYS : GREGORIAN_WEEKDAYS);
+	let monthLabel = $derived(`${dateLocale === 'fa' ? JALALI_MONTHS[viewMonth - 1] : GREGORIAN_MONTHS[viewMonth - 1]} ${viewYear}`);
 
 	function pick(iso: string) {
 		const changed = iso !== value;
@@ -131,31 +146,29 @@
 		text = formatDayInput(iso, dateLocale);
 		invalid = false;
 		open = false;
-		if (changed) dispatch('change', iso);
+		if (changed) onchange?.(iso);
 	}
 </script>
 
-<div class="relative" class:w-36={!fullWidth} class:w-full={fullWidth}>
+<div class="relative {fullWidth ? 'w-full' : 'w-36'}">
 	<input
 		{id}
 		{required}
-		class="input pe-8"
-		class:input-sm={small}
-		class:border-error-500={invalid}
+		class="input pe-8 {small ? 'input-sm' : ''} {invalid ? 'border-error-500' : ''}"
 		aria-invalid={invalid}
 		dir="ltr"
 		inputmode="numeric"
 		placeholder={dateLocale === 'fa' ? '1405/01/01' : '2026-03-21'}
 		value={text}
-		on:input={handleInput}
-		on:blur={handleBlur}
+		oninput={handleInput}
+		onblur={handleBlur}
 	/>
 	<button
 		type="button"
 		class="absolute inset-y-0 end-1 flex items-center px-1 text-muted hover:text-[var(--app-ink)]"
 		aria-label={t('date.choose')}
 		aria-expanded={open}
-		on:click={togglePicker}
+		onclick={togglePicker}
 	>
 		<svg class="{small ? 'h-3.5 w-3.5' : 'h-4 w-4'}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
 			<rect x="3" y="4" width="18" height="18" rx="2" />
@@ -172,7 +185,7 @@
 					type="button"
 					class="btn btn-ghost btn-sm !min-h-0 !px-2 !py-1"
 					aria-label={t('date.prevMonth')}
-					on:click={() => shiftMonth(-1)}
+					onclick={() => shiftMonth(-1)}
 				>
 					‹
 				</button>
@@ -181,7 +194,7 @@
 					type="button"
 					class="btn btn-ghost btn-sm !min-h-0 !px-2 !py-1"
 					aria-label={t('date.nextMonth')}
-					on:click={() => shiftMonth(1)}
+					onclick={() => shiftMonth(1)}
 				>
 					›
 				</button>
@@ -201,7 +214,7 @@
 							: day.iso === today
 								? 'border border-[var(--app-primary)] text-[var(--app-primary)]'
 								: 'hover:bg-[var(--app-panel-muted)]'}"
-						on:click={() => pick(day.iso)}
+						onclick={() => pick(day.iso)}
 					>
 						{day.label}
 					</button>
@@ -210,7 +223,7 @@
 			<button
 				type="button"
 				class="mt-1 w-full rounded-md py-1 text-xs text-muted hover:bg-[var(--app-panel-muted)]"
-				on:click={() => pick(today)}
+				onclick={() => pick(today)}
 			>
 				{t('date.today')}
 			</button>

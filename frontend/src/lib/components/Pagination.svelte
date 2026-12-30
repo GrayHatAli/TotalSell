@@ -1,15 +1,27 @@
 <script lang="ts">
-	export let total = 0;
-	export let page = 1;
-	export let pageSize = 20;
-	export let sizes: number[] = [20, 50, 100];
-	export let allowAll = true;
-	export let onChange: (page: number) => void = () => {};
-	export let onPageSizeChange: (size: number) => void = () => {};
+	interface Props {
+		total?: number;
+		page?: number;
+		pageSize?: number;
+		sizes?: number[];
+		allowAll?: boolean;
+		onChange?: (page: number) => void;
+		onPageSizeChange?: (size: number) => void;
+	}
 
-	$: totalPages = pageSize > 0 ? Math.max(1, Math.ceil(total / pageSize)) : 1;
-	$: start = total === 0 ? 0 : (page - 1) * pageSize + 1;
-	$: end = pageSize > 0 ? Math.min(total, page * pageSize) : total;
+	let {
+		total = 0,
+		page = 1,
+		pageSize = 20,
+		sizes = [20, 50, 100],
+		allowAll = true,
+		onChange = () => {},
+		onPageSizeChange = () => {}
+	}: Props = $props();
+
+	let totalPages = $derived(pageSize > 0 ? Math.max(1, Math.ceil(total / pageSize)) : 1);
+	let start = $derived(total === 0 ? 0 : (page - 1) * pageSize + 1);
+	let end = $derived(pageSize > 0 ? Math.min(total, page * pageSize) : total);
 
 	function go(p: number) {
 		if (p < 1 || p > totalPages || p === page) return;
@@ -28,7 +40,7 @@
 			{start}–{end} / {total}
 		</div>
 		<div class="flex items-center gap-2">
-			<select class="select !w-24 !py-1" on:change={handleSize} value={pageSize === 0 ? 'all' : String(pageSize)}>
+			<select class="select !w-24 !py-1" onchange={handleSize} value={pageSize === 0 ? 'all' : String(pageSize)}>
 				{#each sizes as s}
 					<option value={s}>{s}</option>
 				{/each}
@@ -36,9 +48,9 @@
 					<option value="all">All</option>
 				{/if}
 			</select>
-			<button class="btn btn-sm" on:click={() => go(page - 1)} disabled={page <= 1}>‹</button>
+			<button class="btn btn-sm" onclick={() => go(page - 1)} disabled={page <= 1}>‹</button>
 			<span class="px-2">{page} / {totalPages}</span>
-			<button class="btn btn-sm" on:click={() => go(page + 1)} disabled={page >= totalPages}>›</button>
+			<button class="btn btn-sm" onclick={() => go(page + 1)} disabled={page >= totalPages}>›</button>
 		</div>
 	</div>
 {/if}

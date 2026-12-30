@@ -10,22 +10,22 @@
 	import Pagination from '#lib/components/Pagination.svelte';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let tags: Tag[] = [];
-	let loading = false;
-	let search = '';
-	let page = 1;
-	let pageSize = 20;
-	let total = 0;
-	let showModal = false;
-	let saving = false;
-	let editingTag: Tag | null = null;
-	let formData = { name: '', color: '' };
-	let showImport = false;
-	let importing = false;
-	let importFile: File | null = null;
-	let importError = '';
-	let importResult: { created: number; skipped: number; failed: number; errors: { row: number; reason: string }[] } | null = null;
-	let selected: number[] = [];
+	let tags: Tag[] = $state([]);
+	let loading = $state(false);
+	let search = $state('');
+	let page = $state(1);
+	let pageSize = $state(20);
+	let total = $state(0);
+	let showModal = $state(false);
+	let saving = $state(false);
+	let editingTag: Tag | null = $state(null);
+	let formData = $state({ name: '', color: '' });
+	let showImport = $state(false);
+	let importing = $state(false);
+	let importFile: File | null = $state(null);
+	let importError = $state('');
+	let importResult: { created: number; skipped: number; failed: number; errors: { row: number; reason: string }[] } | null = $state(null);
+	let selected: number[] = $state([]);
 
 	function toggleSelected(id: number) {
 		selected = selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id];
@@ -181,7 +181,7 @@
 		}
 	}
 
-	$: filteredTags = tags;
+	let filteredTags = $derived(tags);
 </script>
 
 {#key $locale}
@@ -192,17 +192,17 @@
 			<p class="mt-0.5 text-sm text-muted">{t('tags.subtitle')}</p>
 		</div>
 		<div class="flex items-center gap-2">
-			<input type="text" placeholder="{t('common.search')}..." class="input !w-56" bind:value={search} on:input={() => { page = 1; loadTags(1, pageSize || 20); }} />
+			<input type="text" placeholder="{t('common.search')}..." class="input !w-56" bind:value={search} oninput={() => { page = 1; loadTags(1, pageSize || 20); }} />
 			{#if selected.length > 0}
-				<button class="btn btn-danger" on:click={deleteSelected}>
+				<button class="btn btn-danger" onclick={deleteSelected}>
 					{t('common.deleteSelected')} ({selected.length})
 				</button>
 			{/if}
-			<button class="btn" on:click={openImportModal}>
+			<button class="btn" onclick={openImportModal}>
 				<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l4 0v-4l3 4v4l3-4v-4l3 4v4l4 0M9 6h2l2 6h2M13 14h1M14 14v-4" /></svg>
 				{t('tags.importExcel')}
 			</button>
-			<button class="btn btn-primary" on:click={openAddModal}>
+			<button class="btn btn-primary" onclick={openAddModal}>
 				<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
 				{t('common.add')}
 			</button>
@@ -210,11 +210,11 @@
 	</div>
 
 	<div class="card overflow-hidden">
-		<table class="table" use:sortableTable>
+		<table class="table" {@attach sortableTable}>
 			<thead>
 				<tr>
 					<th class="w-10">
-						<input type="checkbox" checked={allFilteredSelected()} on:change={toggleSelectAll} aria-label={t('common.selectPage')} />
+						<input type="checkbox" checked={allFilteredSelected()} onchange={toggleSelectAll} aria-label={t('common.selectPage')} />
 					</th>
 					<th>{t('tags.name')}</th>
 					<th>{t('tags.color')}</th>
@@ -233,7 +233,7 @@
 								<input
 									type="checkbox"
 									checked={selected.includes(tag.id)}
-									on:change={() => toggleSelected(tag.id)}
+									onchange={() => toggleSelected(tag.id)}
 									aria-label={t('common.deleteSelected')}
 								/>
 							</td>
@@ -250,8 +250,8 @@
 							</td>
 							<td>
 								<div class="flex justify-end gap-2">
-									<button class="btn btn-sm" on:click={() => openEditModal(tag)}>{t('common.edit')}</button>
-									<button class="btn btn-sm btn-danger" on:click={() => handleDelete(tag.id)}>{t('common.delete')}</button>
+									<button class="btn btn-sm" onclick={() => openEditModal(tag)}>{t('common.edit')}</button>
+									<button class="btn btn-sm btn-danger" onclick={() => handleDelete(tag.id)}>{t('common.delete')}</button>
 								</div>
 							</td>
 						</tr>
@@ -294,7 +294,7 @@
 					type="file"
 					accept=".xlsx,.xlsm"
 					class="input"
-					on:change={(e) => {
+					onchange={(e) => {
 						const target = e.currentTarget as HTMLInputElement;
 						onImportFileSelected(target.files?.[0] ?? null);
 					}}
@@ -322,8 +322,8 @@
 				{/if}
 			</div>
 			<div class="mt-6 flex justify-end gap-2">
-				<button class="btn" on:click={closeImportModal} disabled={importing}>{t('common.cancel')}</button>
-				<button class="btn btn-primary" on:click={handleImport} disabled={importing || !importFile}>
+				<button class="btn" onclick={closeImportModal} disabled={importing}>{t('common.cancel')}</button>
+				<button class="btn btn-primary" onclick={handleImport} disabled={importing || !importFile}>
 					{importing ? t('tags.importing') : t('common.save')}
 				</button>
 			</div>

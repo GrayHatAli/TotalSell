@@ -9,23 +9,23 @@
 	import Pagination from '#lib/components/Pagination.svelte';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let customers: Customer[] = [];
-	let loading = false;
-	let search = '';
-	let page = 1;
-	let pageSize = 20;
-	let total = 0;
-	let showModal = false;
-	let saving = false;
-	let editingCustomer: Customer | null = null;
-	let formData = {
+	let customers: Customer[] = $state([]);
+	let loading = $state(false);
+	let search = $state('');
+	let page = $state(1);
+	let pageSize = $state(20);
+	let total = $state(0);
+	let showModal = $state(false);
+	let saving = $state(false);
+	let editingCustomer: Customer | null = $state(null);
+	let formData = $state({
 		name: '',
 		phone: '',
 		email: '',
 		customer_group: '',
 		credit_limit: '',
 		active: true
-	};
+	});
 
 	function errMessage(e: unknown): string {
 		return e instanceof Error ? e.message : String(e);
@@ -153,9 +153,9 @@
 				placeholder="{t('common.search')}..."
 				class="input !w-56"
 				bind:value={search}
-				on:input={onSearch}
+				oninput={onSearch}
 			/>
-			<button class="btn btn-primary" on:click={openAddModal}>
+			<button class="btn btn-primary" onclick={openAddModal}>
 				<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
 					<path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
 				</svg>
@@ -165,7 +165,7 @@
 	</div>
 
 	<div class="card overflow-hidden">
-		<table class="table" use:sortableTable>
+		<table class="table" {@attach sortableTable}>
 			<thead>
 				<tr>
 					<th>{t('customers.name')}</th>
@@ -197,10 +197,10 @@
 							</td>
 							<td>
 								<div class="flex justify-end gap-2">
-									<button class="btn btn-sm" on:click={() => openEditModal(customer)}>
+									<button class="btn btn-sm" onclick={() => openEditModal(customer)}>
 										{t('common.edit')}
 									</button>
-									<button class="btn btn-sm btn-danger" on:click={() => handleDelete(customer.id)}>
+									<button class="btn btn-sm btn-danger" onclick={() => handleDelete(customer.id)}>
 										{t('common.delete')}
 									</button>
 								</div>

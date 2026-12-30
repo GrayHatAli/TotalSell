@@ -10,20 +10,24 @@
 	import { createInvoiceReturn, listInvoiceReturns, type InvoiceReturn } from '#lib/api/returns';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	export let kind: InvoiceKind;
-	export let id: number;
+	interface Props {
+		kind: InvoiceKind;
+		id: number;
+	}
 
-	let detail: InvoiceDetail | null = null;
-	let returns: InvoiceReturn[] = [];
-	let loading = true;
-	let error = '';
-	let pdfError = '';
+	let { kind, id }: Props = $props();
+
+	let detail: InvoiceDetail | null = $state(null);
+	let returns: InvoiceReturn[] = $state([]);
+	let loading = $state(true);
+	let error = $state('');
+	let pdfError = $state('');
 	let request = 0;
-	let showReturn = false;
-	let returnQty: Record<number, string> = {};
-	let returnReason = '';
-	let returnError = '';
-	let returning = false;
+	let showReturn = $state(false);
+	let returnQty: Record<number, string> = $state({});
+	let returnReason = $state('');
+	let returnError = $state('');
+	let returning = $state(false);
 
 	async function load(invoiceId: number) {
 		const token = ++request;
@@ -49,7 +53,9 @@
 	}
 
 	// Re-runs when the route moves from one invoice to another.
-	$: if (id) load(id);
+	$effect.pre(() => {
+		if (id) load(id);
+	});
 
 	function openReturn() {
 		returnQty = Object.fromEntries(
@@ -105,8 +111,8 @@
 			</div>
 			{#if detail}
 				<div class="flex gap-2">
-					<button class="btn" on:click={() => window.print()}>{t('invoice.print')}</button>
-					<button class="btn btn-primary" on:click={exportPdf}>{t('invoice.pdf')}</button>
+					<button class="btn" onclick={() => window.print()}>{t('invoice.print')}</button>
+					<button class="btn btn-primary" onclick={exportPdf}>{t('invoice.pdf')}</button>
 				</div>
 			{/if}
 		</div>
@@ -161,7 +167,7 @@
 			</div>
 
 			<div class="card overflow-x-auto">
-				<table class="table" use:sortableTable>
+				<table class="table" {@attach sortableTable}>
 					<thead>
 						<tr>
 							<th>{t('inventory.product')}</th>
@@ -228,7 +234,7 @@
 			<div class="space-y-2">
 				<h2 class="text-lg font-semibold">{t('payments.title')}</h2>
 				<div class="card overflow-x-auto">
-					<table class="table" use:sortableTable>
+					<table class="table" {@attach sortableTable}>
 						<thead>
 							<tr>
 								<th>{t('payments.date')}</th>
@@ -256,10 +262,10 @@
 			<div class="space-y-2">
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<h2 class="text-lg font-semibold">{t('invoice.returns')}</h2>
-					<button class="btn" on:click={openReturn}>{t('invoice.newReturn')}</button>
+					<button class="btn" onclick={openReturn}>{t('invoice.newReturn')}</button>
 				</div>
 				<div class="card overflow-x-auto">
-					<table class="table" use:sortableTable>
+					<table class="table" {@attach sortableTable}>
 						<thead>
 							<tr>
 								<th>{t('invoice.number')}</th>
@@ -319,7 +325,7 @@
 			<div class="space-y-2">
 				<h2 class="text-lg font-semibold">{t('invoice.stockEffects')}</h2>
 				<div class="card overflow-x-auto">
-					<table class="table" use:sortableTable>
+					<table class="table" {@attach sortableTable}>
 						<thead>
 							<tr>
 								<th>{t('inventory.product')}</th>
@@ -349,7 +355,7 @@
 			<div class="space-y-2">
 				<h2 class="text-lg font-semibold">{t('accounting.journalEntries')}</h2>
 				<div class="card overflow-x-auto">
-					<table class="table" use:sortableTable>
+					<table class="table" {@attach sortableTable}>
 						<thead>
 							<tr>
 								<th>{t('accounting.account')}</th>

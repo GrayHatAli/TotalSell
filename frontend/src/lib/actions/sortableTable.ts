@@ -1,4 +1,4 @@
-// Client-side column sorting for any `<table class="table">` with `use:sortableTable`.
+// Client-side column sorting for any `<table class="table">` with `{@attach sortableTable}`.
 // Clicking a header sorts rows by that column; clicking again reverses it.
 // A MutationObserver re-applies the active sort after Svelte updates rows.
 
@@ -107,16 +107,14 @@ export function sortableTable(table: HTMLTableElement) {
 		th.addEventListener('click', () => sortBy(index), { signal: controller.signal });
 	});
 
-	return {
-		destroy() {
-			controller.abort();
-			observer.disconnect();
-		}
+	return () => {
+		controller.abort();
+		observer.disconnect();
 	};
 }
 
 // ---------- Manual column width ----------
-// Every table with `use:sortableTable` also gets a drag handle on each header
+// Every table with `{@attach sortableTable}` also gets a drag handle on each header
 // edge. Dragging moves the border between two columns, so the table keeps its
 // total width. Widths are saved per page + header titles in localStorage, so
 // tables on the same page (e.g. Settings) keep separate widths.

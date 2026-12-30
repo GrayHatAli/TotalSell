@@ -1,6 +1,10 @@
 <script lang="ts">
-	export let columns: number;
-	export let rows = 3;
+	interface Props {
+		columns: number;
+		rows?: number;
+	}
+
+	let { columns, rows = 3 }: Props = $props();
 </script>
 
 {#each Array(rows) as _}

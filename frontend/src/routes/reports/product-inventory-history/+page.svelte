@@ -12,13 +12,13 @@
 	import LineChart from '#lib/components/LineChart.svelte';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let fromDate = '';
-	let toDate = '';
-	let productId = '';
-	let products: { id: number; name: string }[] = [];
-	let data: ProductStockHistoryReport | null = null;
-	let loading = false;
-	let error = '';
+	let fromDate = $state('');
+	let toDate = $state('');
+	let productId = $state('');
+	let products: { id: number; name: string }[] = $state([]);
+	let data: ProductStockHistoryReport | null = $state(null);
+	let loading = $state(false);
+	let error = $state('');
 
 	const sourceLabels: Record<string, string> = {
 		SALE_INVOICE: 'reports.sourceSaleInvoice',
@@ -66,18 +66,18 @@
 		}
 	}
 
-	$: chartPoints =
-		data && data.points.length > 0
+	let chartPoints =
+		$derived.by(() => data && data.points.length > 0
 			? [
 					...(data.from_date
 						? [{ x: data.from_date, y: data.opening_quantity }]
 						: []),
 					...data.points.map((p) => ({ x: p.date || '', y: p.balance }))
 				]
-			: [];
-	$: chartSeries = [
+			: []);
+	let chartSeries = $derived([
 		{ name: t('reports.stockLevel'), color: '#7c3aed', points: chartPoints }
-	];
+	]);
 </script>
 
 {#key $locale}
@@ -87,7 +87,7 @@
 	<div class="flex flex-wrap items-end gap-4">
 		<label class="space-y-1">
 			<span class="text-sm font-medium">{t('reports.product')}</span>
-			<select class="select" bind:value={productId} on:change={load}>
+			<select class="select" bind:value={productId} onchange={load}>
 				{#each products as product (product.id)}
 					<option value={product.id}>{product.name}</option>
 				{/each}
@@ -101,7 +101,7 @@
 			<span class="text-sm font-medium">{t('reports.to')}</span>
 			<DateInput bind:value={toDate} />
 		</label>
-		<button class="btn btn-primary" on:click={load}>{t('reports.run')}</button>
+		<button class="btn btn-primary" onclick={load}>{t('reports.run')}</button>
 	</div>
 
 	{#if error}
@@ -137,7 +137,7 @@
 			<p>{t('reports.noStockHistory')}</p>
 		{:else}
 			<div class="card overflow-x-auto">
-				<table class="table" use:sortableTable>
+				<table class="table" {@attach sortableTable}>
 					<thead>
 						<tr>
 							<th>{t('invoice.date')}</th>
