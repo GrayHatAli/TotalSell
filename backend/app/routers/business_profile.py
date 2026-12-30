@@ -1,5 +1,3 @@
-from datetime import date
-
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -38,7 +36,6 @@ def get_business_profile(db: Session = Depends(get_db), _user=Depends(get_curren
                 id=1,
                 store_name="",
                 currency="IRT",
-                fiscal_year=date.today().year,
             ).model_dump(mode="json")
         )
     return ok(_payload(profile))
@@ -93,7 +90,6 @@ def save_integrations(
             id=1,
             store_name="",
             currency="IRT",
-            fiscal_year=date.today().year,
         )
         db.add(profile)
     if "barcodenest_api_key" in payload.model_fields_set:

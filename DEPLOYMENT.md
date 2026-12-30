@@ -25,17 +25,29 @@ FastAPI container, the stack fits a single server running Docker Compose.
 | `AUDIT_RETENTION_DAYS` | backend | Days an audit row is kept (default 90). Older rows are deleted at startup and once a day. |
 | `EXPORT_MAX_PER_MINUTE` | backend | Report exports and invoice PDFs one user may download per minute (default 20). Extra requests get `429`. |
 
-### Audit log and fiscal year lock
+### Audit log and fiscal years
 
 Administrators read the audit log in **Settings → Audit log** (or
 `GET /api/v1/audit/logs`). The pass that deletes rows older than
 `AUDIT_RETENTION_DAYS` runs when the API starts and every 24 hours after that,
 so a restart is never required to apply a shorter window.
 
-To close a year, lock it in **Settings → Fiscal year lock**. A locked year
-rejects manual entries, reversals, invoices, payments, returns and stock
-adjustments dated inside it; unlock it to correct a mistake. Lock the year only
-after opening balances and the last period entries are posted.
+A fiscal year has a title and a full start date and end date. The first year
+starts on any day (default today) and ends by default on 29 Esfand; each later
+year starts the day after the previous year ends and may last up to 366 days.
+Documents keep only their date: the fiscal year is inferred from the date
+range, and a date outside every fiscal year is rejected.
+
+To close a year, use **Settings → Fiscal years**. Closing posts a `CLOSING`
+entry at the year end date that moves revenue and expense balances into
+retained earnings (`3200`) and sets `lock_date`. A closed year rejects manual
+entries, reversals, invoices, payments, returns and stock adjustments dated
+inside it. Closing is permanent; there is no unlock. The closing entry is
+excluded from the profit and loss report, and because the ledger is continuous
+no separate opening entry is posted for the next year. The first year is
+created during onboarding; existing installations get dated years from the
+migration (old year locks become closed calendar years, and the business
+profile year becomes an open calendar year).
 
 ### Frontend environment variable gotcha
 

@@ -1,16 +1,30 @@
 from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.schemas.accounting import OpeningBalanceCreate
+from app.models.period import FiscalYear
+from app.schemas.accounting import FiscalYearCreate, OpeningBalanceCreate
 from app.schemas.common import ok
+from app.services.accounting import close_fiscal_year as close_fiscal_year_service
 from app.services.accounting import create_manual_journal_entry, create_opening_balance, create_reversal_entry, get_balance_sheet, get_general_ledger, get_general_ledger_page, get_journal_entry, get_profit_loss, get_trial_balance
 from app.services.auth import get_current_admin, get_current_user
 from app.services.date_parse import parse_date_or_400
-from app.services.periods import list_locked_years, lock_year, unlock_year
+from app.services.periods import create_fiscal_year, fiscal_year_for_date, list_fiscal_years
 
 router = APIRouter(prefix="/accounting", tags=["accounting"])
+
+
+def _fiscal_year_payload(fiscal_year: FiscalYear) -> dict:
+    return {
+        "id": fiscal_year.id,
+        "title": fiscal_year.title,
+        "start_date": fiscal_year.start_date.isoformat(),
+        "end_date": fiscal_year.end_date.isoformat(),
+        "lock_date": fiscal_year.lock_date.isoformat() if fiscal_year.lock_date else None,
+        "locked_by": fiscal_year.locked_by,
+    }
 
 
 @router.post("/journal-entries")
@@ -57,21 +71,48 @@ def journal_entry_detail(entry_id: int, db: Session = Depends(get_db), _user=Dep
 
 
 @router.get("/general-ledger")
-def general_ledger(db: Session = Depends(get_db), _user = Depends(get_current_user), account_id: int | None = None, from_date: str | None = None, to_date: str | None = None):
+def general_ledger(db: Session = Depends(get_db), _user=Depends(get_current_user), account_id: int | None = None, from_date: str | None = None, to_date: str | None = None):
     ledger = get_general_ledger(db, account_id=account_id, from_date=parse_date_or_400(from_date), to_date=parse_date_or_400(to_date, end_of_day=True))
     return ok(ledger)
 
 
 @router.post("/opening-balances")
 def opening_balances(payload: OpeningBalanceCreate, db: Session = Depends(get_db), _user=Depends(get_current_admin)):
-    date = payload.date or datetime(payload.year, 1, 1, tzinfo=UTC)
-    if date.year != payload.year:
-        raise HTTPException(status_code=400, detail="date must fall in the requested year")
+    fiscal_year: FiscalYear | None = None
+    when: datetime
+    if payload.fiscal_year_id is not None:
+        fiscal_year = db.get(FiscalYear, payload.fiscal_year_id)
+        if fiscal_year is None:
+            raise HTTPException(status_code=400, detail="Fiscal year not found")
+        when = payload.date or datetime(
+            fiscal_year.start_date.year,
+            fiscal_year.start_date.month,
+            fiscal_year.start_date.day,
+            tzinfo=UTC,
+        )
+        if not (fiscal_year.start_date <= when.date() <= fiscal_year.end_date):
+            raise HTTPException(status_code=400, detail="date must fall in the selected fiscal year")
+    else:
+        if payload.year is not None and payload.date is not None and payload.date.year != payload.year:
+            raise HTTPException(status_code=400, detail="date must fall in the requested year")
+        if payload.date is not None:
+            when = payload.date
+        elif payload.year is not None:
+            candidate = fiscal_year_for_date(db, datetime(payload.year, 1, 1).date())
+            if candidate is not None and candidate.start_date.year == payload.year:
+                when = datetime(candidate.start_date.year, candidate.start_date.month, candidate.start_date.day, tzinfo=UTC)
+            else:
+                when = datetime(payload.year, 1, 1, tzinfo=UTC)
+        else:
+            raise HTTPException(status_code=400, detail="fiscal_year_id, year or date is required")
+        fiscal_year = fiscal_year_for_date(db, when.date())
+    if fiscal_year is None:
+        raise HTTPException(status_code=400, detail="No fiscal year covers this date")
     try:
         entry = create_opening_balance(
             db,
-            payload.year,
-            date,
+            fiscal_year,
+            when,
             [line.model_dump() for line in payload.lines],
             user_id=getattr(_user, "id", None),
         )
@@ -82,25 +123,35 @@ def opening_balances(payload: OpeningBalanceCreate, db: Session = Depends(get_db
 
 @router.get("/fiscal-years")
 def fiscal_years(db: Session = Depends(get_db), _user=Depends(get_current_user)):
-    return ok([
-        {
-            "year": lock.year,
-            "locked_by": lock.locked_by,
-            "locked_at": lock.created_at.isoformat() if lock.created_at else None,
-        }
-        for lock in list_locked_years(db)
-    ])
+    return ok([_fiscal_year_payload(fiscal_year) for fiscal_year in list_fiscal_years(db)])
 
 
-@router.post("/fiscal-years/{year}/lock")
-def lock_fiscal_year(year: int, db: Session = Depends(get_db), _user=Depends(get_current_admin)):
-    lock = lock_year(db, year, user_id=getattr(_user, "id", None))
-    return ok({"year": lock.year, "locked": True})
+@router.post("/fiscal-years")
+def create_fiscal_year_route(payload: FiscalYearCreate, db: Session = Depends(get_db), _user=Depends(get_current_admin)):
+    try:
+        fiscal_year = create_fiscal_year(
+            db,
+            payload.title,
+            payload.start_date,
+            payload.end_date,
+            user_id=getattr(_user, "id", None),
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return ok(_fiscal_year_payload(fiscal_year))
 
 
-@router.delete("/fiscal-years/{year}/lock")
-def unlock_fiscal_year(year: int, db: Session = Depends(get_db), _user=Depends(get_current_admin)):
-    return ok({"year": year, "locked": False, "unlocked": unlock_year(db, year)})
+@router.post("/fiscal-years/{fiscal_year_id}/close")
+def close_fiscal_year(fiscal_year_id: int, db: Session = Depends(get_db), _user=Depends(get_current_admin)):
+    try:
+        fiscal_year, entry = close_fiscal_year_service(
+            db, fiscal_year_id, user_id=getattr(_user, "id", None)
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    data = _fiscal_year_payload(fiscal_year)
+    data["closing_entry_id"] = entry.id if entry is not None else None
+    return ok(data)
 
 
 @router.get("/trial-balance")

@@ -1,4 +1,5 @@
 import os
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -14,7 +15,7 @@ os.environ.setdefault("ADMIN_PASSWORD", "ChangeMe123!")
 
 from app.database import engine  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models import Base  # noqa: E402
+from app.models import Base, FiscalYear  # noqa: E402
 from app.seed import seed_accounts, seed_admin  # noqa: E402
 from app.services import rate_limit  # noqa: E402
 from app.database import SessionLocal  # noqa: E402
@@ -29,6 +30,12 @@ def reset_database():
     try:
         seed_admin(db)
         seed_accounts(db)
+        # Most tests post documents dated in 2025 or 2026.
+        db.add_all([
+            FiscalYear(title="FY 2025", start_date=date(2025, 1, 1), end_date=date(2025, 12, 31)),
+            FiscalYear(title="FY 2026", start_date=date(2026, 1, 1), end_date=date(2026, 12, 31)),
+        ])
+        db.commit()
     finally:
         db.close()
     yield

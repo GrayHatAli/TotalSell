@@ -1,27 +1,48 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { currentUser } from '#lib/stores/auth';
 	import { CURRENCY_OPTIONS, saveBusinessProfile, type Currency } from '#lib/api/businessProfile';
+	import { createFiscalYear, listFiscalYears } from '#lib/api/periods';
 	import { businessProfile } from '#lib/stores/businessProfile';
 	import { t, locale } from '#lib/i18n';
-	import { fromDisplayYear, toDisplayYear } from '#lib/dates';
+	import { defaultFiscalYearEnd, localDay } from '#lib/dates';
+	import { toJalali } from '#lib/jalali';
+	import DateInput from '#lib/components/DateInput.svelte';
 	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
 
-	let storeName = '';
-	let currency: Currency = 'IRT';
-	let fiscalYear = toDisplayYear(new Date().getFullYear(), $locale);
-	let phone = '';
-	let email = '';
-	let address = '';
-	let taxId = '';
-	let invoiceFooter = '';
-	let error = '';
-	let saving = false;
+	const today = localDay();
+	let storeName = $state('');
+	let currency: Currency = $state('IRT');
+	let fiscalTitle = $state(toJalali(today).slice(0, 4));
+	let fiscalStart = $state(today);
+	let fiscalEnd = $state(defaultFiscalYearEnd(today));
+	let hasFiscalYear = $state(false);
+	let fiscalLoaded = $state(false);
+	let phone = $state('');
+	let email = $state('');
+	let address = $state('');
+	let taxId = $state('');
+	let invoiceFooter = $state('');
+	let error = $state('');
+	let saving = $state(false);
+
+	onMount(async () => {
+		try {
+			hasFiscalYear = (await listFiscalYears()).length > 0;
+		} catch {
+			// The save call reports a real failure; keep the first-year fields available.
+		} finally {
+			fiscalLoaded = true;
+		}
+	});
 
 	// Only an admin can save the store profile.
-	$: if ($currentUser && !$currentUser.is_admin) {
-		goto('/dashboard');
-	}
+	$effect.pre(() => {
+		if ($currentUser && !$currentUser.is_admin) {
+			goto('/dashboard');
+		}
+	});
 
 	async function handleSubmit() {
 		error = '';
@@ -30,13 +51,16 @@
 			const data = await saveBusinessProfile({
 				store_name: storeName,
 				currency,
-				fiscal_year: fromDisplayYear(Number(fiscalYear), $locale),
 				phone: phone || null,
 				email: email || null,
 				address: address || null,
 				tax_id: taxId || null,
 				invoice_footer: invoiceFooter || null
 			});
+			// The first fiscal year is created once, with the store setup.
+			if (!hasFiscalYear) {
+				await createFiscalYear({ title: fiscalTitle, start_date: fiscalStart, end_date: fiscalEnd });
+			}
 			businessProfile.set(data);
 			goto('/dashboard');
 		} catch (e) {
@@ -55,7 +79,7 @@
 				<p class="text-sm text-muted">{t('onboarding.subtitle')}</p>
 			</div>
 
-			<form class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end" on:submit|preventDefault={handleSubmit}>
+			<form class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end" onsubmit={(event) => { event.preventDefault(); handleSubmit(); }}>
 				<label class="space-y-1">
 					<span class="text-sm font-medium">{t('settings.storeName')}</span>
 					<input class="input w-full" maxlength="200" bind:value={storeName} required />
@@ -68,17 +92,25 @@
 						{/each}
 					</select>
 				</label>
-				<label class="space-y-1">
-					<span class="text-sm font-medium">{t('onboarding.fiscalYear')}</span>
-					<input
-						class="input w-full"
-						type="number"
-						min={$locale === 'fa' ? 1300 : 2000}
-						max={$locale === 'fa' ? 1500 : 2100}
-						bind:value={fiscalYear}
-						required
-					/>
-				</label>
+				{#if fiscalLoaded && !hasFiscalYear}
+					<label class="space-y-1 sm:col-span-2">
+						<span class="text-sm font-medium">{t('settings.fiscalTitle')}</span>
+						<input class="input w-full" maxlength="200" bind:value={fiscalTitle} required />
+					</label>
+					<label class="space-y-1">
+						<span class="text-sm font-medium">{t('settings.fiscalStart')}</span>
+						<DateInput
+							bind:value={fiscalStart}
+							onchange={(value) => { fiscalStart = value; fiscalEnd = defaultFiscalYearEnd(value); }}
+							required
+							fullWidth
+						/>
+					</label>
+					<label class="space-y-1">
+						<span class="text-sm font-medium">{t('settings.fiscalEnd')}</span>
+						<DateInput bind:value={fiscalEnd} required fullWidth />
+					</label>
+				{/if}
 				<label class="space-y-1">
 					<span class="text-sm font-medium">{t('settings.phone')}</span>
 					<input class="input w-full" maxlength="50" bind:value={phone} />

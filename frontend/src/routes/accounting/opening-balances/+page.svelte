@@ -4,19 +4,21 @@
 	import { createOpeningBalance } from '#lib/api/journalEntries';
 	import { t, locale } from '#lib/i18n';
 	import { accountName } from '#lib/accountLabels';
-	import { fromDisplayYear, toDisplayYear } from '#lib/dates';
+	import { formatDate } from '#lib/dates';
+	import { listFiscalYears, type FiscalYear } from '#lib/api/periods';
 	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
 	import { sortableTable } from '#lib/actions/sortableTable';
 
-	let accounts: Account[] = [];
-	let year = toDisplayYear(new Date().getFullYear(), $locale);
-	let values: Record<number, { debit: number; credit: number }> = {};
-	let error = '';
-	let saved = false;
+	let accounts: Account[] = $state([]);
+	let fiscalYears: FiscalYear[] = $state([]);
+	let fiscalYearId: number | null = $state(null);
+	let values: Record<number, { debit: number; credit: number }> = $state({});
+	let error = $state('');
+	let saved = $state(false);
 
-	$: totalDebit = accounts.reduce((sum, a) => sum + (Number(values[a.id]?.debit) || 0), 0);
-	$: totalCredit = accounts.reduce((sum, a) => sum + (Number(values[a.id]?.credit) || 0), 0);
-	$: balanced = totalDebit > 0 && totalDebit === totalCredit;
+	let totalDebit = $derived(accounts.reduce((sum, a) => sum + (Number(values[a.id]?.debit) || 0), 0));
+	let totalCredit = $derived(accounts.reduce((sum, a) => sum + (Number(values[a.id]?.credit) || 0), 0));
+	let balanced = $derived(totalDebit > 0 && totalDebit === totalCredit);
 
 	onMount(async () => {
 		const _accs = await listAccounts({ page: 1, page_size: 100 });
@@ -30,9 +32,13 @@
 		}
 		accounts = _all;
 		values = Object.fromEntries(accounts.map((a) => [a.id, { debit: 0, credit: 0 }]));
+		const years = await listFiscalYears();
+		fiscalYears = years;
+		fiscalYearId = years.length > 0 ? (years.find((y) => !y.lock_date)?.id ?? years[years.length - 1].id) : null;
 	});
 
 	async function handleSave() {
+		if (fiscalYearId === null) return;
 		error = '';
 		saved = false;
 		const lines = accounts
@@ -43,7 +49,7 @@
 			}))
 			.filter((line) => line.debit !== 0 || line.credit !== 0);
 		try {
-			await createOpeningBalance({ year: fromDisplayYear(Number(year), $locale), lines });
+			await createOpeningBalance({ fiscal_year_id: fiscalYearId, lines });
 			values = Object.fromEntries(accounts.map((a) => [a.id, { debit: 0, credit: 0 }]));
 			saved = true;
 		} catch (e) {
@@ -64,19 +70,17 @@
 	{/if}
 
 	<div class="card p-6 space-y-4">
-		<label class="space-y-1 max-w-40">
+		<label class="space-y-1 max-w-80">
 			<span class="text-sm font-medium">{t('openingBalances.year')}</span>
-			<input
-				class="input w-full"
-				type="number"
-				min={$locale === 'fa' ? 1300 : 2000}
-				max={$locale === 'fa' ? 1500 : 2100}
-				bind:value={year}
-			/>
+			<select class="select w-full" bind:value={fiscalYearId} disabled={fiscalYears.length === 0}>
+				{#each fiscalYears as fy (fy.id)}
+					<option value={fy.id}>{fy.title} ({formatDate(fy.start_date, $locale)} — {formatDate(fy.end_date, $locale)})</option>
+				{/each}
+			</select>
 		</label>
 
 		<div class="overflow-x-auto">
-			<table class="table" use:sortableTable>
+			<table class="table" {@attach sortableTable}>
 				<thead>
 					<tr>
 						<th>{t('accounting.account')}</th>
@@ -119,7 +123,7 @@
 		</div>
 
 		<div class="flex justify-end">
-			<button class="btn btn-primary" disabled={!balanced} on:click={handleSave}>
+			<button class="btn btn-primary" disabled={!balanced || fiscalYearId === null} onclick={handleSave}>
 				{t('openingBalances.save')}
 			</button>
 		</div>

@@ -1,6 +1,6 @@
 import process from 'node:process';
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatDateTime, formatDayInput, localDay, parseDayInput } from './dates';
+import { addDays, defaultFiscalYearEnd, formatDate, formatDateTime, formatDayInput, localDay, parseDayInput } from './dates';
 
 describe('formatDate', () => {
 	it('shows a Gregorian day for English', () => {
@@ -30,6 +30,20 @@ describe('formatDate', () => {
 
 	it('formats a timestamp with a time in the display calendar', () => {
 		expect(formatDateTime('2026-03-21T08:30:00Z', 'fa')).toContain('۱۴۰۵');
+	});
+});
+
+describe('fiscal year dates', () => {
+	it('defaults the end to 29 Esfand of the Jalali year', () => {
+		expect(defaultFiscalYearEnd('2026-03-21')).toBe('2027-03-20');
+	});
+
+	it('moves to the next Jalali year when the start is 30 Esfand of a leap year', () => {
+		expect(defaultFiscalYearEnd('2025-03-20')).toBe('2026-03-20');
+	});
+
+	it('adds days across month and year boundaries', () => {
+		expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
 	});
 });
 

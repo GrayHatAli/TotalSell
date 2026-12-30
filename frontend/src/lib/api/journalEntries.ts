@@ -36,7 +36,7 @@ export async function createJournalEntry(payload: { date: string; description?: 
 }
 
 export async function createOpeningBalance(payload: {
-	year: number;
+	fiscal_year_id: number;
 	lines: { account_id: number; debit: number; credit: number }[];
 }): Promise<{ id: number }> {
 	const body = await apiRequest<any>('/accounting/opening-balances', {

@@ -24,6 +24,23 @@ export function parseDayInput(text: string, locale: string): string | null {
 	return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : null;
 }
 
+export function addDays(iso: string, days: number): string {
+	const date = new Date(`${iso}T00:00:00Z`);
+	date.setUTCDate(date.getUTCDate() + days);
+	return date.toISOString().slice(0, 10);
+}
+
+// Default end of a fiscal year: 29 Esfand of the start's Jalali year. After
+// 29 Esfand (30 Esfand of a leap year) it moves to the next Jalali year.
+export function defaultFiscalYearEnd(startIso: string): string {
+	const jalali = toJalali(startIso);
+	if (!jalali) return startIso;
+	const jy = Number(jalali.slice(0, 4));
+	const end = toGregorian(`${jy}/12/29`);
+	if (end && end >= startIso) return end;
+	return toGregorian(`${jy + 1}/12/29`) ?? startIso;
+}
+
 // Fiscal years are stored as Gregorian years. Persian users see and type the
 // Solar Hijri year for the same start year (1404 <-> 2025).
 export function toDisplayYear(gregorianYear: number, locale: string): number {

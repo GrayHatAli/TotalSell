@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models.account import Account
 from app.models.journal import JournalEntry, JournalLine
+from app.models.period import FiscalYear
 from app.models.user import AuditLog
 from app.services.periods import ensure_period_open
 
@@ -51,26 +52,124 @@ def create_manual_journal_entry(
     return entry
 
 
+def _fiscal_year_bounds(fiscal_year: FiscalYear) -> tuple[datetime, datetime]:
+    start = datetime.combine(fiscal_year.start_date, time.min, tzinfo=UTC)
+    end = datetime.combine(fiscal_year.end_date + timedelta(days=1), time.min, tzinfo=UTC)
+    return start, end
+
+
 def create_opening_balance(
-    db: Session, year: int, date: datetime, lines: list[dict], user_id: int | None = None
+    db: Session, fiscal_year: FiscalYear, date: datetime, lines: list[dict], user_id: int | None = None
 ) -> JournalEntry:
-    """Post the one opening-balance entry for a year.
+    """Post the one opening-balance entry for a fiscal year.
 
     The entry is a normal journal entry, so the trial balance, balance sheet
-    and every report read it like any other posting. A year keeps exactly one
-    opening entry; posting again is a mistake, not an edit.
+    and every report read it like any other posting. A fiscal year keeps
+    exactly one opening entry; posting again is a mistake, not an edit.
     """
+    start, end = _fiscal_year_bounds(fiscal_year)
     existing = (
         db.query(JournalEntry)
         .filter(JournalEntry.reference_type == "OPENING")
-        .filter(func.extract("year", JournalEntry.date) == year)
+        .filter(JournalEntry.date >= start)
+        .filter(JournalEntry.date < end)
         .first()
     )
     if existing is not None:
-        raise ValueError(f"Fiscal year {year} already has an opening balance entry ({existing.id})")
+        raise ValueError(
+            f"Fiscal year {fiscal_year.title} already has an opening balance entry ({existing.id})"
+        )
 
-    payload = {"date": date, "description": f"Opening balances {year}", "lines": lines}
+    payload = {
+        "date": date,
+        "description": f"Opening balances {fiscal_year.title}",
+        "lines": lines,
+    }
     return create_manual_journal_entry(db, payload, user_id=user_id, reference_type="OPENING")
+
+
+def close_fiscal_year(
+    db: Session, fiscal_year_id: int, user_id: int | None = None
+) -> tuple[FiscalYear, JournalEntry | None]:
+    """Close a fiscal year: zero P&L into retained earnings, then lock the dates."""
+    fiscal_year = db.get(FiscalYear, fiscal_year_id)
+    if fiscal_year is None:
+        raise ValueError("Fiscal year not found")
+    if fiscal_year.lock_date is not None:
+        raise ValueError(f"Fiscal year {fiscal_year.title} is already closed")
+
+    start, end = _fiscal_year_bounds(fiscal_year)
+    rows = (
+        db.query(
+            Account.id,
+            func.coalesce(func.sum(JournalLine.debit - JournalLine.credit), 0),
+        )
+        .join(JournalLine, JournalLine.account_id == Account.id)
+        .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
+        .filter(Account.account_type.in_(("REVENUE", "EXPENSE")))
+        .filter(JournalEntry.date >= start)
+        .filter(JournalEntry.date < end)
+        .group_by(Account.id)
+        .all()
+    )
+
+    lines: list[tuple[int, Decimal, Decimal]] = []
+    net_total = Decimal("0")
+    for account_id, net_raw in rows:
+        net = _d(net_raw)
+        if net == 0:
+            continue
+        net_total += net
+        # Closing line is the opposite of the account's debit-minus-credit balance.
+        lines.append(
+            (account_id, _round(-net) if net < 0 else Decimal("0"), _round(net) if net > 0 else Decimal("0"))
+        )
+
+    profit = -net_total
+    retained = db.query(Account).filter(Account.code == "3200").first()
+    if retained is None:
+        raise ValueError("Retained earnings account (3200) is missing")
+    if profit > 0:
+        lines.append((retained.id, Decimal("0"), _round(profit)))
+    elif profit < 0:
+        lines.append((retained.id, _round(-profit), Decimal("0")))
+
+    entry: JournalEntry | None = None
+    if lines:
+        entry = JournalEntry(
+            date=datetime.combine(fiscal_year.end_date, time.min, tzinfo=UTC),
+            description=f"Closing entry {fiscal_year.title}",
+            reference_type="CLOSING",
+            reference_id=fiscal_year.id,
+            created_by=user_id,
+        )
+        db.add(entry)
+        db.flush()
+        for account_id, debit, credit in lines:
+            db.add(
+                JournalLine(
+                    entry_id=entry.id,
+                    account_id=account_id,
+                    debit=debit,
+                    credit=credit,
+                )
+            )
+
+    fiscal_year.lock_date = datetime.now(UTC)
+    fiscal_year.locked_by = user_id
+    db.add(
+        AuditLog(
+            actor_user_id=user_id,
+            action="fiscal_year_closed",
+            details=f"title={fiscal_year.title} closing_entry_id={entry.id if entry else None}",
+            created_at=datetime.now(UTC),
+        )
+    )
+    db.commit()
+    db.refresh(fiscal_year)
+    if entry is not None:
+        db.refresh(entry)
+    return fiscal_year, entry
 
 
 def create_reversal_entry(db: Session, entry_id: int, user_id: int | None = None, reason: str | None = None) -> JournalEntry:
@@ -161,10 +260,11 @@ def get_profit_loss(db: Session, from_date: datetime, to_date: datetime) -> dict
     # Net both sides: revenue is credits minus debits (so sale returns and
     # discounts reduce revenue) and expenses are debits minus credits (so
     # contra-expense entries such as purchase discounts reduce expenses).
-    revenue_query = db.query(func.coalesce(func.sum(JournalLine.credit - JournalLine.debit), 0)).join(JournalEntry, JournalEntry.id == JournalLine.entry_id).join(Account, Account.id == JournalLine.account_id).filter(Account.account_type == "REVENUE").filter(JournalEntry.date >= from_date).filter(JournalEntry.date <= to_date)
+    not_closing = (JournalEntry.reference_type.is_(None)) | (JournalEntry.reference_type != "CLOSING")
+    revenue_query = db.query(func.coalesce(func.sum(JournalLine.credit - JournalLine.debit), 0)).join(JournalEntry, JournalEntry.id == JournalLine.entry_id).join(Account, Account.id == JournalLine.account_id).filter(Account.account_type == "REVENUE").filter(not_closing).filter(JournalEntry.date >= from_date).filter(JournalEntry.date <= to_date)
     total_revenue = float(revenue_query.scalar() or 0)
 
-    expense_query = db.query(func.coalesce(func.sum(JournalLine.debit - JournalLine.credit), 0)).join(JournalEntry, JournalEntry.id == JournalLine.entry_id).join(Account, Account.id == JournalLine.account_id).filter(Account.account_type == "EXPENSE").filter(JournalEntry.date >= from_date).filter(JournalEntry.date <= to_date)
+    expense_query = db.query(func.coalesce(func.sum(JournalLine.debit - JournalLine.credit), 0)).join(JournalEntry, JournalEntry.id == JournalLine.entry_id).join(Account, Account.id == JournalLine.account_id).filter(Account.account_type == "EXPENSE").filter(not_closing).filter(JournalEntry.date >= from_date).filter(JournalEntry.date <= to_date)
     total_expenses = float(expense_query.scalar() or 0)
 
     net_profit = total_revenue - total_expenses

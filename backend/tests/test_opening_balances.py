@@ -82,7 +82,9 @@ def test_a_year_takes_only_one_opening_entry(client):
 
 def test_a_locked_year_rejects_the_opening_entry(client):
     headers = _login(client)
-    client.post("/api/v1/accounting/fiscal-years/2026/lock", headers=headers)
+    fiscal_years = client.get("/api/v1/accounting/fiscal-years", headers=headers).json()["data"]
+    fy_2026 = next(row for row in fiscal_years if row["title"] == "FY 2026")
+    client.post(f"/api/v1/accounting/fiscal-years/{fy_2026['id']}/close", headers=headers)
 
     response = client.post(
         "/api/v1/accounting/opening-balances",

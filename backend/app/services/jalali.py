@@ -61,6 +61,11 @@ def _d2g(jdn: int) -> tuple[int, int, int]:
     return gy, gm, gd
 
 
+def _j2d(jy: int, jm: int, jd: int) -> int:
+    _, gy, march = _jal_cal(jy)
+    return _g2d(gy, 3, march) + (jm - 1) * 31 - _div(jm, 7) * (jm - 7) + jd - 1
+
+
 def _d2j(jdn: int) -> tuple[int, int, int]:
     gy = _d2g(jdn)[0]
     jy = gy - 621
@@ -76,6 +81,23 @@ def _d2j(jdn: int) -> tuple[int, int, int]:
         if r[0] == 1:
             k += 1
     return jy, 7 + _div(k, 30), _mod(k, 30) + 1
+
+
+def to_jalali_parts(value: date) -> tuple[int, int, int]:
+    return _d2j(_g2d(value.year, value.month, value.day))
+
+
+def jalali_to_gregorian(jy: int, jm: int, jd: int) -> date:
+    gy, gm, gd = _d2g(_j2d(jy, jm, jd))
+    return date(gy, gm, gd)
+
+
+def jalali_month_length(jy: int, jm: int) -> int:
+    if jm <= 6:
+        return 31
+    if jm <= 11:
+        return 30
+    return 30 if _jal_cal(jy)[0] == 0 else 29
 
 
 def to_jalali(value: date | datetime | None) -> str:
