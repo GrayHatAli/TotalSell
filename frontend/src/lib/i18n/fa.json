@@ -589,6 +589,8 @@
 	"inventory.sourceManual": "دستی",
 	"inventory.sourcePurchase": "فاکتور خرید",
 	"inventory.sourceSale": "فاکتور فروش",
+	"inventory.sourceSaleReturn": "برگشت از فروش",
+	"inventory.sourcePurchaseReturn": "برگشت از خرید",
 	"inventory.items": "اقلام",
 	"inventory.filterType": "نوع",
 	"inventory.allTypes": "همه انواع",
@@ -625,6 +627,10 @@
 	"settings.autoStockInHint": "اگر فعال باشد، با ثبت هر فاکتور خرید یک حواله ورود انبار به صورت خودکار ساخته می‌شود. ثبت دستی حواله ورود همچنان ممکن است.",
 	"settings.autoStockOut": "ثبت خودکار حواله خروج از فاکتور فروش",
 	"settings.autoStockOutHint": "اگر فعال باشد، با ثبت هر فاکتور فروش یک حواله خروج انبار به صورت خودکار ساخته می‌شود. ثبت دستی حواله خروج همچنان ممکن است.",
+	"settings.autoStockInSaleReturn": "ثبت خودکار حواله ورود از برگشت از فروش",
+	"settings.autoStockInSaleReturnHint": "اگر فعال باشد، با ثبت هر برگشت از فروش یک حواله ورود انبار به صورت خودکار ساخته می‌شود که به خود برگشت و فاکتور فروش اصلی وصل است.",
+	"settings.autoStockOutPurchaseReturn": "ثبت خودکار حواله خروج از برگشت از خرید",
+	"settings.autoStockOutPurchaseReturnHint": "اگر فعال باشد، با ثبت هر برگشت از خرید یک حواله خروج انبار به صورت خودکار ساخته می‌شود که به خود برگشت و فاکتور خرید اصلی وصل است.",
 	"settings.inventorySettingsSaved": "تنظیمات حواله‌های انبار ذخیره شد",
 	"inventory.warehouses": "انبارها"
 }

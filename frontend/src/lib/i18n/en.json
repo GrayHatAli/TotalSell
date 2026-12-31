@@ -589,6 +589,8 @@
 	"inventory.sourceManual": "Manual",
 	"inventory.sourcePurchase": "Purchase invoice",
 	"inventory.sourceSale": "Sale invoice",
+	"inventory.sourceSaleReturn": "Sale return",
+	"inventory.sourcePurchaseReturn": "Purchase return",
 	"inventory.items": "Items",
 	"inventory.filterType": "Type",
 	"inventory.allTypes": "All types",
@@ -625,6 +627,10 @@
 	"settings.autoStockInHint": "When enabled, posting a purchase invoice creates an entry warehouse transfer automatically. You can still register entry transfers manually.",
 	"settings.autoStockOut": "Create exit transfer from sale invoices",
 	"settings.autoStockOutHint": "When enabled, posting a sale invoice creates an exit warehouse transfer automatically. You can still register exit transfers manually.",
+	"settings.autoStockInSaleReturn": "Create entry transfer from sale returns",
+	"settings.autoStockInSaleReturnHint": "When enabled, posting a sale return creates an entry warehouse transfer automatically, linked to the return and its original invoice.",
+	"settings.autoStockOutPurchaseReturn": "Create exit transfer from purchase returns",
+	"settings.autoStockOutPurchaseReturnHint": "When enabled, posting a purchase return creates an exit warehouse transfer automatically, linked to the return and its original invoice.",
 	"settings.inventorySettingsSaved": "Warehouse transfer settings saved",
 	"inventory.warehouses": "Warehouses"
 }

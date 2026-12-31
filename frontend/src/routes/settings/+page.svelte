@@ -66,7 +66,12 @@
 	let barcodeError = $state('');
 	let barcodeSaved = $state(false);
 	let savingBarcode = $state(false);
-	let inventorySettings = $state({ auto_stock_in_from_purchases: true, auto_stock_out_from_sales: true });
+	let inventorySettings = $state({
+		auto_stock_in_from_purchases: true,
+		auto_stock_out_from_sales: true,
+		auto_stock_in_from_sale_returns: true,
+		auto_stock_out_from_purchase_returns: true
+	});
 	let inventorySettingsError = $state('');
 	let inventorySettingsSaved = $state(false);
 	let savingInventorySettings = $state(false);
@@ -448,6 +453,20 @@
 					<span>
 						<span class="block text-sm font-medium">{t('settings.autoStockOut')}</span>
 						<span class="block text-xs text-muted">{t('settings.autoStockOutHint')}</span>
+					</span>
+				</label>
+				<label class="flex items-start gap-3">
+					<input class="checkbox mt-1" type="checkbox" bind:checked={inventorySettings.auto_stock_in_from_sale_returns} />
+					<span>
+						<span class="block text-sm font-medium">{t('settings.autoStockInSaleReturn')}</span>
+						<span class="block text-xs text-muted">{t('settings.autoStockInSaleReturnHint')}</span>
+					</span>
+				</label>
+				<label class="flex items-start gap-3">
+					<input class="checkbox mt-1" type="checkbox" bind:checked={inventorySettings.auto_stock_out_from_purchase_returns} />
+					<span>
+						<span class="block text-sm font-medium">{t('settings.autoStockOutPurchaseReturn')}</span>
+						<span class="block text-xs text-muted">{t('settings.autoStockOutPurchaseReturnHint')}</span>
 					</span>
 				</label>
 			</div>

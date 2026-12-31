@@ -267,6 +267,8 @@
 	function sourceLabel(source: string) {
 		if (source === 'PURCHASE_INVOICE') return t('inventory.sourcePurchase');
 		if (source === 'SALE_INVOICE') return t('inventory.sourceSale');
+		if (source === 'SALE_RETURN') return t('inventory.sourceSaleReturn');
+		if (source === 'PURCHASE_RETURN') return t('inventory.sourcePurchaseReturn');
 		return t('inventory.sourceManual');
 	}
 </script>

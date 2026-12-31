@@ -59,6 +59,8 @@ export async function saveBarcodeIntegration(barcodenest_api_key: string | null)
 export interface InventorySettings {
 	auto_stock_in_from_purchases: boolean;
 	auto_stock_out_from_sales: boolean;
+	auto_stock_in_from_sale_returns: boolean;
+	auto_stock_out_from_purchase_returns: boolean;
 }
 
 export async function getInventorySettings(): Promise<InventorySettings> {
