@@ -55,3 +55,23 @@ export async function saveBarcodeIntegration(barcodenest_api_key: string | null)
 	if (!body.success || !body.data) throw new Error(body.error?.message || 'Failed to save barcode integration');
 	return body.data;
 }
+
+export interface InventorySettings {
+	auto_stock_in_from_purchases: boolean;
+	auto_stock_out_from_sales: boolean;
+}
+
+export async function getInventorySettings(): Promise<InventorySettings> {
+	const body = await apiRequest<InventorySettings>('/business-profile/inventory-settings');
+	if (!body.success || !body.data) throw new Error(body.error?.message || 'Failed to load inventory settings');
+	return body.data;
+}
+
+export async function saveInventorySettings(payload: InventorySettings): Promise<InventorySettings> {
+	const body = await apiRequest<InventorySettings>('/business-profile/inventory-settings', {
+		method: 'PUT',
+		body: JSON.stringify(payload)
+	});
+	if (!body.success || !body.data) throw new Error(body.error?.message || 'Failed to save inventory settings');
+	return body.data;
+}

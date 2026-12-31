@@ -4,7 +4,7 @@
 	import { listAuditLogs, type AuditLogRow } from '#lib/api/audit';
 	import { closeFiscalYear, createFiscalYear, listFiscalYears, type FiscalYear } from '#lib/api/periods';
 	import { createAccount, listAccounts, type Account } from '#lib/api/accounts';
-	import { CURRENCY_OPTIONS, getBarcodeIntegration, getBusinessProfile, saveBarcodeIntegration, saveBusinessProfile, type BusinessProfile } from '#lib/api/businessProfile';
+	import { CURRENCY_OPTIONS, getBarcodeIntegration, getBusinessProfile, getInventorySettings, saveBarcodeIntegration, saveBusinessProfile, saveInventorySettings, type BusinessProfile } from '#lib/api/businessProfile';
 	import { businessProfile } from '#lib/stores/businessProfile';
 	import { t, locale } from '#lib/i18n';
 	import { accountName, accountTypeLabel } from '#lib/accountLabels';
@@ -66,6 +66,10 @@
 	let barcodeError = $state('');
 	let barcodeSaved = $state(false);
 	let savingBarcode = $state(false);
+	let inventorySettings = $state({ auto_stock_in_from_purchases: true, auto_stock_out_from_sales: true });
+	let inventorySettingsError = $state('');
+	let inventorySettingsSaved = $state(false);
+	let savingInventorySettings = $state(false);
 
 	// Nullable API fields are shown as empty inputs.
 	function toFormProfile(data: BusinessProfile): BusinessProfile {
@@ -98,6 +102,29 @@
 			barcodeKeySet = res.barcodenest_api_key_set;
 		} catch (e) {
 			barcodeError = e instanceof Error ? e.message : t('common.loadFailed');
+		}
+	}
+
+	async function loadInventorySettings() {
+		inventorySettingsError = '';
+		try {
+			inventorySettings = await getInventorySettings();
+		} catch (e) {
+			inventorySettingsError = e instanceof Error ? e.message : t('common.loadFailed');
+		}
+	}
+
+	async function handleSaveInventorySettings() {
+		inventorySettingsError = '';
+		inventorySettingsSaved = false;
+		savingInventorySettings = true;
+		try {
+			inventorySettings = await saveInventorySettings(inventorySettings);
+			inventorySettingsSaved = true;
+		} catch (e) {
+			inventorySettingsError = e instanceof Error ? e.message : t('common.saveFailed');
+		} finally {
+			savingInventorySettings = false;
 		}
 	}
 
@@ -337,6 +364,7 @@
 				loadFiscalYears();
 				loadAccounts();
 				loadBarcodeIntegration();
+				loadInventorySettings();
 			}
 		}
 	});
@@ -399,6 +427,42 @@
 					<button class="btn btn-primary" type="submit" disabled={savingProfile}>{t('common.save')}</button>
 				</div>
 			</form>
+		</div>
+	{/if}
+
+	{#if $currentUser?.is_admin}
+		<div id="inventory-settings" class="card p-6 space-y-4">
+			<h2 class="text-xl font-semibold">{t('settings.inventoryTransfers')}</h2>
+			<p class="text-sm text-muted">{t('settings.inventoryTransfersHint')}</p>
+
+			<div class="space-y-3">
+				<label class="flex items-start gap-3">
+					<input class="checkbox mt-1" type="checkbox" bind:checked={inventorySettings.auto_stock_in_from_purchases} />
+					<span>
+						<span class="block text-sm font-medium">{t('settings.autoStockIn')}</span>
+						<span class="block text-xs text-muted">{t('settings.autoStockInHint')}</span>
+					</span>
+				</label>
+				<label class="flex items-start gap-3">
+					<input class="checkbox mt-1" type="checkbox" bind:checked={inventorySettings.auto_stock_out_from_sales} />
+					<span>
+						<span class="block text-sm font-medium">{t('settings.autoStockOut')}</span>
+						<span class="block text-xs text-muted">{t('settings.autoStockOutHint')}</span>
+					</span>
+				</label>
+			</div>
+
+			{#if inventorySettingsError}
+				<ErrorBanner message={inventorySettingsError} />
+			{:else if inventorySettingsSaved}
+				<p class="text-sm font-medium text-emerald-700">{t('settings.inventorySettingsSaved')}</p>
+			{/if}
+
+			<div>
+				<button class="btn btn-primary" type="button" disabled={savingInventorySettings} onclick={handleSaveInventorySettings}>
+					{t('common.save')}
+				</button>
+			</div>
 		</div>
 	{/if}
 
