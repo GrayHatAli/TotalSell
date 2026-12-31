@@ -1,4 +1,4 @@
-from sqlalchemy import Integer, String, Text
+from sqlalchemy import Boolean, Integer, String, Text, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin
@@ -20,3 +20,10 @@ class BusinessProfile(TimestampMixin, Base):
     invoice_footer: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Optional BarcodeNest API key, editable by an admin in Settings.
     barcodenest_api_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Separate switches for automatic warehouse entry/exit transfers from invoices.
+    auto_stock_in_from_purchases: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    auto_stock_out_from_sales: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )

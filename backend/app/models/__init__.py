@@ -4,7 +4,7 @@ from app.models.bank_account import BankAccount
 from app.models.business_profile import BusinessProfile
 from app.models.category import Category
 from app.models.customer import Customer
-from app.models.inventory import InventoryLot, InventoryMovement, LotAllocation
+from app.models.inventory import InventoryLot, InventoryMovement, LotAllocation, StockTransfer, StockTransferItem, Warehouse
 from app.models.invoice_counter import InvoiceCounter
 from app.models.journal import JournalEntry, JournalLine
 from app.models.period import FiscalYear
@@ -27,6 +27,9 @@ __all__ = [
     "Category",
     "Customer",
     "InventoryLot",
+    "StockTransfer",
+    "StockTransferItem",
+    "Warehouse",
     "FiscalYear",
     "InventoryMovement",
     "InvoiceCounter",

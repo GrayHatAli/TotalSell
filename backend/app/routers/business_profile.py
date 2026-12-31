@@ -10,6 +10,7 @@ from app.schemas.business_profile import (
     BusinessProfileResponse,
     BusinessProfileUpdate,
 )
+from app.schemas.inventory import InventorySettingsUpdate
 from app.schemas.common import ok
 from app.services.auth import audit_event, get_current_admin, get_current_user
 
@@ -104,3 +105,43 @@ def save_integrations(
         details=f"barcodenest_api_key_set={bool(profile.barcodenest_api_key)}",
     )
     return ok(BarcodeIntegrationResponse(barcodenest_api_key_set=bool(profile.barcodenest_api_key)).model_dump())
+
+
+def _inventory_settings(profile: BusinessProfile | None) -> dict:
+    if profile is None:
+        return {"auto_stock_in_from_purchases": True, "auto_stock_out_from_sales": True}
+    return {
+        "auto_stock_in_from_purchases": bool(profile.auto_stock_in_from_purchases),
+        "auto_stock_out_from_sales": bool(profile.auto_stock_out_from_sales),
+    }
+
+
+@router.get("/inventory-settings")
+def get_inventory_settings(db: Session = Depends(get_db), _user: User = Depends(get_current_admin)):
+    return ok(_inventory_settings(_get_profile(db)))
+
+
+@router.put("/inventory-settings")
+def save_inventory_settings(
+    payload: InventorySettingsUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_admin),
+):
+    profile = _get_profile(db)
+    if profile is None:
+        profile = BusinessProfile(id=1, store_name="", currency="IRT")
+        db.add(profile)
+    profile.auto_stock_in_from_purchases = payload.auto_stock_in_from_purchases
+    profile.auto_stock_out_from_sales = payload.auto_stock_out_from_sales
+    db.commit()
+    db.refresh(profile)
+    audit_event(
+        db,
+        "inventory_settings_updated",
+        actor_user_id=user.id,
+        details=(
+            f"auto_stock_in_from_purchases={profile.auto_stock_in_from_purchases} "
+            f"auto_stock_out_from_sales={profile.auto_stock_out_from_sales}"
+        ),
+    )
+    return ok(_inventory_settings(profile))

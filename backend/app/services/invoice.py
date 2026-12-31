@@ -59,6 +59,8 @@ def _next_number(db: Session, series: str) -> str:
         "sale": "INV-S",
         "sale_return": "RET-S",
         "purchase_return": "RET-P",
+        "stock_transfer_in": "WT-IN",
+        "stock_transfer_out": "WT-OUT",
     }[series]
     year_month = datetime.now(UTC).strftime("%Y%m")
 
@@ -264,6 +266,7 @@ def _sale_invoice_data(db: Session, invoice: SaleInvoice, items: list[dict], use
     subtotal = Decimal("0")
     tax_total = Decimal("0")
     total_cost = Decimal("0")
+    transfer_items: list[dict] = []
     for item in items:
         qty = _d(item["quantity"])
         price = _d(item["rate"])
@@ -278,17 +281,24 @@ def _sale_invoice_data(db: Session, invoice: SaleInvoice, items: list[dict], use
             # FIFO: consume cost layers and persist the allocation so COGS is
             # reproducible later. Raises when stock is insufficient.
             line_cost = _consume_lots_fifo(db, product.id, qty, "SALE_INVOICE", invoice.id)
+            unit_cost = _round(line_cost / qty) if qty > 0 else Decimal("0")
             db.add(
                 InventoryMovement(
                     product_id=product.id,
                     movement_type="OUT",
                     quantity=qty,
-                    unit_cost=_round(line_cost / qty) if qty > 0 else Decimal("0"),
+                    unit_cost=unit_cost,
                     reference_type="SALE_INVOICE",
                     reference_id=invoice.id,
                     note=f"Sale invoice {invoice.number}",
                 )
             )
+            transfer_items.append({
+                "product_id": product.id,
+                "quantity": qty,
+                "unit_cost": unit_cost,
+                "note": f"Sale invoice {invoice.number}",
+            })
         total_cost += line_cost
         db.add(
             SaleItem(
@@ -349,12 +359,16 @@ def _sale_invoice_data(db: Session, invoice: SaleInvoice, items: list[dict], use
     _post_balanced_journal(db, je, lines, f"Sale invoice {invoice.number}")
 
     invoice.journal_entry_id = je.id
+    from app.services.stock_transfer import create_auto_transfer
+
+    create_auto_transfer(db, "OUT", "SALE_INVOICE", invoice.id, invoice.date, invoice.number, transfer_items, user_id)
 
 
 def _purchase_invoice_data(db: Session, invoice: PurchaseInvoice, items: list[dict], user_id: int | None) -> None:
     """Validate, compute totals, create items/movements, and post the journal."""
     subtotal = Decimal("0")
     tax_total = Decimal("0")
+    transfer_items: list[dict] = []
     for item in items:
         qty = _d(item["quantity"])
         cost = _d(item["rate"])
@@ -402,6 +416,14 @@ def _purchase_invoice_data(db: Session, invoice: PurchaseInvoice, items: list[di
                     note=f"Purchase invoice {invoice.number}",
                 )
             )
+            transfer_items.append({
+                "product_id": product.id,
+                "quantity": qty,
+                "unit_cost": cost,
+                "batch_number": item.get("batch_number"),
+                "expiry_date": item.get("expiry_date"),
+                "note": f"Purchase invoice {invoice.number}",
+            })
 
     invoice.subtotal = _round(subtotal)
     discount_amount = _round(invoice.subtotal * _d(invoice.discount_pct) / Decimal("100"))
@@ -457,6 +479,9 @@ def _purchase_invoice_data(db: Session, invoice: PurchaseInvoice, items: list[di
     _post_balanced_journal(db, je, lines, f"Purchase invoice {invoice.number}")
 
     invoice.journal_entry_id = je.id
+    from app.services.stock_transfer import create_auto_transfer
+
+    create_auto_transfer(db, "IN", "PURCHASE_INVOICE", invoice.id, invoice.date, invoice.number, transfer_items, user_id)
 
 
 def create_purchase_invoice(db: Session, payload: PurchaseInvoiceCreate, user_id: int | None = None) -> PurchaseInvoice:

@@ -26,6 +26,11 @@ ADMIN = {
     ("PUT", "/api/v1/business-profile"),
     ("GET", "/api/v1/business-profile/integrations"),
     ("PUT", "/api/v1/business-profile/integrations"),
+    ("GET", "/api/v1/business-profile/inventory-settings"),
+    ("PUT", "/api/v1/business-profile/inventory-settings"),
+    ("POST", "/api/v1/stock-transfers"),
+    ("PUT", "/api/v1/stock-transfers/{transfer_id}"),
+    ("DELETE", "/api/v1/stock-transfers/{transfer_id}"),
 }
 
 
