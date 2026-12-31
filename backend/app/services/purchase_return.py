@@ -121,6 +121,7 @@ def create_purchase_return(
     subtotal = Decimal("0")
     tax_total = Decimal("0")
     discount_total = Decimal("0")
+    transfer_items: list[dict] = []
     for item in payload.items:
         product_id = item.product_id
         qty = _d(item.quantity)
@@ -158,6 +159,14 @@ def create_purchase_return(
                 reference_id=ret.id,
                 note=f"Purchase return {ret.number}",
             )
+        )
+        transfer_items.append(
+            {
+                "product_id": product_id,
+                "quantity": qty,
+                "unit_cost": unit_cost,
+                "note": f"Purchase return {ret.number}",
+            }
         )
 
         subtotal += net
@@ -211,6 +220,20 @@ def create_purchase_return(
     for account, debit, credit in debits + credits:
         db.add(JournalLine(entry_id=je.id, account_id=account.id, debit=debit, credit=credit))
     ret.journal_entry_id = je.id
+
+    from app.services.stock_transfer import create_auto_transfer
+
+    create_auto_transfer(
+        db,
+        "OUT",
+        "PURCHASE_RETURN",
+        ret.id,
+        ret.date,
+        invoice.number,
+        transfer_items,
+        user_id,
+        document_number=ret.number,
+    )
 
     db.add(
         AuditLog(

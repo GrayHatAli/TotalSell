@@ -62,13 +62,27 @@ def resolve_warehouse(db: Session, warehouse_id: int | None) -> Warehouse:
     return warehouse
 
 
-def auto_transfer_enabled(db: Session, transfer_type: str) -> bool:
+AUTO_TRANSFER_SETTING = {
+    "PURCHASE_INVOICE": "auto_stock_in_from_purchases",
+    "SALE_INVOICE": "auto_stock_out_from_sales",
+    "SALE_RETURN": "auto_stock_in_from_sale_returns",
+    "PURCHASE_RETURN": "auto_stock_out_from_purchase_returns",
+}
+
+SOURCE_LABEL = {
+    "PURCHASE_INVOICE": "Purchase invoice",
+    "SALE_INVOICE": "Sale invoice",
+    "SALE_RETURN": "Sale return",
+    "PURCHASE_RETURN": "Purchase return",
+}
+
+
+def auto_transfer_enabled(db: Session, source_type: str) -> bool:
     profile = db.get(BusinessProfile, 1)
     if profile is None:
         return True
-    if transfer_type == "IN":
-        return bool(profile.auto_stock_in_from_purchases)
-    return bool(profile.auto_stock_out_from_sales)
+    setting = AUTO_TRANSFER_SETTING[source_type]
+    return bool(getattr(profile, setting))
 
 
 def create_auto_transfer(
@@ -80,16 +94,19 @@ def create_auto_transfer(
     reference_number: str | None,
     items: list[dict],
     user_id: int | None = None,
+    document_number: str | None = None,
 ) -> StockTransfer | None:
-    """Create the document that mirrors an invoice's stock effect.
+    """Create the document that mirrors an invoice or return stock effect.
 
     Returns None when the matching setting in the business profile is off or
-    the invoice has no physical stock lines.
+    the document has no physical stock lines.
     """
-    if not items or not auto_transfer_enabled(db, transfer_type):
+    if not items or not auto_transfer_enabled(db, source_type):
         return None
     warehouse = get_default_warehouse(db)
     series = "stock_transfer_in" if transfer_type == "IN" else "stock_transfer_out"
+    label = SOURCE_LABEL[source_type]
+    number = document_number or reference_number
     transfer = StockTransfer(
         number=_next_number(db, series),
         transfer_type=transfer_type,
@@ -98,7 +115,7 @@ def create_auto_transfer(
         source_type=source_type,
         source_id=source_id,
         reference_number=reference_number,
-        note=f"{'Purchase' if transfer_type == 'IN' else 'Sale'} invoice {reference_number}",
+        note=f"{label} {number}" if number else label,
         created_by=user_id,
     )
     db.add(transfer)

@@ -27,3 +27,9 @@ class BusinessProfile(TimestampMixin, Base):
     auto_stock_out_from_sales: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()
     )
+    auto_stock_in_from_sale_returns: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    auto_stock_out_from_purchase_returns: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )

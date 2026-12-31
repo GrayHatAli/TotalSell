@@ -97,6 +97,7 @@ def create_sale_return(
     subtotal = Decimal("0")
     tax_total = Decimal("0")
     cogs_total = Decimal("0")
+    transfer_items: list[dict] = []
     for item in payload.items:
         product_id = item.product_id
         qty = _d(item.quantity)
@@ -144,6 +145,14 @@ def create_sale_return(
                     reference_id=ret.id,
                     note=f"Sale return {ret.number}",
                 )
+            )
+            transfer_items.append(
+                {
+                    "product_id": product_id,
+                    "quantity": qty,
+                    "unit_cost": unit_cost,
+                    "note": f"Sale return {ret.number}",
+                }
             )
 
         subtotal += net
@@ -198,6 +207,20 @@ def create_sale_return(
         db.add(JournalLine(entry_id=je.id, account_id=cogs.id, debit=Decimal("0"), credit=ret.cogs_amount))
 
     ret.journal_entry_id = je.id
+
+    from app.services.stock_transfer import create_auto_transfer
+
+    create_auto_transfer(
+        db,
+        "IN",
+        "SALE_RETURN",
+        ret.id,
+        ret.date,
+        invoice.number,
+        transfer_items,
+        user_id,
+        document_number=ret.number,
+    )
 
     db.add(
         AuditLog(

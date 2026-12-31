@@ -109,10 +109,17 @@ def save_integrations(
 
 def _inventory_settings(profile: BusinessProfile | None) -> dict:
     if profile is None:
-        return {"auto_stock_in_from_purchases": True, "auto_stock_out_from_sales": True}
+        return {
+            "auto_stock_in_from_purchases": True,
+            "auto_stock_out_from_sales": True,
+            "auto_stock_in_from_sale_returns": True,
+            "auto_stock_out_from_purchase_returns": True,
+        }
     return {
         "auto_stock_in_from_purchases": bool(profile.auto_stock_in_from_purchases),
         "auto_stock_out_from_sales": bool(profile.auto_stock_out_from_sales),
+        "auto_stock_in_from_sale_returns": bool(profile.auto_stock_in_from_sale_returns),
+        "auto_stock_out_from_purchase_returns": bool(profile.auto_stock_out_from_purchase_returns),
     }
 
 
@@ -133,6 +140,8 @@ def save_inventory_settings(
         db.add(profile)
     profile.auto_stock_in_from_purchases = payload.auto_stock_in_from_purchases
     profile.auto_stock_out_from_sales = payload.auto_stock_out_from_sales
+    profile.auto_stock_in_from_sale_returns = payload.auto_stock_in_from_sale_returns
+    profile.auto_stock_out_from_purchase_returns = payload.auto_stock_out_from_purchase_returns
     db.commit()
     db.refresh(profile)
     audit_event(
@@ -141,7 +150,9 @@ def save_inventory_settings(
         actor_user_id=user.id,
         details=(
             f"auto_stock_in_from_purchases={profile.auto_stock_in_from_purchases} "
-            f"auto_stock_out_from_sales={profile.auto_stock_out_from_sales}"
+            f"auto_stock_out_from_sales={profile.auto_stock_out_from_sales} "
+            f"auto_stock_in_from_sale_returns={profile.auto_stock_in_from_sale_returns} "
+            f"auto_stock_out_from_purchase_returns={profile.auto_stock_out_from_purchase_returns}"
         ),
     )
     return ok(_inventory_settings(profile))

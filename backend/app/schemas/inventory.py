@@ -62,3 +62,5 @@ class StockTransferUpdate(BaseModel):
 class InventorySettingsUpdate(BaseModel):
     auto_stock_in_from_purchases: bool
     auto_stock_out_from_sales: bool
+    auto_stock_in_from_sale_returns: bool
+    auto_stock_out_from_purchase_returns: bool
